@@ -1,0 +1,218 @@
+/* Rune Vale. One simulation for solo, online and replay. No DOM or wall clock. */
+'use strict';
+const Vale = (() => {
+  const HZ=20, TIME=150*HZ, BRIDGES=[104,296], START=[0,1,2,3,4,5,8,7];
+  // mana, hp, damage, reach, speed, attack interval in ticks, atlas index
+  function troop(name,cost,hp,damage,reach,speed,delay,art,desc,more={}){
+    return {name,cost,hp,damage,reach,speed,delay,art,desc,n:1,size:40,r:11,...more};
+  }
+  function spell(name,cost,damage,area,desc,ice=0){
+    return {name,cost,damage,area,desc,ice,spell:true};
+  }
+  const cards=[
+    troop('Лис',3,235,77,91,36,17,4,'Стреляет издалека. Выпусти его вслед за големом.'),
+    troop('Голем',5,1190,135,6,22,32,5,'Принимает удары на себя. Идёт прямо к постройкам.',{buildings:true,size:53,r:16}),
+    troop('Филин',4,305,93,76,32,25,6,'Магический взрыв задевает всех врагов рядом с целью.',{splash:39,size:44}),
+    spell('Метеор',4,335,59,'Наносит урон по кругу, постройкам достаётся 30%.'),
+    troop('Ростки',2,107,39,4,49,16,7,'Три быстрых малыша. Окружают одиночных противников.',{n:3,size:28,r:8}),
+    troop('Вепрь',4,550,103,7,63,20,8,'Мчится к постройкам мимо защитников.',{buildings:true,size:44,r:13}),
+    spell('Мороз',3,75,70,'На 3 секунды замораживает башни и отряды в круге.',60),
+    troop('Дриада',3,285,45,68,31,19,9,'Лечит ближайшего раненого союзника на 72 здоровья. Иначе атакует.',{heal:72}),
+    troop('Мишка',4,690,118,7,33,23,10,'Защищает лучников и отбивает атаки в ближнем бою.',{size:46,r:14}),
+    troop('Дракон',5,525,115,57,38,26,11,'Огненное дыхание обжигает сразу несколько целей.',{splash:35,size:46,r:13}),
+    troop('Рой',2,126,60,8,66,15,12,'Две стремительные пчелы для перехвата на мосту.',{n:2,size:29,r:8}),
+    spell('Гроза',2,145,43,'Бьёт молнией и оглушает врагов на полсекунды.',10)
+  ];
+  const bots=[
+    {name:'Оленёнок',rank:'Легко',pic:14,deck:[4,0,8,6,7,2,1,10]},
+    {name:'Серый волк',rank:'Обычно',pic:13,deck:[8,0,5,4,2,3,7,1]},
+    {name:'Ворона',rank:'Сложно',pic:15,deck:[1,9,10,0,11,5,4,6]}
+  ];
+  const toString=d=>d.map(i=>i.toString(16)).join('');
+  function parseDeck(s){
+    if(typeof s!=='string'||!/^[0-9ab]{8}$/.test(s)||new Set(s).size!==8)return [...START];
+    return Array.from(s,c=>parseInt(c,16));
+  }
+  const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
+  const dist=(a,b)=>Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2);
+  const orient=(y,s)=>s?500-y:y;
+  const lane=x=>x<200?0:1;
+  function create(d0=START,d1=START){
+    let st={tick:0,players:[d0,d1].map(d=>({cards:d.slice(),energy:6000,bonus:0,used:0})),
+      towers:[],units:[],shots:[],fx:[],serial:10,winner:null,gem:-1,aiAt:42};
+    for(let s=0;s<2;s++) for(let i=0;i<3;i++){
+      let main=i===2,hp=main?2300:1500;
+      st.towers.push({s,id:s*3+i,tower:true,main,x:main?200:BRIDGES[i],y:orient(main?433:377,s),hp,max:hp,
+        r:main?26:21,reach:main?103:99,delay:main?18:19,damage:main?64:53,cd:0,ice:0,hit:-10,attack:-10});
+    }
+    return st;
+  }
+  function note(g,type,x,y,s,extra={}){
+    g.fx.push({type,x,y,s,t:g.tick,life:11,...extra});
+  }
+  function valid(g,s,id,x,y){
+    let card=cards[id],p=g.players[s];
+    if(!card||g.winner!==null||!p.cards.slice(0,4).includes(id)||!Number.isFinite(x+y))return false;
+    if(x<0||x>400||y<0||y>500||p.energy<card.cost*1000)return false;
+    return card.spell||orient(y,s)>=282;
+  }
+  function play(g,s,id,x,y){
+    if(!valid(g,s,id,x,y))return false;
+    const c=cards[id], p=g.players[s],slot=p.cards.indexOf(id);
+    p.energy-=c.cost*1000; p.used++;
+    p.cards[slot]=p.cards.splice(4,1)[0];p.cards.push(id);
+    if(c.spell){
+      const dur=id===3?10:4;
+      g.shots.push({s,id,spell:true,x,y,at:g.tick+dur,from:g.tick});
+      note(g,'cast',x,y,s,{life:dur,area:c.area,card:id});
+      return true;
+    }
+    x=clamp(x,51,349);y=clamp(y,24,476);
+    for(let j=0;j<c.n;j++){
+      const u={s,id:g.serial++,card:id,lane:lane(x),x:x+((j-(c.n-1)/2)*21),y:y+(j===1&&c.n===3?13:0)*(s?-1:1),
+        hp:c.hp,max:c.hp,r:c.r,cd:7,ice:0,hit:-10,attack:-10,born:g.tick,dx:x>200?-1:1,walk:0};
+      for(const b of g.towers)if(b.hp>0 && dist(u,b)<u.r+b.r+1)u.y=b.y+(s?1:-1)*(u.r+b.r+2);
+      u.y=orient(clamp(orient(u.y,s),282,476),s);
+      g.units.push(u);note(g,'spawn',u.x,u.y,s);
+    }
+    return true;
+  }
+  function hit(g,t,dmg,ice=0){
+    if(t.hp<=0)return;
+    if(dmg<0){t.hp=Math.min(t.max,t.hp-dmg);note(g,'heal',t.x,t.y,t.s);return}
+    t.hp=Math.max(0,t.hp-dmg);t.hit=g.tick;t.ice=Math.max(t.ice,ice);
+    if(!t.hp)note(g,t.tower?'collapse':'poof',t.x,t.y,t.s,{life:t.tower?22:10});
+  }
+  function impact(g,b,all){
+    if(b.spell){
+      const c=cards[b.id];
+      note(g,'burst',b.x,b.y,b.s,{life:15,card:b.id,area:c.area});
+      for(let t of all)if(t.s!==b.s&&dist(t,b)<=c.area+t.r*.65)hit(g,t,Math.round(c.damage*(t.tower?.3:1)),c.ice);
+    }else{
+      const t=b.target;
+      if(t.hp>0)hit(g,t,b.damage);
+      if(b.splash){
+        note(g,'splash',t.x,t.y,b.s,{area:b.splash,life:8});
+        for(let v of g.units)if(v!==t&&v.s!==b.s&&dist(t,v)<=b.splash)hit(g,v,b.damage);
+      }
+    }
+  }
+  function fire(g,u,t,c,heal=false){
+    u.cd=c.delay;u.attack=g.tick;u.dx=t.x>u.x?1:-1;
+    const d=dist(u,t);
+    if(c.reach<15){hit(g,t,c.damage);note(g,'spark',t.x,t.y,u.s,{life:6});return}
+    g.shots.push({s:u.s,x:u.x,y:u.y,target:t,from:g.tick,at:g.tick+Math.max(3,Math.round(d/17)),
+      damage:heal?-c.heal:c.damage,heal,splash:c.splash,card:u.card,tower:u.tower});
+  }
+  function approach(u,target){
+    // Crossing the water always requires entering the nearest end of the lane's bridge.
+    const by=orient(u.y,u.s),ty=orient(target.y,u.s);
+    if(by>282&&ty<263)return {x:BRIDGES[u.lane],y:orient(281,u.s)};
+    if(by<218&&ty>237)return {x:BRIDGES[u.lane],y:orient(219,u.s)};
+    if(by>=218&&by<=282&&Math.abs(ty-250)>28)return {x:BRIDGES[u.lane],y:orient(ty<250?216:284,u.s)};
+    return target;
+  }
+  function advance(g,u,c,t){
+    let p=approach(u,t),d=dist(u,p)||1,step=Math.min(d,c.speed/HZ);
+    if(Math.abs(p.x-u.x)>2)u.dx=p.x>u.x?1:-1;
+    u.x+=step*(p.x-u.x)/d;u.y+=step*(p.y-u.y)/d;u.walk+=step;
+  }
+  function act(g,u){
+    if(u.hp<=0)return;
+    if(u.ice>0){u.ice--;return}
+    if(u.cd>0)u.cd--;
+    const c=u.tower?u:cards[u.card];
+    if(!u.tower&&g.tick-u.born<7)return;
+    let best=Infinity,enemy=null;
+    if(!c.buildings)for(let t of g.units){
+      if(t.s===u.s||t.hp<=0)continue;
+      let d=dist(u,t)-t.r;
+      if(d<best&&d<=(u.tower?c.reach:Math.max(c.reach+12,69)+u.r)){
+        if(c.reach<15&&Math.abs(u.y-250)>33&&Math.abs(t.y-250)>33&&(u.y-250)*(t.y-250)<0&&Math.abs(u.x-t.x)>52)continue;
+        best=d;enemy=t;
+      }
+    }
+    if(u.tower){if(enemy&&!u.cd)fire(g,u,enemy,c);return}
+    if(c.heal&&!u.cd){
+      const hurt=g.units.filter(t=>t!==u&&t.hp>0&&t.s===u.s&&t.hp<t.max&&dist(t,u)<90);
+      if(hurt.length){hurt.sort((a,b)=>dist(a,u)-dist(b,u));fire(g,u,hurt[0],c,true);return}
+    }
+    let base=(1-u.s)*3,post=g.towers[base+u.lane],goal=post.hp>0?post:g.towers[base+2];
+    let t=enemy||goal;
+    if(dist(t,u)<=u.r+c.reach+t.r){if(!u.cd)fire(g,u,t,c)}
+    else advance(g,u,c,t);
+  }
+  function spread(g){
+    let list=g.units;
+    for(let i=0;i<list.length;i++){
+      let u=list[i];if(u.hp<=0)continue;
+      for(let j=i+1;j<list.length;j++){
+        let v=list[j],edge=u.r+v.r,d=dist(u,v);
+        if(d>=edge||v.hp<=0)continue;
+        let dx=d?(u.x-v.x)/d:1,dy=d?(u.y-v.y)/d:0,delta=(edge-d)*.37;
+        u.x+=dx*delta;u.y+=dy*delta;v.x-=dx*delta;v.y-=dy*delta;
+      }
+      u.x=clamp(u.x,36,364);u.y=clamp(u.y,18,482);
+      if(Math.abs(u.y-250)<31)u.x=clamp(u.x,BRIDGES[u.lane]-17,BRIDGES[u.lane]+17);
+    }
+  }
+  function score(g,s){
+    return g.towers.filter(t=>t.s!==s&&t.hp<=0).reduce((a,t)=>a+(t.main?3:1),0);
+  }
+  function result(g){
+    let a=g.towers[2].hp,b=g.towers[5].hp;
+    if(!a||!b){g.winner=a===b?-1:a?0:1;return}
+    if(g.tick>=TIME){
+      let diff=score(g,0)-score(g,1)||g.towers.reduce((n,t)=>n+(t.s?-t.hp:t.hp),0);
+      g.winner=diff===0?-1:diff>0?0:1;
+    }
+  }
+  function step(g){
+    if(g.winner!==null)return;
+    ++g.tick;
+    for(let p of g.players)p.energy=Math.min(10000,p.energy+(g.tick>=TIME-900?48:24));
+    if(g.tick%400===160)g.gem=(Math.floor(g.tick/400))%2;
+    if(g.gem>=0){
+      const gem={x:BRIDGES[g.gem],y:250};
+      let u=g.units.find(u=>u.hp>0&&dist(u,gem)<25);
+      if(u){let p=g.players[u.s];p.bonus++;p.energy=Math.min(10000,p.energy+2000);
+        note(g,'gem',gem.x,gem.y,u.s,{life:22});g.gem=-1;}
+    }
+    let all=[...g.towers,...g.units];
+    for(let b of g.shots)if(b.at<=g.tick)impact(g,b,all);
+    g.shots=g.shots.filter(b=>b.at>g.tick);
+    for(let u of all)act(g,u);
+    g.units=g.units.filter(u=>u.hp>0);spread(g);
+    g.fx=g.fx.filter(f=>g.tick-f.t<f.life);
+    result(g);
+  }
+  function think(g,level=1,s=1,rand=Math.random){
+    const p=g.players[s],hand=p.cards.slice(0,4).filter(i=>cards[i].cost*1000<=p.energy);
+    if(!hand.length)return 10;
+    const danger=g.units.filter(u=>u.s!==s).sort((a,b)=>orient(b.y,s)-orient(a.y,s));
+    let def=danger.length&&orient(danger[0].y,s)>208;
+    let ally=g.units.find(u=>u.s===s&&u.hp>=300);
+    let enemy=g.towers.filter(t=>t.s!==s&&t.hp>0).sort((a,b)=>a.hp-b.hp)[0];
+    let l=def?danger[0].lane:ally?ally.lane:g.gem>=0?g.gem:rand()<.52?lane(enemy.x):+(rand()<.5);
+    function priority(i){
+      const c=cards[i];
+      let value=rand()*(level===0?6:2);
+      if(c.spell){
+        if(enemy.hp<=c.damage*.3)return 50;
+        if(!danger.length)return -2;
+        let group=danger.filter(u=>dist(u,danger[0])<c.area).length;
+        value+=group>1&&i!==6?4:0;
+        if(i===6&&!ally)value-=2;
+      }else if(def)value+=c.buildings?-3:c.splash?3:1;
+      else value+=ally?(c.heal||c.reach>40?3:0):(c.buildings||c.hp>500?2:0);
+      return value;
+    }
+    let id=hand.map(i=>[i,priority(i)]).sort((a,b)=>b[1]-a[1])[0][0],c=cards[id];
+    let x=BRIDGES[l]+rand()*44-22,y=orient(def?335:ally?292:c.speed>40?290:355,s);
+    if(c.spell){let t=enemy.hp<=c.damage*.3?enemy:danger[0]||enemy;x=t.x;y=t.y}
+    play(g,s,id,x,y);
+    return Math.round([123,64,21][level]+rand()*[74,46,12][level]);
+  }
+  return {HZ,TIME,BRIDGES,START,cards,bots,toString,parseDeck,clamp,orient,create,play,valid,step,score,think};
+})();
+if(typeof module!=='undefined')module.exports=Vale;

@@ -1,0 +1,65 @@
+{
+  "runeVale": {
+    "$code": {
+      ".read": "auth != null && (auth.uid === data.child('a/uid').val() || auth.uid === data.child('b/uid').val())",
+      ".write": "auth != null && $code.matches(/^[A-Z2-9]{10}$/) && ((!data.exists() && newData.child('a/uid').val() === auth.uid && !newData.child('b').exists() && !newData.child('start').exists() && !newData.child('moves').exists() && !newData.child('gone').exists()) || (!newData.exists() && data.child('a/uid').val() === auth.uid))",
+      ".validate": "newData.hasChildren(['born','a'])",
+      "born": {
+        ".validate": "newData.isNumber() && newData.val() === now"
+      },
+      "a": {
+        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9ab]{8}$/)",
+        "uid": {
+          ".validate": true
+        },
+        "deck": {
+          ".validate": true
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "b": {
+        ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('a').exists() && data.parent().child('a/uid').val() !== auth.uid && data.parent().child('born').val() > now - 900000",
+        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9ab]{8}$/)",
+        "uid": {
+          ".validate": true
+        },
+        "deck": {
+          ".validate": true
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "start": {
+        ".write": "auth != null && !data.exists() && newData.val() === now && data.parent().child('a/uid').val() === auth.uid && data.parent().child('b').exists()"
+      },
+      "gone": {
+        "$side": {
+          ".write": "auth != null && ($side === 'a' || $side === 'b') && newData.val() === true && data.parent().parent().child($side).child('uid').val() === auth.uid"
+        }
+      },
+      "moves": {
+        "$side": {
+          "$key": {
+            ".write": "auth != null && ($side === 'a' || $side === 'b') && $key.matches(/^m[0-9]{2}$/) && !data.exists() && newData.exists() && data.parent().parent().parent().child($side).child('uid').val() === auth.uid && data.parent().parent().parent().child('start').exists() && data.parent().parent().parent().child('start').val() > now - 240000",
+            ".validate": "newData.hasChildren(['ts','v'])",
+            "ts": {
+              ".validate": "newData.val() === now"
+            },
+            "v": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9ab],[0-9]{1,3},[0-9]{1,3}$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  }
+}
