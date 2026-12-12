@@ -104,6 +104,7 @@ const Arena=(()=>{
    }
    if(punch)glow(x,y-9,body*.61,'#ffe6a5',.76);
    let by=tower?ground-1:top-7+bob;
+   if(tower&&enemy&&!u.main)by=top-16;
    if(tower&&u.main&&!enemy)by=Math.min(482,ground);
    labels.push({u,x,y:Math.max(3,by),enemy});
  }

@@ -157,7 +157,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=3#'+key;
+        let url=location.origin+location.pathname+'?v=3.1#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -272,8 +272,8 @@ function render(now,clock){
     if($('count').textContent!==countdown)$('count').textContent=countdown;
   }
   const opening=g.players[side].used===0&&g.tick<180;
-  let hint=clock<0?'':selected>=0?(cards[selected].spell?'Выбери цель на арене':'Коснись своей половины'):opening?'Выбери карту внизу':g.tick>=TIME-900&&g.tick<TIME-860?'Двойная мана!':g.tick>=160&&g.tick<215&&g.gem>=0?'Кристалл на мосту даёт +2 маны':'';
-  if(lostAt)hint='Восстанавливаем связь…';
+  let hint=clock<0||aim?'':selected>=0?(cards[selected].spell?'Выбери цель':'Высади отряд внизу'):opening?'Выбери карту':g.tick>=TIME-900&&g.tick<TIME-860?'Двойная мана!':g.tick>=160&&g.tick<215&&g.gem>=0?'Кристалл даёт +2 маны':'';
+  if(lostAt)hint='Ждём связи…';
   if($('hint').hidden!==!hint)$('hint').hidden=!hint;
   if(hint&&$('hint').textContent!==hint)$('hint').textContent=hint;
   Sound.process(g,side);
