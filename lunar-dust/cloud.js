@@ -47,7 +47,15 @@ function firebaseWebConfig(value){
   if(!value||typeof value!=='object'||!['projectId','apiKey','appId'].every(k=>typeof value[k]==='string')||
     !/^[-a-z0-9]{5,60}$/.test(value.projectId)||
     !/^[\w-]{25,120}$/.test(value.apiKey)||!/^[\w:-]{10,150}$/.test(value.appId))throw Error('bad-config');
-  return {apiKey:value.apiKey,appId:value.appId,projectId:value.projectId,authDomain:value.projectId+'.firebaseapp.com'};
+  const config={apiKey:value.apiKey,appId:value.appId,projectId:value.projectId,authDomain:value.projectId+'.firebaseapp.com'};
+  if(value.databaseURL!==undefined){
+    const url=new URL(value.databaseURL);
+    const domain=/^[-a-z0-9]+(?:\.firebaseio\.com|\.[a-z0-9-]+\.firebasedatabase\.app)$/;
+    if(url.protocol!=='https:'||!domain.test(url.hostname)||url.pathname!=='/'||
+       url.port||url.search||url.hash||url.username||url.password)throw Error('bad-config');
+    config.databaseURL=url.origin;
+  }
+  return config;
 }
 // Optimistic concurrency prevents two phones from silently replacing each other's progress.
 async function commitSave(db,ref,driver,raw,revision){
@@ -71,6 +79,23 @@ function LunarCloud(io){
   const el=id=>document.getElementById(id);
   let config=null,db=null,auth=null,client=null,driver=null,user=null,ref=null;
   let mode='home',msg='',busy=false,revision=0,pending=null,dirty=false,linked=false,timer;
+  let connection=null,checking=null,savedProject=false;
+  const usingRTDB=()=>!!config?.databaseURL;
+  // Only test the connection metadata. A green check never implies a save was uploaded.
+  function showConnection(){
+    const node=el('cloudStatus');
+    if(!node||!usingRTDB()||checking)return;
+    const project=config;
+    checking=(async()=>{
+      try{
+        await connect();
+        await LunarRealtime.connected(driver,db);
+        if(project===config&&el('cloudStatus'))el('cloudStatus').textContent='База на связи · '+project.projectId;
+      }catch{
+        if(project===config&&el('cloudStatus'))el('cloudStatus').textContent='Нет связи с базой. Игра сохраняется на устройстве.';
+      }finally{checking=null;}
+    })();
+  }
   function display(){
     button.className='glass round'+(linked&&!dirty?' synced':dirty&&user?' pending':'');
     io.update();
@@ -79,7 +104,7 @@ function LunarCloud(io){
     let body='';
     if(busy)return '<p role="status">Подключаемся к Firebase…</p><p class="note">Здесь можно закрыть окно. Игра продолжит работать.</p>';
     if(mode==='setup'){
-      body='<p>Вставь публичный <b>firebaseConfig</b> своего веб-приложения. Нужны Cloud Firestore и вход по почте. Настройка останется только в этом браузере.</p>'+
+      body='<p>Вставь публичный <b>firebaseConfig</b> своего веб-приложения. Для входа по почте подключи Realtime Database или Cloud Firestore. Настройка останется только в этом браузере.</p>'+
       '<textarea id="fbconfig" rows="5" spellcheck="false" aria-label="firebaseConfig" placeholder="Вставь объект firebaseConfig"></textarea>'+
       action('configure','Подключить проект',true)+action('back','Отмена');
     }else if(mode==='import'){
@@ -96,11 +121,14 @@ function LunarCloud(io){
         '<p class="note">Проект '+config.projectId+'. На другом устройстве войди с той же почтой.</p>'+
         action('sync','Синхронизировать',true)+action('logout','Выйти из аккаунта')+backupButtons;
     }else if(config){
-      body='<p>Войди, чтобы переносить прогресс между устройствами. Проект Firebase · '+config.projectId+'</p>'+
+      body='<p>Войди, чтобы продолжить игру на другом устройстве.</p>'+
+       '<div class="note" role="status" id="cloudStatus">'+(usingRTDB()?'Проверяем связь · ':'Firebase · ')+config.projectId+'</div>'+
        '<input id="fbemail" type="email" placeholder="Электронная почта" aria-label="Электронная почта" autocomplete="email">'+
        '<input id="fbpassword" type="password" placeholder="Пароль" aria-label="Пароль" autocomplete="current-password">'+
-       action('login','Войти',true)+action('register','Создать аккаунт')+action('reset','Сбросить пароль')+backupButtons+
-       (!window.LUNAR_FIREBASE?action('forget','Отключить проект на устройстве'):'');
+       '<div class="authActions">'+action('login','Войти',true)+action('register','Создать аккаунт')+'</div>'+
+       action('reset','Сбросить пароль')+'<details><summary>Перенос через файл</summary>'+backupButtons+'</details>'+
+       (savedProject?action('forget',window.LUNAR_FIREBASE?'Перейти на проект игры':'Отключить проект на устройстве'):'');
+      if(usingRTDB())queueMicrotask(showConnection);
     }else{
       body='<p>Прогресс хранится на этом устройстве. Скачай его, чтобы продолжить игру в другом браузере.</p>'+
        action('export','Скачать сохранение',true)+action('import','Загрузить из файла')+
@@ -109,6 +137,7 @@ function LunarCloud(io){
     return '<div class="form">'+(msg?'<p role="status" style="color:#ffdc91">'+msg+'</p>':'')+body+'</div>';
   }
   function describe(e){
+    if(/permission.denied/i.test(e.message))return 'Нет доступа к сохранению. Проверь правила базы для lunarDustSaves.';
     return ({
       'auth/email-already-in-use':'Такая почта уже есть. Попробуй войти.',
       'auth/weak-password':'Используй более длинный пароль.',
@@ -116,7 +145,13 @@ function LunarCloud(io){
       'auth/invalid-credential':'Проверь адрес почты и пароль.',
       'auth/operation-not-allowed':'В проекте нужно включить вход по почте и паролю.',
       'auth/too-many-requests':'Слишком много попыток. Попробуй позже.',
-      'permission-denied':'Firestore не разрешил доступ к сохранению. Проверь правила проекта.',
+      'auth/configuration-not-found':'В проекте нужно включить Firebase Authentication и вход по почте.',
+      'auth/unauthorized-domain':'Для входа нужно разрешить этот домен в Firebase Authentication.',
+      'auth/network-request-failed':'Нет связи с Firebase. Проверь подключение к интернету.',
+      'auth/invalid-api-key':'Проект Firebase не принял ключ веб-приложения.',
+      'permission-denied':'Нет доступа к сохранению. Проверь правила базы для lunarDustSaves.',
+      'PERMISSION_DENIED':'Нет доступа к сохранению. Проверь правила базы для lunarDustSaves.',
+      'session-changed':'Аккаунт изменился. Войди ещё раз.',
       'bad-save':'Этот файл не подходит для игры.',
       'bad-config':'Проверь публичный firebaseConfig. Приватные ключи здесь не нужны.',
       'size':'Сохранение слишком велико. Скачай его на устройство.',
@@ -125,22 +160,41 @@ function LunarCloud(io){
     })[e.code||e.message]||'Облако недоступно. Проверь интернет и настройки Firebase.';
   }
   async function connect(){
-    if(auth)return;
-    const base='https://www.gstatic.com/firebasejs/11.10.0/';
-    const [app,a,d]=await Promise.all(['app','auth','firestore'].map(m=>import(base+'firebase-'+m+'.js')));
-    if(!config)throw Error('bad-config');
-    const instance=app.initializeApp(config,'lunar-dust-'+config.projectId);
-    client=a;driver=d;db=d.getFirestore(instance);auth=a.getAuth(instance);
-    await auth.authStateReady();
+    if(connection)return connection;
+    const project=config;
+    if(!project)throw Error('bad-config');
+    const realtime=usingRTDB();
+    connection=(async()=>{
+      const base='https://www.gstatic.com/firebasejs/11.10.0/';
+      const [app,a,d]=await Promise.all(['app','auth',realtime?'database':'firestore'].map(m=>import(base+'firebase-'+m+'.js')));
+      if(project!==config)throw Error('bad-config');
+      const instance=app.initializeApp(project,'lunar-dust-'+project.projectId+(realtime?'-rtdb':''));
+      client=a;driver=d;db=realtime?d.getDatabase(instance):d.getFirestore(instance);
+      auth=a.getAuth(instance);
+      await auth.authStateReady();
+    })();
+    try{await connection;}catch(e){if(config===project)connection=null;throw e;}
   }
   function remember(){
     user=auth.currentUser;
-    if(user)ref=driver.doc(db,'lunarDustSaves',user.uid);
+    ref=user?(usingRTDB()?driver.ref(db,'lunarDustSaves/'+user.uid):driver.doc(db,'lunarDustSaves',user.uid)):null;
     set(key+':login',user?'yes':null);
   }
+  function guard(){
+    if(!user||auth.currentUser?.uid!==user.uid){
+      linked=false;user=null;pending=null;mode='home';set(key+':login',null);
+      throw Error('session-changed');
+    }
+  }
   async function inspect(){
-    const snap=await driver.getDocFromServer(ref);
-    const remote=snap.exists()?snap.data():null;
+    guard();
+    let remote;
+    if(usingRTDB())remote=await LunarRealtime.read(driver,db,ref);
+    else{
+      const snap=await driver.getDocFromServer(ref);
+      remote=snap.exists()?snap.data():null;
+    }
+    guard();
     if(remote&&!sameSave(remote.payload,io.read())){
       pending=remote;mode='conflict';linked=false;dirty=true;
       io.toast('Сохранения различаются. Выбери версию в облаке.');
@@ -152,7 +206,10 @@ function LunarCloud(io){
   async function push(){
     const raw=io.read();
     if(raw.length>880000)throw Error('size');
-    const result=await commitSave(db,ref,driver,raw,revision);
+    guard();
+    const result=usingRTDB()?await LunarRealtime.write(driver,db,ref,raw,revision):
+      await commitSave(db,ref,driver,raw,revision);
+    guard();
     if(result.conflict){
       if(result.conflict.payload)verifiedSave(result.conflict.payload);
       pending=result.conflict;mode='conflict';linked=false;dirty=true;
@@ -185,10 +242,14 @@ function LunarCloud(io){
     if(id==='configure'){
       try{
         config=firebaseWebConfig(el('fbconfig').value);
-        set(key,JSON.stringify(config));mode='home';msg='Конфигурация добавлена. Войди для проверки соединения.';
+        set(key,JSON.stringify(config));savedProject=true;mode='home';msg='Конфигурация добавлена. Войди для проверки соединения.';
       }catch{msg=describe(Error('bad-config'));}
     }
-    if(id==='forget'){set(key,null);set(key+':login',null);auth=db=user=config=ref=null;linked=false;dirty=false;}
+    if(id==='forget'){
+      set(key,null);set(key+':login',null);
+      connection=auth=db=user=config=ref=null;linked=dirty=savedProject=false;
+      init();
+    }
     if(id==='export'){
       const a=document.createElement('a');
       a.download='lunar-dust-save.json';a.href=URL.createObjectURL(new Blob([io.read()],{type:'application/json'}));
@@ -227,9 +288,12 @@ function LunarCloud(io){
     display();
   }
   function init(){
-    try{const c=window.LUNAR_FIREBASE||get(key);if(c)config=firebaseWebConfig(c);}catch{config=null;}
+    // Keep an earlier custom Firestore connection until its owner chooses to switch.
+    const previous=get(key);
+    if(previous)try{config=firebaseWebConfig(previous);savedProject=true;}catch{set(key,null);set(key+':login',null);}
+    if(!config&&window.LUNAR_FIREBASE)try{config=firebaseWebConfig(window.LUNAR_FIREBASE);}catch{msg=describe(Error('bad-config'));}
     if(config&&get(key+':login'))run(async()=>{await connect();remember();if(user)await inspect();});
   }
   return {init,page,action:handle,flush(){if(linked&&dirty&&!busy)run(push);},modified(){if(linked){dirty=true;queue();display();}}};
 }
-if(typeof module!=='undefined')module.exports={verifiedSave,firebaseWebConfig,commitSave,sameSave};
+if(typeof module!=='undefined')module.exports={verifiedSave,firebaseWebConfig,commitSave,sameSave,LunarCloud};

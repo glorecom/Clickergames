@@ -271,3 +271,11 @@ dialog{touch-action:pan-y}
 @media(min-width:1500px) and (min-aspect-ratio:19/10){
  #tool{width:77vh;right:-1vw}
 }
+#content .form>p{margin:0 0 2px}
+.form .authActions{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+.form #cloudStatus{font-size:14px;color:#99ece9;margin-bottom:4px}
+.form [data-cloud=reset]{background:none;border:none;box-shadow:none;padding:6px;min-height:40px;color:#c5d6ff}
+.form details{border-top:1px solid var(--stroke);padding-top:6px}
+.form summary{padding:10px 0;cursor:pointer}
+.form details button{width:100%;margin-top:8px}
+@media(max-width:385px){.form .authActions{grid-template-columns:1fr}}

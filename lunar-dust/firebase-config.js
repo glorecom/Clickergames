@@ -1,3 +1,8 @@
-// Public Firebase web configuration only. No admin credentials or service accounts.
-// A private device-specific connection can also be set up from the cloud menu.
-window.LUNAR_FIREBASE = null;
+// Public Firebase web identifiers. No admin credentials or Analytics.
+window.LUNAR_FIREBASE = Object.freeze({
+  apiKey: "AIzaSyDcnxN63IW6rrVvJI6yrn9Ed7uh374xDYo",
+  authDomain: "clicker-8ad8b.firebaseapp.com",
+  databaseURL: "https://clicker-8ad8b-default-rtdb.firebaseio.com",
+  projectId: "clicker-8ad8b",
+  appId: "1:553900573093:web:0ad5f6b4ef954da646284c"
+});
