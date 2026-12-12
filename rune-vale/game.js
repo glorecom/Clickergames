@@ -8,7 +8,7 @@ function card(id,slot,viewOnly=false){
   let c=cards[id],tag=viewOnly?'div':'button';
   return '<'+tag+' class="card'+(c.spell?' spell':'')+'" data-slot="'+slot+'" aria-label="'+c.name+', '+c.cost+' маны">'+pic(id)+'<span>'+c.name+'</span><b>'+c.cost+'</b></'+tag+'>';
 }
-const defaults={level:1,deck:Vale.toString(Vale.START),audio:true,played:0,wins:0,run:0,best:0,cups:0};
+const defaults={level:1,deck:Vale.toString(Vale.START),audio:true,music:36,effects:72,played:0,wins:0,run:0,best:0,cups:0};
 let prefs={...defaults};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('rune.vale.v1')))}catch{}
 const deck=Vale.parseDeck(prefs.deck);
@@ -22,26 +22,55 @@ function rival(){
   const b=bots[prefs.level];
   $('rival').innerHTML=pic(b.pic)+'<span>'+b.name+'<small>'+b.rank+'</small></span>';
 }
-let ac,noiseAt=0;
-function tone(f,d=.1,type='sine',v=.04,off=0,end=f){
-  if(!prefs.audio||document.hidden)return;
-  try{
-    if(!ac){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;ac=new Audio()}
-    if(ac.state==='suspended')ac.resume().catch(()=>{});
-    let o=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime+off;
-    o.type=type;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(end,now+d);
-    gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(v,now+.009);
-    gain.gain.exponentialRampToValueAtTime(.0001,now+d);
-    o.connect(gain);gain.connect(ac.destination);o.start(now);o.stop(now+d+.01);
-  }catch{}
-}
-const chime=(notes)=>notes.forEach((f,i)=>tone(f,.4,'triangle',.064,i*.095));
 function audioUI(){
+  Sound.levels(prefs);
   document.querySelectorAll('.audio').forEach(el=>{
-    el.innerHTML=icon(prefs.audio?'sound':'silent');
-    el.setAttribute('aria-pressed',String(prefs.audio));
-    el.onclick=()=>{prefs.audio=!prefs.audio;audioUI();tone(570);save()};
+    el.innerHTML=icon(prefs.audio&&(prefs.music||prefs.effects)?'sound':'silent');
+    el.onclick=mixer;
   });
+}
+function mixer(){
+  const local=mode==='play'&&!net;
+  if(local){mode='pause';drag=aim=null;cancelAnimationFrame(frameId)}
+  const exit=()=>{if(local)resume();else close()};
+  const slider=(key,name)=>'<label class="volume"><span>'+name+'<output id="'+key+'Val"></output></span><input aria-label="'+name+'" type="range" min="0" max="100" step="1" id="'+key+'"></label>';
+  modal('Звук','<div class="song"><i class="art a12"></i><div><small>RUNE VALE</small><h3 id="song"></h3></div><b id="bars" aria-hidden="true"></b></div>'+
+    slider('music','Музыка')+slider('effects','Эффекты')+
+    '<div class="row">'+action('mute','','')+action('listen','Проверить','green')+'</div>'+
+    (net?'<p>Дуэль идёт. Чтобы вернуться, нажми «Готово».</p>':'<p>В колоде можно послушать звук каждой карты.</p>')+
+    action('okSound','Готово'),exit);
+  const bars=$('bars'),song=$('song');
+  let last=-200;
+  function show(t){
+    if(!bars.isConnected)return;
+    if(t-last>70){
+      const label=Sound.status();
+      if(song.textContent!==label)song.textContent=label;
+      bars.style.setProperty('--level',Math.round(Sound.peak()*100)+'%');
+      last=t;
+    }
+    requestAnimationFrame(show);
+  }
+  show(performance.now());
+  function apply(){
+    $('mute').textContent=prefs.audio?'Выключить':'Включить';
+    for(let id of ['music','effects']){
+      $(id).value=prefs[id];$(id+'Val').textContent=prefs[id]+'%';
+      $(id).style.setProperty('--value',prefs[id]+'%');
+    }
+    audioUI();save();
+  }
+  for(const id of ['music','effects']){
+    $(id).oninput=()=>{prefs[id]=Number($(id).value);if(prefs[id])prefs.audio=true;apply();Sound.unlock()};
+  }
+  $('effects').onchange=()=>Sound.sample('steel',.72);
+  $('listen').onclick=()=>{
+    if(!prefs.audio||!prefs.effects){toast('Включи эффекты для проверки');return}
+    Sound.unlock();Sound.sample('in9',.82);
+  };
+  $('mute').onclick=()=>{prefs.audio=!prefs.audio;apply();Sound.unlock();Sound.sample('pick')};
+  $('okSound').onclick=exit;
+  apply();
 }
 let toastId;
 function toast(message){
@@ -74,7 +103,7 @@ function help(){
   '<b>Выбери карту</b> и коснись своей половины поля. Можно перетащить её пальцем. На компьютере работают и клавиши 1–4.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
-  '<b>Первый ход.</b> Поставь голема у моста, потом за ним лиса. Меняй соперника стрелками в меню.'
+  '<b>Первый ход.</b> Поставь голема у моста, затем отправь следом лучника. Меняй соперника стрелками в меню.'
   ].map(p=>'<p class="left">'+p+'</p>').join('')+action('got','Понятно'));
   $('got').onclick=close;
 }
@@ -88,14 +117,14 @@ function collection(){
     let avg=deck.reduce((a,i)=>a+cards[i].cost,0)/8;
     $('book').innerHTML='<div class="deckHead"><b>В бою · 8/8</b><span>В среднем '+avg.toFixed(1).replace('.',',')+' маны</span></div>'+grid(0,8)+
       '<div class="deckHead"><b>В запасе</b><span>4 карты</span></div>'+grid(8,12);
-    $('detail').innerHTML='<h3>Собери свою восьмёрку</h3><p>Коснись карты для описания, затем другой для замены. Первые четыре будут в руке на старте.</p>';
+    $('detail').innerHTML='<h3>Собери свою восьмёрку</h3><p>Нажми на карту, чтобы услышать её звук и увидеть характеристики. Для замены выбери вторую карту. Верхний ряд даёт стартовую руку.</p>';
     $('book').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{
       if(selected===i){selected=-1;refresh();return}
       if(selected>=0&&(i<8||selected<8)){
         if(i<8)deck[i]=all[selected];if(selected<8)deck[selected]=all[i];
-        selected=-1;save();refresh();chime([430,630]);return;
+        selected=-1;save();refresh();Sound.sample('gem',.64);return;
       }
-      selected=i;tone(450);
+      selected=i;Sound.sample('in'+all[i],.8);
       $('book').querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b===el));
       let c=cards[all[i]];
       $('detail').innerHTML='<h3>'+c.name+' · '+(c.spell?'Заклинание':c.hp+' ОЗ'+(c.n>1?' × '+c.n:''))+' · Урон '+c.damage+'</h3><p>'+c.desc+'</p><p><b>Коснись '+(i<8?'другой карты':'карты в боевой колоде')+' для замены.</b></p>';
@@ -104,7 +133,7 @@ function collection(){
   refresh();
 }
 let attempt=0,net=null,side=0,g=null,mode='menu',selected=-1,aim=null,drag=null,acc=0,last=0,prevPaint=0,
-    lastHand='',soundTick=0,frameId=0,endSeen=0,lostAt=0;
+    lastHand='',frameId=0,endSeen=0,lostAt=0;
 function cancelRoom(){
   attempt++;Online.leave();close();
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
@@ -122,13 +151,13 @@ function friends(input=''){
 }
 async function link(code){
   const turn=++attempt;
-  modal('Подключение','<p>Открываем лесную арену…</p>'+action('cancel','Отмена',''),cancelRoom);
+  modal('Подключение','<p>Открываем арену…</p>'+action('cancel','Отмена',''),cancelRoom);
   $('cancel').onclick=cancelRoom;
   try{
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'#'+key;
+        let url=location.origin+location.pathname+'?v=3#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -152,24 +181,24 @@ async function link(code){
   }
 }
 function lost(reason){
-  mode='done';attempt++;Online.leave();cancelAnimationFrame(frameId);
+  mode='done';Sound.menu();attempt++;Online.leave();cancelAnimationFrame(frameId);
   modal('Дуэль прервана','<p>'+reason+'</p><p>Результат не засчитан.</p>'+action('exit','В меню'),home);$('exit').onclick=home;
 }
 function home(){
-  cancelAnimationFrame(frameId);mode='menu';cancelRoom();net=null;g=null;
+  cancelAnimationFrame(frameId);mode='menu';Sound.menu();cancelRoom();net=null;g=null;
   $('toast').hidden=true;$('battle').hidden=true;document.body.classList.remove('playing');$('home').hidden=false;rival();save();
 }
 function start(room=null,s=0){
   cancelAnimationFrame(frameId);close();net=room;side=s;
   g=room?room.engine.at(0):Vale.create(deck,bots[prefs.level].deck);
-  mode='play';selected=-1;drag=null;aim=null;lastHand='';endSeen=lostAt=soundTick=0;
+  mode='play';selected=-1;drag=null;aim=null;lastHand='';endSeen=lostAt=0;
   last=performance.now();prevPaint=0;acc=room?0:-1400;
   const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[prefs.level];
   $('opponent').innerHTML=pic(rival.pic)+'<span>'+rival.name+'<small>'+rival.rank+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
   $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');
   $('count').hidden=true;$('hint').hidden=true;
-  Arena.size();chime([330,494,660]);tick(last);
+  Arena.size();Sound.begin();tick(last);
 }
 function finish(){
   if(mode==='done')return;
@@ -177,7 +206,7 @@ function finish(){
   const win=g.winner===side,draw=g.winner===-1,delta=win?(net?20:10*(prefs.level+1)):0;
   prefs.played++;prefs.run=win?prefs.run+1:0;prefs.best=Math.max(prefs.run,prefs.best);
   if(win){prefs.wins++;prefs.cups+=delta}save();
-  chime(win?[392,494,587,784]:[440,330,247]);
+  Sound.menu();Sound.sample(win?'win':draw?'gem':'loss');
   let title=win?'Победа!':draw?'Ничья':'Поражение';
   let bases=g.towers.filter(t=>t.main&&!t.hp);
   const fallen=s=>g.towers.filter(t=>t.s!==s&&!t.main&&!t.hp).length;
@@ -201,14 +230,14 @@ function pause(){
     modal('Выйти из дуэли?','<p>Бой продолжается. При выходе результат не засчитается у обоих игроков.</p>'+action('cont','Продолжить')+action('exit','Выйти',''));
     $('cont').onclick=close;
   }else{
-    mode='pause';cancelAnimationFrame(frameId);
+    mode='pause';Sound.pause(true);cancelAnimationFrame(frameId);
     modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+bots[prefs.level].name+'</p>'+action('cont','Продолжить')+action('exit','В меню',''),resume);
     $('cont').onclick=resume;
   }
   $('exit').onclick=home;
 }
 function resume(){
-  close();mode='play';last=performance.now();frameId=requestAnimationFrame(tick);
+  close();mode='play';Sound.pause(false);last=performance.now();frameId=requestAnimationFrame(tick);
 }
 function syncHand(){
   const p=g.players[side],list=p.cards.slice(0,5),hash=list.join(','),val=Math.floor(p.energy/1000);
@@ -247,16 +276,11 @@ function render(now,clock){
   if(lostAt)hint='Восстанавливаем связь…';
   if($('hint').hidden!==!hint)$('hint').hidden=!hint;
   if(hint&&$('hint').textContent!==hint)$('hint').textContent=hint;
-  if(g.tick>soundTick){
-    for(let f of g.fx)if(f.t>soundTick){
-      if(f.type==='gem')chime([740,990]);
-      if(f.type==='collapse')tone(165,.46,'triangle',.14,0,42);
-      if(f.type==='burst')tone(340,.27,'triangle',.1,0,68);
-    }
-    if(now-noiseAt>140&&[...g.towers,...g.units].some(u=>u.hit>soundTick)){
-      noiseAt=now;tone(145,.11,'triangle',.043,0,48);
-    }
-    soundTick=g.tick;
+  Sound.process(g,side);
+  for(const i of [0,1]){
+    const towers=g.towers.filter(t=>!t.main&&t.s===(i?side:1-side)&&!t.hp).length;
+    const score=$(i?'redScore':'blueScore');
+    if(score.textContent!==String(towers))score.textContent=towers;
   }
   syncHand();
 }
@@ -291,7 +315,7 @@ function select(slot){
   if(!g||mode!=='play')return;
   let id=g.players[side].cards[slot];
   if(id===selected){selected=-1;aim=null;syncHand();return}
-  selected=id;tone(430+65*slot);
+  selected=id;Sound.sample('pick',.68,200,.91+.045*slot);
   if(cards[id].cost*1000>g.players[side].energy)toast('Нужно '+cards[id].cost+' маны');
   syncHand();
 }
@@ -310,7 +334,7 @@ function place(p){
     let r=net;
     net.send(id,x,y).catch(()=>{if(net===r&&mode==='play')lost('Сервер не подтвердил ход.')});
   }else{acc=Math.max(acc,0);Vale.play(g,side,id,x,y)}
-  selected=-1;aim=null;tone(272,.2,'triangle',.08,0,485);syncHand();
+  selected=-1;aim=null;syncHand();
 }
 $('hand').addEventListener('pointerdown',e=>{
   let el=e.target.closest('button');
@@ -351,12 +375,15 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&mode==='play'&&!net)pause();
 });
 new ResizeObserver(()=>{if(g){Arena.size();Arena.draw(g,side,selected,aim,performance.now())}}).observe($('field'));
-function change(d){prefs.level=(prefs.level+d+3)%3;tone(460);save();rival()}
+function change(d){prefs.level=(prefs.level+d+3)%3;Sound.sample('pick');save();rival()}
 $('fight').onclick=()=>start();$('friendsBtn').onclick=()=>friends();$('deckBtn').onclick=collection;
 $('profile').onclick=profile;$('prev').onclick=()=>change(-1);$('next').onclick=$('rival').onclick=()=>change(1);
 $('stop').onclick=pause;$('help').onclick=help;
 $('sparks').innerHTML=Array.from({length:21},(_,i)=>'<b style="--p:'+((i*37)%99)+'%;--d:-'+(i*.83)+'s"></b>').join('');
 rival();audioUI();save();
+document.addEventListener('click',e=>{
+  if(e.target.closest('.square,.big,#profile')&&!e.target.closest('#fight,#listen,#mute'))Sound.sample('pick',.42);
+});
 const invite=Online.parse(location.hash);
 if(invite.length===10)friends(invite);
 })();

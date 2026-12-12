@@ -10,23 +10,23 @@ const Vale = (() => {
     return {name,cost,damage,area,desc,ice,spell:true};
   }
   const cards=[
-    troop('Лис',3,235,77,91,36,17,4,'Стреляет издалека. Выпусти его вслед за големом.'),
+    troop('Лучник',3,235,77,91,36,17,4,'Стреляет издалека. Выпусти его вслед за големом.'),
     troop('Голем',5,1190,135,6,22,32,5,'Принимает удары на себя. Идёт прямо к постройкам.',{buildings:true,size:53,r:16}),
-    troop('Филин',4,305,93,76,32,25,6,'Магический взрыв задевает всех врагов рядом с целью.',{splash:39,size:44}),
+    troop('Чародей',4,305,93,76,32,25,6,'Магический взрыв задевает всех врагов рядом с целью.',{splash:39,size:44}),
     spell('Метеор',4,335,59,'Наносит урон по кругу, постройкам достаётся 30%.'),
-    troop('Ростки',2,107,39,4,49,16,7,'Три быстрых малыша. Окружают одиночных противников.',{n:3,size:28,r:8}),
-    troop('Вепрь',4,550,103,7,63,20,8,'Мчится к постройкам мимо защитников.',{buildings:true,size:44,r:13}),
+    troop('Тени',2,107,39,4,49,16,7,'Три призрака окружают одиночную цель и быстро бьют клинками.',{n:3,size:28,r:8}),
+    troop('Носорог',4,550,103,7,63,20,8,'Мчится к постройкам мимо защитников.',{buildings:true,size:44,r:13}),
     spell('Мороз',3,75,70,'На 3 секунды замораживает башни и отряды в круге.',60),
-    troop('Дриада',3,285,45,68,31,19,9,'Лечит ближайшего раненого союзника на 72 здоровья. Иначе атакует.',{heal:72}),
-    troop('Мишка',4,690,118,7,33,23,10,'Защищает лучников и отбивает атаки в ближнем бою.',{size:46,r:14}),
+    troop('Жрица',3,285,45,68,31,19,9,'Лечит ближайшего раненого союзника на 72 здоровья. Иначе атакует.',{heal:72}),
+    troop('Страж',4,690,118,7,33,23,10,'Защищает лучников и отбивает атаки в ближнем бою.',{size:46,r:14}),
     troop('Дракон',5,525,115,57,38,26,11,'Огненное дыхание обжигает сразу несколько целей.',{splash:35,size:46,r:13}),
-    troop('Рой',2,126,60,8,66,15,12,'Две стремительные пчелы для перехвата на мосту.',{n:2,size:29,r:8}),
+    troop('Вороны',2,126,60,8,66,15,12,'Два ворона быстро перехватывают врага на мосту.',{n:2,size:29,r:8}),
     spell('Гроза',2,145,43,'Бьёт молнией и оглушает врагов на полсекунды.',10)
   ];
   const bots=[
-    {name:'Оленёнок',rank:'Легко',pic:14,deck:[4,0,8,6,7,2,1,10]},
-    {name:'Серый волк',rank:'Обычно',pic:13,deck:[8,0,5,4,2,3,7,1]},
-    {name:'Ворона',rank:'Сложно',pic:15,deck:[1,9,10,0,11,5,4,6]}
+    {name:'Рагнар',rank:'Легко',pic:14,deck:[4,0,8,6,7,2,1,10]},
+    {name:'Мордар',rank:'Средне',pic:13,deck:[8,0,5,4,2,3,7,1]},
+    {name:'Вейра',rank:'Сложно',pic:15,deck:[1,9,10,0,11,5,4,6]}
   ];
   const toString=d=>d.map(i=>i.toString(16)).join('');
   function parseDeck(s){
@@ -47,7 +47,11 @@ const Vale = (() => {
     }
     return st;
   }
+  const attacks=['bow','rock','arc',null,'blade','ram',null,'light','steel','flame','wing'];
+  const impacts=['arrow',null,'orb','meteor',null,null,'ice','light',null,'burn',null,'thunder'];
   function note(g,type,x,y,s,extra={}){
+    // Stable keys suppress duplicate sounds after network replay.
+    if(extra.sound&&!extra.cue)extra.cue=type+'-'+s+'-'+g.tick+'-'+Math.round(x)+'-'+Math.round(y);
     g.fx.push({type,x,y,s,t:g.tick,life:11,...extra});
   }
   function valid(g,s,id,x,y){
@@ -64,7 +68,7 @@ const Vale = (() => {
     if(c.spell){
       const dur=id===3?10:4;
       g.shots.push({s,id,spell:true,x,y,at:g.tick+dur,from:g.tick});
-      note(g,'cast',x,y,s,{life:dur,area:c.area,card:id});
+      note(g,'cast',x,y,s,{life:dur,area:c.area,card:id,sound:'in'+id,cue:'cast-'+s+'-'+p.used});
       return true;
     }
     x=clamp(x,51,349);y=clamp(y,24,476);
@@ -73,34 +77,43 @@ const Vale = (() => {
         hp:c.hp,max:c.hp,r:c.r,cd:7,ice:0,hit:-10,attack:-10,born:g.tick,dx:x>200?-1:1,walk:0};
       for(const b of g.towers)if(b.hp>0 && dist(u,b)<u.r+b.r+1)u.y=b.y+(s?1:-1)*(u.r+b.r+2);
       u.y=orient(clamp(orient(u.y,s),282,476),s);
-      g.units.push(u);note(g,'spawn',u.x,u.y,s);
+      g.units.push(u);note(g,'spawn',u.x,u.y,s,{card:id,sound:j?null:'in'+id,cue:'drop-'+s+'-'+p.used});
     }
     return true;
   }
   function hit(g,t,dmg,ice=0){
     if(t.hp<=0)return;
-    if(dmg<0){t.hp=Math.min(t.max,t.hp-dmg);note(g,'heal',t.x,t.y,t.s);return}
-    t.hp=Math.max(0,t.hp-dmg);t.hit=g.tick;t.ice=Math.max(t.ice,ice);
-    if(!t.hp)note(g,t.tower?'collapse':'poof',t.x,t.y,t.s,{life:t.tower?22:10});
+    if(dmg<0){t.hp=Math.min(t.max,t.hp-dmg);note(g,'heal',t.x,t.y,t.s,{sound:'heal',vol:.53});return}
+    t.previous=t.hp;t.hp=Math.max(0,t.hp-dmg);t.hit=g.tick;t.ice=Math.max(t.ice,ice);
+    if(!t.hp)note(g,t.tower?'collapse':'poof',t.x,t.y,t.s,{life:t.tower?22:10,sound:t.tower?'ruin':null});
   }
   function impact(g,b,all){
     if(b.spell){
       const c=cards[b.id];
-      note(g,'burst',b.x,b.y,b.s,{life:15,card:b.id,area:c.area});
+      note(g,'burst',b.x,b.y,b.s,{life:15,card:b.id,area:c.area,sound:impacts[b.id]});
       for(let t of all)if(t.s!==b.s&&dist(t,b)<=c.area+t.r*.65)hit(g,t,Math.round(c.damage*(t.tower?.3:1)),c.ice);
     }else{
       const t=b.target;
-      if(t.hp>0)hit(g,t,b.damage);
+      if(t.hp>0){
+        hit(g,t,b.damage);
+        if(!b.heal)note(g,'contact',t.x,t.y,b.s,{life:5,card:b.card,sound:t.tower?'wall':b.tower?'arrow':impacts[b.card],vol:.44});
+      }
       if(b.splash){
-        note(g,'splash',t.x,t.y,b.s,{area:b.splash,life:8});
+        note(g,'splash',t.x,t.y,b.s,{area:b.splash,life:8,card:b.card});
         for(let v of g.units)if(v!==t&&v.s!==b.s&&dist(t,v)<=b.splash)hit(g,v,b.damage);
       }
     }
   }
   function fire(g,u,t,c,heal=false){
     u.cd=c.delay;u.attack=g.tick;u.dx=t.x>u.x?1:-1;
+    u.strikeX=t.x-u.x;u.strikeY=t.y-u.y;
     const d=dist(u,t);
-    if(c.reach<15){hit(g,t,c.damage);note(g,'spark',t.x,t.y,u.s,{life:6});return}
+    if(c.reach<15){
+      hit(g,t,c.damage);
+      note(g,'spark',t.x,t.y,u.s,{life:7,card:u.card,sound:attacks[u.card],vol:u.card===4||u.card===10?.43:.77,angle:Math.atan2(t.y-u.y,t.x-u.x)});
+      return;
+    }
+    note(g,'launch',u.x,u.y,u.s,{life:5,card:u.card,sound:u.tower?'tower':attacks[u.card],vol:u.tower?.37:.55});
     g.shots.push({s:u.s,x:u.x,y:u.y,target:t,from:g.tick,at:g.tick+Math.max(3,Math.round(d/17)),
       damage:heal?-c.heal:c.damage,heal,splash:c.splash,card:u.card,tower:u.tower});
   }
@@ -176,7 +189,7 @@ const Vale = (() => {
       const gem={x:BRIDGES[g.gem],y:250};
       let u=g.units.find(u=>u.hp>0&&dist(u,gem)<25);
       if(u){let p=g.players[u.s];p.bonus++;p.energy=Math.min(10000,p.energy+2000);
-        note(g,'gem',gem.x,gem.y,u.s,{life:22});g.gem=-1;}
+        note(g,'gem',gem.x,gem.y,u.s,{life:22,sound:'gem'});g.gem=-1;}
     }
     let all=[...g.towers,...g.units];
     for(let b of g.shots)if(b.at<=g.tick)impact(g,b,all);
