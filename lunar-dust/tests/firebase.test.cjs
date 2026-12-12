@@ -17,7 +17,7 @@ test('Публичная конфигурация выбирает Realtime Data
   for(const url of ['https://example.com','http://test.firebaseio.com','https://test.firebaseio.com@bad.example','https://test.firebaseio.com/x']){
     assert.throws(()=>cloud.firebaseWebConfig({...config,databaseURL:url}));
   }
-  assert.deepEqual(Object.keys(require('../database.rules.json').rules),['lunarDustSaves']);
+  assert.deepEqual(Object.keys(require('../database.rules.json').rules),['lunarDustSaves','lunarRooms']);
 });
 
 function model(initial=null){

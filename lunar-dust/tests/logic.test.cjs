@@ -31,19 +31,32 @@ test('Касание, длинный взмах и точное восстано
 });
 test('Восемь уровней, защита закрытых лун и новый круг',()=>{
   const g=L.defaults();
+  const perMoon=L.SECTORS*100+25;
+  assert.equal(L.SECTORS,6);
   for(let n=0;n<8;n++){
-    assert.ok(L.travel(g,n));
-    assert.equal(L.travel(g,n+1),false);
-    const f=new L.Field(L.at(g));
-    assert.equal(finish(g,f),1);
-    assert.equal(g.stars,(n+1)*125);
-    assert.equal(new L.Field(L.at(g)).percent,100);
-    assert.equal(L.award(g,f,0).earned,0);
+    for(let i=0;i<L.SECTORS;i++){
+      assert.ok(L.travel(g,n));
+      assert.equal(L.sector(L.at(g)),i);
+      assert.equal(L.travel(g,n+1),false);
+      const f=new L.Field(L.at(g));
+      assert.equal(finish(g,f),i===0?1:0);
+      assert.equal(new L.Field(L.at(g)).percent,100);
+      assert.equal(L.award(g,f,0).earned,0);
+      if(i<L.SECTORS-1){
+        assert.equal(L.next(g),n);assert.equal(g.unlocked,n);
+        assert.equal(g.stars,n*perMoon+(i+1)*100);
+      }
+    }
+    assert.equal(g.stars,(n+1)*perMoon);
+    assert.equal(L.next(g),(n+1)%8);
   }
   assert.ok(g.slots.every(s=>s.found && s.cleared===1));
-  assert.ok(L.travel(g,0));const replay=new L.Field(L.at(g));
-  assert.equal(replay.percent,0);assert.equal(finish(g,replay),0);
-  assert.equal(L.at(g).cleared,2);assert.equal(g.stars,1125);
+  for(let i=0;i<L.SECTORS;i++){
+    assert.ok(L.travel(g,0));
+    const replay=new L.Field(L.at(g));
+    assert.equal(replay.percent,0);assert.equal(finish(g,replay),0);
+  }
+  assert.equal(L.at(g).cleared,2);assert.equal(g.stars,9*perMoon);
 });
 test('Покупки, баланс и пределы 15 улучшений',()=>{
   const g=L.defaults(),base=L.radius(g);
@@ -59,7 +72,9 @@ test('Покупки, баланс и пределы 15 улучшений',()=>
     assert.equal(L.tryBuy(g,j),false);
   }
   assert.deepEqual(g.ranks,[5,5,5]);assert.equal(L.bonus(g),100);
-  const old=g.stars;finish(g,new L.Field(L.at(g)));assert.equal(g.stars-old,225);
+  const old=g.stars;
+  for(let i=0;i<L.SECTORS;i++){L.travel(g,0);finish(g,new L.Field(L.at(g)));}
+  assert.equal(g.stars-old,L.SECTORS*200+25);
 });
 test('Помощник всегда выбирает участок с пылью и завершает уборку',()=>{
   const g=L.defaults(), f=new L.Field(L.at(g));
@@ -68,5 +83,5 @@ test('Помощник всегда выбирает участок с пыль�
     const p=f.spot(()=>((seed=Math.imul(seed,48271)>>>0)/4294967296));
     const old=f.left; run(g,f,p,p);assert.ok(f.left<old);
   }
-  assert.equal(f.percent,100);assert.equal(g.stars,125);
+  assert.equal(f.percent,100);assert.equal(g.stars,100);assert.equal(g.unlocked,0);
 });

@@ -18,6 +18,56 @@
           ".validate": false
         }
       }
+    },
+    "lunarRooms": {
+      "$code": {
+        ".read": "auth != null && (data.child('owner').val() === auth.uid || data.child('guest/uid').val() === auth.uid)",
+        ".write": "auth != null && $code.matches(/^[A-Z2-9]{10}$/) && ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('owner').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['owner','pilot','board'])",
+        "owner": {
+          ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+        },
+        "pilot": {
+          ".validate": "newData.isString() && newData.val().length <= 96"
+        },
+        "guest": {
+          ".write": "auth != null && data.parent().child('owner').exists() && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['uid','pose']) && newData.child('uid').val() === auth.uid && newData.parent().child('owner').val() !== auth.uid",
+          "uid": {
+            ".validate": "newData.isString() && newData.val().length <= 128"
+          },
+          "pose": {
+            ".validate": "newData.isString() && newData.val().length <= 96"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "board": {
+          ".validate": "newData.hasChildren(['level','sector','turn','tiles'])",
+          "level": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 8"
+          },
+          "sector": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 6"
+          },
+          "turn": {
+            ".validate": "newData.isNumber() && newData.val() >= 1"
+          },
+          "tiles": {
+            ".validate": "newData.hasChild('t0')",
+            "$tile": {
+              ".validate": "$tile.matches(/^t([0-9]|[1-9][0-9]|1[0-3][0-9]|14[0-3])$/) && newData.isString() && newData.val().length <= 768"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

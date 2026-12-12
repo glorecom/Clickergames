@@ -279,3 +279,33 @@ dialog{touch-action:pan-y}
 .form summary{padding:10px 0;cursor:pointer}
 .form details button{width:100%;margin-top:8px}
 @media(max-width:385px){.form .authActions{grid-template-columns:1fr}}
+#terrain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#crew{position:absolute;top:calc(var(--top) + var(--edge) + 127px);left:var(--edge);gap:8px;color:#dcfffd;font-size:16px;border-radius:26px;padding:10px 16px}
+#crew svg{font-size:23px;color:var(--aqua)}
+#crew.paired{background:#1c4253ed;box-shadow:inset 0 0 0 1px #98fff595}
+#crew.paired svg{color:#ffdc92}
+#mateTag{position:absolute;transform:translate(-50%,-100%);background:#201933ce;border:1px solid #ffc365ae;color:#ffe7ab;font-size:14px;padding:4px 11px;border-radius:24px;white-space:nowrap;pointer-events:none}
+#content .roomKey{display:block;color:#ffdd96;letter-spacing:.105em;text-align:center;padding:17px 3px;border-radius:18px;background:#0d183d;font-size:clamp(21px,5.8vw,30px);user-select:text;-webkit-user-select:text}
+#content .crewForm .crewError{color:#ffdd96}
+#content .crewForm .crewStatus{color:#93fff4;text-align:center}
+.crewForm label{font-size:15px;margin-top:8px}
+#roomCode{font-size:17px;text-transform:uppercase;letter-spacing:.09em}
+#roomCode::placeholder{text-transform:none;letter-spacing:0}
+#content .crewForm .note{margin-top:4px}
+#hud .glass,#hud .wallet,#knob,#intro,#notice{-webkit-backdrop-filter:none;backdrop-filter:none}
+#hud .glass,#hud .wallet{background-color:#0f173a85}
+#level{font-size:11px;letter-spacing:.065em}
+#percent{font-variant-numeric:tabular-nums}
+#notice{white-space:normal;width:max-content}
+body.low .vignette{display:none}
+@media(max-width:950px){#crew{top:calc(var(--top) + var(--edge) + 99px);font-size:14px;padding:8px 13px}}
+@media(max-width:620px){
+ #crew{top:calc(var(--top) + var(--edge) + 90px);padding:9px 13px;gap:6px}
+ #crew svg{font-size:20px}
+ #level{font-size:10px}
+ #mission{max-width:49%}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #crew{top:93px;font-size:13px;padding:7px 12px}
+ #crew svg{font-size:18px}
+}

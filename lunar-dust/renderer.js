@@ -5,30 +5,47 @@ class MoonView {
    this.canvas=canvas; this.ctx=canvas.getContext('2d',{alpha:false});
    this.sky=sky; this.buffer=document.createElement('canvas');
    this.off=this.buffer.getContext('2d');
-   this.startScale=1; this.frames=0;
+   this.startScale=.82; this.frames=0;
+   try{
+     this.gpu=new LunarGPU(canvas);
+     this.gpu.canvas.addEventListener('webglcontextlost',e=>{
+       e.preventDefault();this.gpu?.canvas.remove();this.gpu=null;
+       this.resize();this.render(this.eye||{x:0,y:1.6,z:0,pitch:.1,yaw:0},false);
+     });
+   }catch{this.gpu=null;}
+   this.low=false;
  }
  setScene(scene,field){
-   this.scene=scene;this.field=field;
+   this.scene=scene;this.field=field;this.gpu?.setScene(scene,field);
    const length=scene.points.length/3;
    for(const name of ['px','py','inv','u','v']) this[name]=new Float32Array(length);
    this.out=new Uint8Array(length);
  }
  resize(){
    const w=this.canvas.clientWidth,h=this.canvas.clientHeight;
-   const dpi=Math.min(devicePixelRatio||1.0,2,Math.sqrt(2350000/(w*h)));
+   const limit=this.low?475000:this.gpu?1480000:890000;
+   const dpi=Math.min(devicePixelRatio||1.0,this.low?1.12:1.65,Math.sqrt(limit/(w*h)));
    this.w=this.canvas.width=Math.round(w*dpi);this.h=this.canvas.height=Math.round(h*dpi);
    this.dpi=this.w/w;this.f=Math.max(Math.min(this.h*.754,this.w*1.04),this.w*.586);
-   this.backdrop=null;
+   this.backdrop=null;this.activeSize=null;this.fast=this.still=null;
  }
  allocate(moving){
-   const cap=moving?this.startScale*500000:1460000;
+   const cap=this.low?160000:(moving?this.startScale*330000:720000);
+   const name=moving?'fast':'still';
+   if(this.activeSize===name&&this.cap===cap)return;
+   this.activeSize=name;this.cap=cap;
    const k=Math.min(1,Math.sqrt(cap/(this.w*this.h)));
    const w=Math.round(this.w*k),h=Math.round(this.h*k);
    if(w===this.W && h===this.H)return;
-   this.W=this.buffer.width=w;this.H=this.buffer.height=h;
-   this.pixels=this.off.createImageData(w,h);
-   this.rgba=new Uint32Array(this.pixels.data.buffer);
-   this.depth=new Float32Array(w*h);
+   this.W=w;this.H=h;
+   let b=this[name];
+   if(!b||b.buffer.width!==w||b.buffer.height!==h){
+     const buffer=document.createElement('canvas');
+     buffer.width=w;buffer.height=h;
+     const off=buffer.getContext('2d'),pixels=off.createImageData(w,h);
+     b=this[name]={buffer,off,pixels,rgba:new Uint32Array(pixels.data.buffer),depth:new Float32Array(w*h)};
+   }
+   Object.assign(this,b);
  }
  project(x,y,z){
    const a=x-this.eye.x,b=z-this.eye.z,c=y-this.eye.y,forward=b*this.cos+a*this.sin;
@@ -39,6 +56,7 @@ class MoonView {
  }
  visible(p){
    if(!p||p.x<0||p.y<0||p.x>=this.w||p.y>=this.h)return false;
+   if(this.gpu)return true;
    return this.depth[(p.x*this.W/this.w|0)+(p.y*this.H/this.h|0)*this.W]<1/Math.max(.05,p.d-.12);
  }
  background(){
@@ -100,16 +118,30 @@ class MoonView {
      ctx.globalAlpha=1;
    }
  }
- render(eye,moving){
+ render(eye,moving,actor=null){
    const started=performance.now();
-   this.allocate(moving);
+   if(!this.gpu)this.allocate(moving);
    this.eye=eye;
    this.cos=Math.cos(eye.yaw);this.sin=Math.sin(eye.yaw);
    this.cp=Math.cos(eye.pitch);this.sp=Math.sin(eye.pitch);
-   const {W,H,w,h,ctx,rgba,depth,px,py,u,v,inv,out,scene}=this;
+   this.background();
+   if(this.gpu){this.gpu.render(this,actor);return;}
+   const {ctx,w,h}=this;
+   this.depth.fill(0);this.rgba.fill(0);
+   this.raster(this.scene);
+   if(actor)this.raster(actor);
+   this.off.putImageData(this.pixels,0,0);
+   ctx.drawImage(this.buffer,0,0,w,h);
+   if(moving&&++this.frames%20===0){
+     const dt=performance.now()-started;
+     this.startScale=dt>22?Math.max(.35,this.startScale*.77):dt<12?Math.min(1,this.startScale*1.08):this.startScale;
+   }
+ }
+ raster(scene){
+   const {W,H,w,px,py,u,v,inv,out,eye}=this;
    const {points,faces}=scene;
    const s=this.sin,c=this.cos,cp=this.cp,sp=this.sp,f=this.f*W/w;
-   this.background();depth.fill(0);rgba.fill(0);
+
    for(let k=0,i=0;k<points.length;k+=3,i++){
      const x=points[k]-eye.x,y=points[k+1]-eye.y,z=points[k+2]-eye.z;
      const ahead=z*c+x*s, d=cp*ahead-sp*y;
@@ -124,13 +156,6 @@ class MoonView {
      const a=faces[i],b=faces[i+1],d=faces[i+2];
      if((out[a]&out[b]&out[d]) || ((out[a]|out[b]|out[d])&16))continue;
      this.triangle(a,b,d,faces[i+3],faces[i+4]);
-   }
-   this.off.putImageData(this.pixels,0,0);
-   ctx.drawImage(this.buffer,0,0,w,h);
-   this.frames++;
-   if(moving && this.frames%10===0){
-     const dt=performance.now()-started;
-     this.startScale=dt>44?Math.max(.35,this.startScale*.80):dt<18?Math.min(1.3,this.startScale*1.1):this.startScale;
    }
  }
  triangle(a,b,c,material,color){

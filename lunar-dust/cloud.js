@@ -19,6 +19,10 @@ function verifiedSave(raw){
       }
     }
     const clean={cleared:s.cleared,found:s.found,done:s.done,seen:s.seen,dust:s.dust};
+    if(s.sector!==undefined){
+      if(!uint(s.sector,Lunar.SECTORS-1))throw Error('bad-save');
+      clean.sector=s.sector;
+    }
     if(s.walk!==undefined){
       if(!Array.isArray(s.walk)||s.walk.length!==4||!s.walk.every(Number.isFinite)||Math.hypot(s.walk[0],s.walk[1])>10.01||
         Math.abs(s.walk[2])>1e8||s.walk[3]<-.4||s.walk[3]>1.22)throw Error('bad-save');

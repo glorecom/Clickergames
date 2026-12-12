@@ -32,7 +32,8 @@
     const saved=JSON.parse(localStorage.getItem(KEY));
     if(saved?.version===1 && saved.slots?.length===8 && saved.slots[saved.index] && saved.ranks?.length===3) game=saved;
   }catch{canSave=false;}
-  const slot=()=>Lunar.at(game);
+  let visit=null;
+  const slot=()=>visit?.slot||Lunar.at(game);
   let ac, volume, phrase=0;
   const scale=[293.665,329.628,369.994,440,493.883,587.33,659.255,739.99];
   function note(hz,delay=.01,length=.95,level=.054,attack=.025){
@@ -75,6 +76,8 @@
   function controls(){document.body.classList.toggle('reduce',game.reduce);lastFx=-1;}
   const panel=el('panel'),surface=el('view'),thumbs=[];
   const view=new MoonView(surface,el('sky')), fx=el('particles').getContext('2d');
+  try{view.low=localStorage.getItem('lunar-lite')==='1';}catch{}
+  document.body.classList.toggle('low',view.low);
   const radius=Scene.DUST, size=Lunar.SIZE, pi=Math.PI;
   const keys=new Set(),motion={x:0,z:0},joystick={x:0,z:0};
   const maskCanvas=document.createElement('canvas'),mc=maskCanvas.getContext('2d');
@@ -83,22 +86,59 @@
   const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
   const eye={x:0,z:0,y:0,yaw:0,pitch:.115};
   let scene,stickID=null,look=null,auto=null,active=false,helperPos=null;
-  let previous=0,lastPaint=-1e4,lastTool=0,lastHelper=0,lastNote=0,lastFx=0,lastTip=0,lastMap=0,step=0;
+  let lastMeter=-1,swaying=false,previous=0,lastPaint=-1e4,lastTool=0,lastHelper=0,lastNote=0,lastFx=0,lastTip=0,lastMap=0,step=0;
   let redraw=true,settled=false,dirtyMap=true,localWarned=false;
-  let noticeTimer=0,reminded=false,previousPercent=-1;
+  let noticeTimer=0,reminded=false;
   let toolTip={x:0,y:0}, lastClean=0,travelled=0,turn=0;
-  const toUv=(x,z)=>({x:.5+x/(2*radius),y:.5+z/(2*radius)});
   const toWorld=p=>({x:(p.x-.5)*2*radius,z:(p.y-.5)*2*radius});
+  let actor=null,actorKey='',lastOtherTool=0;
+  const crew=Crew.create({
+    pose:()=>({...eye,active,rank:game.ranks[0]}),
+    world:()=>({field,level:game.index,sector:Lunar.sector(slot())}),
+    toast:msg=>notify(msg),redraw:()=>redraw=true,
+    update:()=>{if(crew.other)hideHint();if(panel.open&&page==='crew')renderPanel();},
+    close:()=>panel.close(),
+    face:friend=>{
+      eye.yaw=Math.atan2(friend.x-eye.x,friend.z-eye.z);
+      eye.pitch=.15;redraw=true;hideHint();panel.close();
+    },
+    leave:host=>{
+      redraw=true;
+      if(!host&&visit){stop();visit=null;loadWorld();}
+      progress();
+    },
+    guest:(b,shared,first,old,mate)=>{
+      if(first){
+        stop();
+        visit={index:b.level,slot:{sector:b.sector,done:!shared.left}};
+        loadWorld(shared);
+        // Spawn facing one another, even near the edge of the playable circle.
+        let a=mate.yaw;
+        if(Math.hypot(mate.x+3.45*Math.sin(a),mate.z+3.45*Math.cos(a))>9.6)a=Math.atan2(-mate.x,-mate.z);
+        eye.x=mate.x+3.45*Math.sin(a);eye.z=mate.z+3.45*Math.cos(a);
+        eye.y=scene.height(eye.x,eye.z)+1.57;eye.yaw=a+Math.PI;eye.pitch=.155;
+      }else{
+        const gain=Math.max(0,shared.percent-old);
+        if(gain){game.stars+=gain;changed=true;}
+        if(!shared.left&&!visit.slot.done){
+          visit.slot.done=true;switchSuction(false);notify('Участок очищен! Ждём ведущего.');chime(true);
+        }
+      }
+      dirtyMap=redraw=view.maskChanged=true;
+      if(active)lastClean=performance.now();
+      progress();
+    }
+  });
   const cloudUI=LunarCloud({
     read:()=>{flush();return JSON.stringify(game);},
-    apply:data=>{stop();game=data;
+    apply:data=>{if(crew.active)crew.leave();stop();game=data;
       if(ac){volume.gain.setTargetAtTime(game.volume/100,ac.currentTime,.03);if(!game.audio)ac.suspend();}
       controls();loadWorld();changed=true;store(false);},
     update:()=>{if(panel.open&&page==='cloud')renderPanel();},
     toast:msg=>notify(msg)
   });
   function flush(){
-    if(!maskDirty||!field)return;
+    if(visit||!maskDirty||!field)return;
     slot().dust=field.left===0||!field.progress?'':Lunar.pack(field.bytes);maskDirty=false;
   }
   function store(sync=true){
@@ -119,24 +159,25 @@
     $('[data-panel=book]').classList.toggle('ready',game.slots.some(s=>s.found&&!s.seen));
   }
   function progress(){
-    const n=field.percent;
-    el('percent').textContent=n+'%';el('fill').style.width=n+'%';
-    el('next').hidden=!slot().done;
-    el('next').textContent=game.index===Lunar.LAST?'Ещё один круг':'Следующая луна';
+    lastMeter=Math.floor(field.progress*1000);
+    const pct=lastMeter/10;
+    el('percent').textContent=pct.toLocaleString('ru-RU')+'%';el('fill').style.width=pct+'%';
+    el('next').hidden=!!visit||!slot().done;
+    el('next').textContent=Lunar.more(slot())?'Следующий участок':game.index===Lunar.LAST?'Ещё один круг':'Следующая луна';
     el('suck').hidden=slot().done;wallet();
-    if(slot().done)hideHint();
-    previousPercent=n;
+    if(slot().done||crew.other)hideHint();
   }
   function resetEye(){
     Object.assign(eye,{x:0,z:-6.45,yaw:0,pitch:.115});
     eye.y=scene.height(eye.x,eye.z)+1.57;
     motion.x=motion.z=0;auto=null;redraw=true;
   }
-  function loadWorld(){
+  function loadWorld(shared=null){
     loaded=false;reminded=false;travelled=0;
-    const i=game.index,s=slot();
-    scene=Scene.landscape(i);
-    try{field=new Lunar.Field(s);}catch{s.dust='';field=new Lunar.Field(s);notify('Не удалось восстановить слой пыли');}
+    const i=visit?.index??game.index,s=slot(),sector=Lunar.sector(s);
+    if(scene?.key!==i*10+sector){scene=Scene.landscape(i,sector);scene.key=i*10+sector;}
+    actorKey='';
+    try{field=shared||new Lunar.Field(s);}catch{s.dust='';field=new Lunar.Field(s);notify('Не удалось восстановить слой пыли');}
     view.setScene(scene,field);
     const pos=s.walk;
     resetEye();
@@ -144,13 +185,14 @@
       [eye.x,eye.z,eye.yaw,eye.pitch]=pos;
       eye.y=scene.height(eye.x,eye.z)+1.57;
     }
-    el('level').textContent='Луна 0'+(i+1)+' / 08';
+    el('level').textContent='Луна '+(i+1)+' · Участок '+(sector+1)+' / '+Lunar.SECTORS;
     el('name').textContent=worlds[i][0];
     $('.planet img').style.filter='hue-rotate('+[0,155,296,104,224,340,185,249][i]+'deg)';
-    loaded=true;maskDirty=false;dirtyMap=true;lastHelper=performance.now();previousPercent=-1;helperPos=null;
+    loaded=true;maskDirty=false;dirtyMap=true;lastHelper=performance.now();helperPos=null;
     progress();resize();
   }
   function go(index){
+    if(visit)return;
     stop();
     if(!Lunar.travel(game,index))return;
     if(!slot().dust)delete slot().walk;
@@ -184,6 +226,11 @@
     }
     cx.fillStyle='#fff';cx.font='700 '+(D*.102)+'px Nunito,sans-serif';cx.textAlign='center';cx.fillText('С',center,D*.09);
     if(auto){cx.beginPath();cx.arc(center+auto.x*s,center-auto.z*s,D*.024,0,2*pi);cx.fillStyle='#ffdd8e';cx.fill()}
+    if(crew.other){
+      const p=crew.other;
+      cx.beginPath();cx.arc(center+p.x*s,center-p.z*s,D*.036,0,2*pi);
+      cx.fillStyle='#ffcf70';cx.strokeStyle='#442333';cx.lineWidth=D*.012;cx.fill();cx.stroke();
+    }
     cx.translate(dx,dy);cx.rotate(eye.yaw);
     const grad=cx.createRadialGradient(0,0,0,0,0,5*s);grad.addColorStop(0,'#83fff890');grad.addColorStop(1,'#83fff800');
     cx.fillStyle=grad;cx.beginPath();cx.moveTo(0,0);cx.arc(0,0,5*s,-2.16,-.98);cx.closePath();cx.fill();
@@ -191,7 +238,7 @@
     cx.beginPath();cx.moveTo(0,-D*.087);cx.lineTo(D*.055,D*.053);cx.lineTo(0,D*.024);cx.lineTo(-D*.055,D*.053);cx.closePath();cx.stroke();cx.fill();cx.restore();
   }
   function radar(){
-    return '<canvas id="bigMap" width="460" height="460"></canvas><p class="center">Фиолетовым отмечена пыль. Нажми на участок карты, и ты пойдёшь туда.</p><div class="form"><button class="gold" data-guide>К ближайшей пыли</button></div>';
+    return '<canvas id="bigMap" width="460" height="460"></canvas><p class="center">Фиолетовым отмечена пыль. Нажми на участок карты, и ты пойдёшь туда.'+(crew.other?' Золотая точка — напарник.':'')+'</p><div class="form"><button class="gold" data-guide>К ближайшей пыли</button></div>';
   }
   function walkTo(x,z){
     const len=Math.max(1,Math.hypot(x,z)/9.65);
@@ -214,28 +261,25 @@
       panel.close();walkTo(((e.clientX-box.left)/box.width-.5)*22,(.5-(e.clientY-box.top)/box.height)*22);
     }else if(e.target.hasAttribute('data-guide')){panel.close();nearest();}
   });
-  // A finite sweep from the player's feet to the centre of the collector head.
-  function clean(time,helper){
-    if(slot().done)return;
-    const before=field.percent,r=Lunar.radius(game);
+  function clean(time,helper,pose=eye,dt=.055){
+    if(visit||slot().done)return;
+    const before=field.percent;
     let removed=0;
     if(helper){
       const spot=field.spot();
-      helperPos={...toWorld(spot),time};
-      removed=field.stroke(spot,spot,.05+.009*game.ranks[2]);
+      helperPos={...toWorld(spot),time,yaw:0,pitch:0};
+      removed=Lunar.vacuum(field,helperPos,dt,game.ranks[2],false,true);
     }else{
-      const swing=game.reduce?0:.16*Math.sin(time*.0029);
-      const yaw=eye.yaw+swing,reach=clamp(2.84-eye.pitch*1.58,.65,2.85);
-      const a=toUv(eye.x,eye.z),b=toUv(eye.x+Math.sin(yaw)*reach,eye.z+Math.cos(yaw)*reach);
-      removed=field.stroke(b,a,r)+field.stroke(a,b,r);
+      const swing=game.reduce?0:.14*Math.sin(time*.0029);
+      removed=Lunar.vacuum(field,{...pose,yaw:pose.yaw+swing},dt,pose===eye?game.ranks[0]:pose.rank,!!crew.other);
     }
     if(!removed)return;
     const reward=Lunar.award(game,field,before);
-    changed=maskDirty=dirtyMap=redraw=true;
-    if(!helper)lastClean=time;
-    if(field.percent!==previousPercent)progress();
+    changed=maskDirty=dirtyMap=redraw=view.maskChanged=true;crew.changed();
+    if(!helper&&pose===eye)lastClean=time;
+    if(Math.floor(field.progress*1000)!==lastMeter)progress();
     if(reward.won){
-      switchSuction(false);auto=null;chime(true);store();notify(icon('star')+'Луна сияет! Бонус +25');
+      switchSuction(false);auto=null;chime(true);store();notify(icon('star')+(Lunar.more(slot())?'Участок очищен!':'Луна сияет! Бонус +25'));
     }else if(reward.found){
       const gift=souvenirs[game.index];notify(gift[2]+'Найден сувенир «'+gift[0]+'»');chime();
     }else if(time-lastNote>490 && !helper){
@@ -248,7 +292,7 @@
     el('suck').setAttribute('aria-pressed',String(active));el('suck').setAttribute('aria-label',active?'Выключить пылесос':'Включить пылесос');
     el('suckText').textContent=active?'Стоп':'Уборка';
     document.body.classList.toggle('on',active);
-    if(active){hideHint();startAudio();lastTool=-Infinity;note(330,.02,.47,.06);}
+    if(active){hideHint();startAudio();lastTool=performance.now()-55;note(330,.02,.47,.06);}
     lastFx=-Infinity;
   }
   function stop(){
@@ -327,14 +371,15 @@
     }
     const target=scene.height(eye.x,eye.z)+1.57+(game.reduce?0:Math.min(1,speed)*Math.sin(step)*.028);
     if(Math.abs(eye.y-target)>.002){eye.y+=(target-eye.y)*Math.min(1,dt*13);redraw=true;}
-    if(redraw){
+    if(redraw&&!visit){
       const pos=[eye.x,eye.z,eye.yaw,eye.pitch].map(n=>Math.round(n*100000)/100000);
       const old=slot().walk||[0,-6.45,0,.115];
       if(pos.some((n,i)=>n!==old[i])){slot().walk=pos;changed=true;}
     }
     const sway=game.reduce?0:Math.min(1,speed)*Math.sin(step);
     turn*=1-Math.min(1,dt*11);
-    if(time-lastTip>32){
+    if(time-lastTip>32&&(speed>.015||active||Math.abs(turn)>.01||swaying)){
+      swaying=speed>.015||active||Math.abs(turn)>.01;
       lastTip=time;
       el('tool').style.transform=game.reduce?'none':'translate('+(sway*5-turn*.67)+'px,'+(sway*5+(active?2*Math.sin(time/140):0))+'px) rotate('+(sway*.65-turn*.1)+'deg)';
     }
@@ -359,7 +404,8 @@
       if(l.spark){fx.fillStyle='#aaefff';star(p.x,p.y,6*dpi);}
     }
     let count=0;
-    for(const s of scene.sparks){
+    for(let n=0;n<scene.sparks.length;n+=view.low?3:1){
+      const s=scene.sparks[n];
       if(field.bytes[(s.x*16+144|0)+(s.z*16+144|0)*size]<90)continue;
       const p=view.project(s.x,s.y+.045*Math.sin(s.phase+t*1.23),s.z);
       if(!view.visible(p))continue;
@@ -388,6 +434,17 @@
       }
     }
     fx.restore();
+    const tag=el('mateTag'),friend=crew.other;
+    tag.hidden=!friend;
+    if(friend){
+      const p=view.project(friend.x,scene.height(friend.x,friend.z)+1.97,friend.z);
+      const d=Math.hypot(friend.x-eye.x,friend.z-eye.z);
+      tag.hidden=!p||p.x<0||p.x>w||p.y<0||p.y>h||d<.63;
+      if(!tag.hidden){
+        tag.style.left=(p.x/dpi)+'px';tag.style.top=(p.y/dpi)+'px';
+        tag.textContent=(friend.active?'Убирает':'Напарник')+' · '+d.toFixed(1).replace('.',',')+' м';
+      }
+    }
     if(helperPos && game.ranks[2]&&game.helper&&!slot().done){
       const p=helperPos,y=scene.height(p.x,p.z)+.68;
       const q=view.project(p.x,y+.12*Math.sin(t*1.7),p.z);
@@ -401,7 +458,10 @@
   for(let i=0;i<33;i++){
     const tick=document.createElement('b');el('dial').append(tick);compass.push(tick);
   }
+  let lastHeading=Infinity;
   function direction(){
+    if(innerWidth<=950||Math.abs(eye.yaw-lastHeading)<.0008)return;
+    lastHeading=eye.yaw;
     const a=eye.yaw*36/pi,center=Math.round(a);
     for(let i=0;i<33;i++){
       const n=center+i-16,tick=compass[i];
@@ -415,31 +475,44 @@
   }
   function run(now){
     const dt=clamp((now-previous)/1000,0,.1);previous=now;
-    if(loaded&&!panel.open&&!document.hidden){
-      drive(dt,now);
-      if(active && now-lastTool>48){lastTool=now;clean(now,false);}
-      if(game.ranks[2]&&game.helper&&field.progress>0&&!slot().done&&now-lastHelper>2600-275*game.ranks[2]){
-        lastHelper=now;clean(now,true);
+    if(loaded&&!document.hidden){
+      if(!panel.open)drive(dt,now);
+      crew.tick(now);
+      const friend=crew.other;
+      if(crew.host&&friend?.active){
+        if(now-lastOtherTool>=48){clean(now,false,friend,Math.min(.14,(now-lastOtherTool)/1000));lastOtherTool=now;}
+      }else lastOtherTool=now-48;
+      if(active&&!visit&&now-lastTool>=48){
+        clean(now,false,eye,(now-lastTool)/1000);lastTool=now;
+      }
+      if(!panel.open&&!visit&&game.ranks[2]&&game.helper&&field.progress>0&&!slot().done&&now-lastHelper>2600-275*game.ranks[2]){
+        clean(now,true,eye,(now-lastHelper)/1000);lastHelper=now;
       }
       const moving=redraw;
-      const paint=redraw||(!settled && now-lastPaint>160);
+      const paint=redraw||(!settled&&!view.gpu&&now-lastPaint>230);
       if(paint){
-        view.render(eye,moving);settled=!moving;lastPaint=now;
-
+        if(friend&&Math.hypot(friend.x-eye.x,friend.z-eye.z)>.46){
+          const key=[friend.x,friend.z,friend.yaw,friend.active,friend.step].join();
+          if(key!==actorKey){actor=astronaut(friend,scene.height);actorKey=key;}
+        }else{actor=null;actorKey='';}
+        view.render(eye,moving,actor);settled=!moving;lastPaint=now;
         direction();redraw=false;
       }
-      if(paint||dirtyMap||now-lastMap>400){drawMap(el('mini'));lastMap=now;}
-      if(paint||(!game.reduce&&now-lastFx>(active?25:55))||lastFx<0){decorate(now);lastFx=now;}
+      if((paint||dirtyMap||friend)&&now-lastMap>(view.low?145:90)){
+        drawMap(el('mini'));lastMap=now;
+        if(panel.open&&page==='radar')drawMap(el('bigMap'));
+      }
+      if((paint&&(!view.low||now-lastFx>32))||(!game.reduce&&now-lastFx>(active?35:90))||lastFx<0){decorate(now);lastFx=now;}
     }
     requestAnimationFrame(run);
   }
-  const pages={radar:['Карта пыли','map'],cloud:['Сохранения','logo'],shop:['Улучшения','up'],book:['Коллекция','book'],map:['Карта лун','map'],settings:['Настройки','settings']};
+  const pages={crew:['Игра вдвоём','map'],radar:['Карта пыли','map'],cloud:['Сохранения','logo'],shop:['Улучшения','up'],book:['Коллекция','book'],map:['Карта лун','map'],settings:['Настройки','settings']};
   const paintbrush=gem('<g transform="rotate(32 24 24)"><rect x="20" y="1" width="8" height="25" rx="4" fill="url(#sun)" stroke="#ffe8be"/><path d="M16 21Q8 31 11 43Q24 47 37 43Q38 30 32 21Z" fill="url(#grape)" stroke="#e5deff"/><path d="M17 42 19 29M24 43V31M30 43 29 32" stroke="#ab84e8" stroke-linecap="round" stroke-width="2"/><rect x="14" y="18" width="20" height="9" rx="4" fill="url(#ice)"/></g>');
   let page='',selected=0;
   function shop(){
     const rank=game.ranks;
     const items=[
-      [paintbrush,'Широкая насадка','Ширина захвата '+(Lunar.radius(game)*36).toFixed(1).replace('.',',')+' м'],
+      [paintbrush,'Широкая насадка','Ширина захвата '+((6.25+.64*rank[0])/8).toFixed(1).replace('.',',')+' м'],
       [icon('star'),'Звёздный магнит','Бонус к сбору звёзд +'+Lunar.bonus(game)+'%'],
       ['<img src="lumi.webp" alt="">','Помощник Люми',rank[2] ? 'Сметает пыль каждые '+((2600-275*rank[2])/1000).toFixed(1).replace('.',',')+' с' : 'Сам убирает пыль после начала уборки']
     ];
@@ -456,14 +529,14 @@
         cheapest>game.stars?'До ближайшего улучшения осталось собрать ещё '+(cheapest-game.stars)+' ★.':'Нажми на цену, чтобы купить улучшение. Оно действует на всех лунах.')+'</p>';
   }
   function map(){
-    return '<p>На карте восемь лун. Очисти одну, чтобы открыть следующую.</p><div class="cards">'+
+    return '<p>На каждой луне шесть участков. Очисти их все, чтобы открыть следующую луну.</p><div class="cards">'+
     worlds.map((world,i)=>{
       const s=game.slots[i],locked=i>game.unlocked;
-      const title=locked?'Закрыто':i===game.index?'Здесь':s.done?'Заново':s.dust?'Продолжить':'Начать';
+      const title=locked?'Закрыто':i===game.index?'Здесь':s.done?(Lunar.more(s)?'Дальше':'Заново'):s.dust?'Продолжить':'Начать';
       const img=thumbs[i]||'moon.webp';
       const style=thumbs[i]?'':'filter:hue-rotate('+[0,155,296,104,224,340,185,249][i]+'deg)';
       return '<button class="card '+(game.index===i?'here':'')+'" aria-label="'+world[0]+'. '+title+'" data-go="'+i+'" '+(locked||game.index===i?'disabled':'')+'>'+
-        (locked?icon('lock','line'):'<img src="'+img+'" style="border-radius:50%;'+style+'" alt="">')+'<small>'+(locked?'Луна '+(i+1):(i+1)+' · '+(s.done && i!==game.index?'✓':i===game.index?'Здесь':s.dust?new Lunar.Field(s).percent+'%':'0%'))+'</small></button>';
+        (locked?icon('lock','line'):'<img src="'+img+'" style="border-radius:50%;'+style+'" alt="">')+'<small>'+(locked?'Луна '+(i+1):(i+1)+' · '+(s.done && i!==game.index?(Lunar.more(s)?'Дальше':'✓'):i===game.index?'Здесь':s.dust?new Lunar.Field(s).percent+'%':'0%'))+'</small></button>';
     }).join('')+'</div><div class="artInfo">'+icon('logo')+'<p><strong>'+worlds[game.index][0]+'</strong><small>Лун очищено за всё время — '+game.slots.reduce((a,b)=>a+b.cleared,0)+'.</small></p></div>'+
     '<p class="note">Выбери открытую луну на карте. На пройденных лунах можно играть заново. Незаконченные сохраняют прогресс.</p>';
   }
@@ -478,9 +551,10 @@
     (s.found?item[1]:'Очисти половину этой луны, чтобы найти сувенир.')+'</small></p></div>';
   }
   function settings(){
-    const toggle=(prop,label,sub)=>'<button class="row" role="switch" aria-checked="'+game[prop]+'" data-toggle="'+prop+'"><span class="rowText"><strong>'+label+'</strong><small>'+sub+'</small></span><i class="toggle"></i></button>';
+    const toggle=(prop,label,sub)=>'<button class="row" role="switch" aria-checked="'+(prop==='low'?view.low:game[prop])+'" data-toggle="'+prop+'"><span class="rowText"><strong>'+label+'</strong><small>'+sub+'</small></span><i class="toggle"></i></button>';
     return toggle('audio','Звук','Тихая музыка и переливы звёзд')+
       '<label class="row"><span class="rowText">Громкость</span><input id="volume" type="range" min="0" max="100" step="1" value="'+game.volume+'"></label>'+
+      toggle('low','Экономный режим','Меньше эффектов и ниже разрешение · '+(view.gpu?'WebGL':'Программная графика'))+
       toggle('reduce','Меньше движения','Отключить мерцание и частицы')+
       (game.ranks[2]?toggle('helper','Помощь Люми','Автоматически сметать пыль'):'')+
       '<button class="row" data-act="center">Вернуться на стартовую площадку</button>'+
@@ -490,10 +564,11 @@
   function renderPanel(){
     const [label,id]=pages[page];
     el('heading').innerHTML=icon(id,page==='settings'?'line':'')+label;
-    el('content').innerHTML=({shop,book,map,settings,radar,cloud:()=>cloudUI.page()})[page]();
+    el('content').innerHTML=({crew:()=>crew.page(),shop,book,map,settings,radar,cloud:()=>cloudUI.page()})[page]();
   }
   function openPanel(id){
     if(!loaded)return;
+    if(visit&&id==='map'){notify('Участок выбирает ведущий');return;}
     stop();page=id;
     if(id==='book'){
       const index=game.slots.findIndex(s=>s.found && !s.seen);
@@ -515,6 +590,7 @@
     const button=e.target.closest('button');
     if(!button || button.disabled)return;
     const d=button.dataset;
+    if(d.crew){crew.action(d.crew);return;}
     if(d.buy!==undefined && Lunar.tryBuy(game,+d.buy)){
       changed=true;store();wallet();note(scale[2]);note(scale[5],.17);renderPanel();
     }else if(d.go!==undefined){
@@ -523,7 +599,11 @@
       selected=+d.item;renderPanel();
       if(game.slots[selected].found)note(scale[selected]);
     }else if(d.toggle){
-      if(d.toggle==='audio')toggleAudio();
+      if(d.toggle==='low'){
+        view.low=!view.low;document.body.classList.toggle('low',view.low);
+        try{localStorage.setItem('lunar-lite',view.low?'1':'0');}catch{}
+        resize();
+      }else if(d.toggle==='audio')toggleAudio();
       else{game[d.toggle]=!game[d.toggle];changed=true;controls();store();}
       renderPanel();
     }
@@ -532,6 +612,9 @@
     const attr=Object.keys(d)[0];
     if(attr)panel.querySelector('[data-'+attr+'="'+d[attr]+'"]')?.focus({preventScroll:true});
   });
+  panel.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&e.target.id==='roomCode'){e.preventDefault();crew.action('join');}
+  });
   panel.addEventListener('input',e=>{
     if(e.target.id!=='volume')return;
     game.volume=Number(e.target.value);changed=true;
@@ -539,18 +622,18 @@
   });
   panel.addEventListener('change',()=>{store();note(scale[4]);});
   el('suck').onclick=()=>switchSuction(!active);
-  el('next').onclick=()=>go((game.index+1)%8);
-  window.addEventListener('resize',resize);
+  el('next').onclick=()=>go(Lunar.next(game));
+  window.addEventListener('resize',()=>{lastHeading=Infinity;resize();});
   el('sky').addEventListener('load',()=>redraw=true);
   $('#tool img').addEventListener('load',resize);
   window.addEventListener('blur',stop);
-  window.addEventListener('pagehide',stop);
+  window.addEventListener('pagehide',()=>{stop();if(crew.active)crew.leave();});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){stop();cloudUI.flush();if(ac)ac.suspend();}
+    if(document.hidden){stop();crew.tick(performance.now()+200);cloudUI.flush();if(ac)ac.suspend();}
     else if(game.audio&&ac)ac.resume();
   });
   setInterval(()=>store(),2000);
   controls();loadWorld();requestAnimationFrame(run);
-  cloudUI.init();
+  cloudUI.init();if(crew.invite)openPanel('crew');
 })();

@@ -1,7 +1,7 @@
 /* Состояние игры и маска пыли. Этот модуль можно проверять без браузера. */
 const Lunar = (() => {
   'use strict';
-  const SIZE = 288, COUNT = SIZE * SIZE, LAST = 7;
+  const SECTORS=6, SIZE = 288, COUNT = SIZE * SIZE, LAST = 7;
   const PRICES = [[18,50,115,230,380],[35,80,170,290,450],[60,120,190,320,460]];
   const defaults = () => ({
     version:1, index:0, unlocked:0, stars:0, ranks:[0,0,0],
@@ -20,11 +20,15 @@ const Lunar = (() => {
     if(i===2 && game.ranks[i]===1) game.helper=true;
     return true;
   };
+  // Old completed saves predate sectors. Treat those as completed moons.
+  const sector=s=>s.sector??(s.done?SECTORS-1:0);
+  const more=s=>sector(s)<SECTORS-1;
+  const next=game=>more(at(game))?game.index:(game.index+1)%(LAST+1);
   function travel(game,index){
     if(!Number.isInteger(index) || index<0 || index>game.unlocked || index>LAST) return false;
     game.index=index;
     const slot=at(game);
-    if(slot.done){slot.done=false; slot.dust='';}
+    if(slot.done){slot.sector=more(slot)?sector(slot)+1:0;slot.done=false;slot.dust='';delete slot.walk;}
     return true;
   }
   // Значения от 0 до 255 хранят плотность пыли. Сжимаем повторяющиеся байты по длине серии.
@@ -95,6 +99,40 @@ const Lunar = (() => {
       return {x:.5,y:.5};
     }
   }
+  // Budget is in square metres per second, independent of the frame rate.
+  // Distribute it over a capsule in front of the astronaut. Revisiting clean
+  // terrain never earns credit, and idle time cannot be banked for a burst.
+  function vacuum(field,pose,seconds,rank,paired=false,helper=false){
+    if(!field.left||seconds<=0)return 0;
+    const rate=helper?.105+rank*.021:(paired?1.06:1.67)*(1+rank*.065);
+    const budget=Math.floor(rate*Math.min(seconds,helper?2.5:.14)*256*255);
+    const R=helper?5+rank*.33:6.25+rank*.64;
+    const dx=Math.sin(pose.yaw),dz=Math.cos(pose.yaw);
+    const len=helper?0:Math.max(3,14-pose.pitch*8);
+    const x=pose.x*16+143.5,z=pose.z*16+143.5;
+    const loX=Math.max(0,Math.floor(x+Math.min(0,len*dx)-R)),hiX=Math.min(SIZE-1,Math.ceil(x+Math.max(0,len*dx)+R));
+    const loZ=Math.max(0,Math.floor(z+Math.min(0,len*dz)-R)),hiZ=Math.min(SIZE-1,Math.ceil(z+Math.max(0,len*dz)+R));
+    const bytes=field.bytes;
+    let n=0,weight=0;
+    for(let j=loZ;j<=hiZ;j++)for(let i=loX;i<=hiX;i++){
+      const k=j*SIZE+i;
+      if(!bytes[k])continue;
+      const a=i-x,b=j-z,t=Math.max(0,Math.min(len,a*dx+b*dz));
+      const q=1-((a-t*dx)**2+(b-t*dz)**2)/(R*R);
+      if(q<=0)continue;
+      activeCells[n]=k;weights[n++]=q;weight+=q;
+    }
+    const before=field.left;
+    let left=budget;
+    for(let i=0;i<n&&left>0;i++){
+      const k=activeCells[i],take=Math.min(left,bytes[k],Math.round(budget*weights[i]/weight));
+      bytes[k]-=take;left-=take;
+    }
+    field.left-=budget-left;
+    if(field.progress>=.975){field.bytes.fill(0);field.left=0;}
+    return before-field.left;
+  }
+  const weights=new Float32Array(1500),activeCells=new Uint32Array(1500);
   function award(game,field,before){
     const slot=at(game);
     if(slot.done) return {earned:0,found:false,won:false};
@@ -104,13 +142,15 @@ const Lunar = (() => {
     if(found) slot.found=true;
     const won=field.left===0;
     if(won){
-      slot.cleared++;slot.done=true;slot.dust='';
+      slot.sector=sector(slot);slot.done=true;slot.dust='';
+      if(more(slot)){game.stars+=earned;return {earned,found,won};}
+      slot.cleared++;
       game.unlocked=Math.max(game.unlocked,Math.min(LAST,game.index+1));
       earned+=25;
     }
     game.stars+=earned;
     return {earned,found,won};
   }
-  return {SIZE, LAST, defaults, at, price, radius, bonus, tryBuy, travel, pack, Field, award};
+  return {SIZE, LAST, SECTORS, sector, more, next, vacuum, defaults, at, price, radius, bonus, tryBuy, travel, pack, Field, award};
 })();
 if(typeof module!=='undefined') module.exports=Lunar;

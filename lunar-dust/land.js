@@ -3,7 +3,7 @@
 'use strict';
 const Scene = (() => {
 const {sin,cos,sqrt,abs,max,min,exp,floor,PI,hypot}=Math, TAU=2*PI;
-const TEX=1280, RANGE=16, DUST=9, SCALE=TEX/(2*RANGE);
+const TEX=960, RANGE=16, DUST=9, SCALE=TEX/(2*RANGE);
 const clip=n=>min(255,max(0,n))|0;
 const rgb=(r,g,b)=>0xff000000|clip(r)|(clip(g)<<8)|(clip(b)<<16);
 const tint=(c,k,offset=0)=>rgb(c[0]*k+offset,c[1]*k+offset,c[2]*k+offset);
@@ -27,13 +27,13 @@ const themes=[
  [[168,193,238],[55,81,170],[132,179,255]],
  [[220,202,214],[90,65,133],[255,221,141]]
 ];
-function landscape(level){
- const rand=rng(404+997*level),[stone,dirt,gem]=themes[level];
+function landscape(level,sector=0){
+ const rand=rng(404+997*level+1699*sector),[stone,dirt,gem]=themes[level];
  const pits=[[-3,1.35,1.37],[3.6,-2.2,1.08],[1,6.8,2],[-7,-4.5,.87],[6.5,4.6,1.5]];
  const points=[],faces=[],lamps=[],sparks=[],shadows=[],objects=[];
  const clean=new Uint32Array(TEX*TEX),dust=new Uint32Array(TEX*TEX);
- const offset=level*61;
- if(level)for(const p of pits){const a=level*1.77,x=p[0],z=p[1];p[0]=x*cos(a)-z*sin(a);p[1]=x*sin(a)+z*cos(a);}
+ const offset=level*61+sector*13.4;
+ if(level||sector)for(const p of pits){const a=level*1.77+sector*1.035,x=p[0],z=p[1];p[0]=x*cos(a)-z*sin(a);p[1]=x*sin(a)+z*cos(a);}
  for(let i=0;i<50;i++)pits.push([rand()*30-15,rand()*30-15,.21+rand()**3*.62]);
  function height(x,z){
    const d=sqrt(x*x+z*z);
@@ -59,8 +59,8 @@ function landscape(level){
  function quad(a,b,c,d,material,colour){tri(a,b,c,material,colour);tri(a,c,d,material,colour)}
  // The mesh gets coarser towards the outer mountains.
  const axis=[];
- for(let i=-89;i<=89;i++){
-   const j=abs(i);axis.push(Math.sign(i)*(j<=56?j*.25:14+(j-56)*.34+(j-56)**2*.052));
+ for(let i=-57;i<=57;i++){
+   const j=abs(i);axis.push(Math.sign(i)*(j<=35?j*.4:14+(j-35)*.48+(j-35)**2*.12));
  }
  const n=axis.length;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -81,7 +81,7 @@ function landscape(level){
    tri(a,b,c,0,rgb(mix(stone[0]*k,214,mist)+14*l,mix(stone[1]*k,177,mist),mix(stone[2]*(k*.63+.36),241,mist)));
  }
  for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
-   const a=j*n+i,b=a+1,c=b+n,d=a+n,near=i>=33&&i<145&&j>=33&&j<145;
+   const a=j*n+i,b=a+1,c=b+n,d=a+n,near=i>=22&&i<92&&j>=22&&j<92;
    if(rand()>.5){ground(a,b,c,near);ground(a,c,d,near)}
    else{ground(a,b,d,near);ground(b,c,d,near)}
  }
@@ -150,7 +150,7 @@ function landscape(level){
    shadow(x+.46*r,z-.21*r,r*1.6,r*1.17,.54);
    if(r>.57)objects.push([x,z,r*.77]);
  }
- for(let i=0;i<590;i++){
+ for(let i=0;i<310;i++){
     const a=rand()*TAU,r=rand()**1.25*23+1.5;
     let size=.042+rand()**3*(r>10?1.12:.17);
     const x=r*sin(a),z=r*cos(a);
@@ -168,7 +168,10 @@ function landscape(level){
    shadow(x+.4,z-.15,h*.65,h*.35,.43);
    for(let i=0;i<5;i++)rock(x+(rand()-.5)*.86*h,z+(rand()-.5)*.55*h,h*(.05+rand()*.11));
  }
- for(const g of [[-4.1,-.45,1.22],[5,2.7,1.76],[6.4,3.8,.74],[-1.95,7.5,.77],[7.6,-6.2,1.52],[-8,-7,1.25],[.6,-11,1.2],[11.3,-1,1.8],[-11,4.6,1.5]])crystal(...g);
+ for(const g of [[-4.1,-.45,1.22],[5,2.7,1.76],[6.4,3.8,.74],[-1.95,7.5,.77],[7.6,-6.2,1.52],[-8,-7,1.25],[.6,-11,1.2],[11.3,-1,1.8],[-11,4.6,1.5]]){
+   const a=sector*1.25;
+   crystal(g[0]*cos(a)-g[1]*sin(a),g[0]*sin(a)+g[1]*cos(a),g[2]);
+ }
  for(let i=0;i<18;i++){
    const a=i*TAU/18,x=10.4*sin(a),z=10.4*cos(a),y=height(x,z);
    pole(x,y,z,.64,.053,blue);pole(x,y+.43,z,.19,.075,light);
@@ -188,7 +191,7 @@ function landscape(level){
  const H=321,hs=new Float32Array(H*H);
  for(let j=0;j<H;j++)for(let i=0;i<H;i++)hs[j*H+i]=height(i*.1-16,j*.1-16);
  for(let y=0,k=0;y<TEX;y++)for(let x=0;x<TEX;x++,k++){
-   const i=(y>>2)*H+(x>>2),s=hs[i];
+   const i=floor(y/3)*H+floor(x/3),s=hs[i];
    const slope=min(.31,max(-.44,2.96*(hs[i+1]-s)-1.77*(hs[i+H]-s)));
    const a=noise(x*.004+offset,y*.004),b=noise(x*.014,y*.014+offset);
    const c=noise(x*.047+offset,y*.047),d=noise(x*.135,y*.135);
@@ -200,7 +203,7 @@ function landscape(level){
    const m=min(1,max(0,(cloud-.26)*3.9));
    dust[k]=rgb(mix(stone[0]*k1,dirt[0]*k2,m)+grain*97,mix(stone[1]*k1,dirt[1]*k2,m)+grain*80,mix(stone[2]*k1,dirt[2]*k2,m)+grain*80);
  }
- for(let i=0;i<7200;i++){
+ for(let i=0;i<4400;i++){
    const x=floor(rand()*(TEX-8))+4,y=floor(rand()*(TEX-8))+4;
    const r=.4+rand()**5*3.1,q=rand();
    for(let u=-3;u<=3;u++)for(let v=-3;v<=3;v++)if(u*u+v*v<r*r){
@@ -211,7 +214,7 @@ function landscape(level){
      }
    }
  }
- for(let i=0;i<690;i++){
+ for(let i=0;i<375;i++){
     const a=TAU*rand(),r=DUST*sqrt(rand()),x=r*sin(a),z=r*cos(a);
     sparks.push({x,z,y:height(x,z)+.065+.23*rand(),s:.008+.026*rand(),phase:rand()*6.28,star:rand()>.80});
  }

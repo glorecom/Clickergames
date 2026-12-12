@@ -312,7 +312,7 @@
     $('.progress').setAttribute('aria-valuenow',p);
     globe.style.setProperty('--shine',field.progress);
     el('next').hidden=!slot().done;el('hint').hidden=slot().done;
-    el('next').textContent=game.index===Lunar.LAST?'Ещё один круг':'Следующая луна';
+    el('next').textContent=Lunar.more(slot())?'Следующий участок':game.index===Lunar.LAST?'Ещё один круг':'Следующая луна';
     const title=slot().done?'Луна сияет!':field.progress===0?'Проведи по Луне, чтобы убрать пыль':
       p>=90?'Ещё несколько движений…':
       !slot().found?'Очисти 50%, чтобы найти сувенир':
@@ -325,7 +325,7 @@
   function loadWorld(){
     active=null;downKey=false;particles.length=0;unpaid=0;hasMoved=false;
     el('toast').classList.remove('show');
-    el('number').textContent='Уровень '+(game.index+1);
+    el('number').textContent='Луна '+(game.index+1)+' · Участок '+(Lunar.sector(slot())+1)+'/6';
     el('name').textContent=worlds[game.index][0];
     try{field=new Lunar.Field(slot());}
     catch{slot().dust='';field=new Lunar.Field(slot());notify('Пыль на этой луне восстановлена');}
@@ -368,7 +368,7 @@
         const angle=i*Math.PI/8;
         burst(point({x:.5+Math.cos(angle)*.46,y:.5+Math.sin(angle)*.46}),6,true);
       }
-      notify(icon('star')+'Луна сияет! Бонус +25');chime(true);store();
+      notify(icon('star')+(Lunar.more(slot())?'Участок очищен!':'Луна сияет! Бонус +25'));chime(true);store();
     }else if(!helper || Math.random()<.7)burst(pos,helper?9:4);
     if(before!==field.percent || before===0)progress();needDraw=true;animate();
   }
@@ -409,7 +409,7 @@
     if(!e.repeat){startAudio();downKey=true;lastPress=-Infinity;animate();}
   });
   surface.addEventListener('keyup',stop);surface.addEventListener('blur',stop);
-  el('next').onclick=()=>go((game.index+1)%worlds.length);
+  el('next').onclick=()=>go(Lunar.next(game));
   el('audio').onclick=toggleAudio;
 
   // Помощник работает только во время игры. Ждёт первого взмаха на новой луне.
@@ -459,7 +459,7 @@
     return '<p>На карте восемь лун. Очисти одну, чтобы открыть следующую.</p><div class="cards">'+
     worlds.map((world,i)=>{
       const s=game.slots[i],locked=i>game.unlocked;
-      const title=locked?'Закрыто':i===game.index?'Здесь':s.done?'Заново':s.dust?'Продолжить':'Начать';
+      const title=locked?'Закрыто':i===game.index?'Здесь':s.done?(Lunar.more(s)?'Дальше':'Заново'):s.dust?'Продолжить':'Начать';
       const img=thumbs[i]||'moon.webp';
       const style=thumbs[i]?'':'filter:hue-rotate('+[0,155,296,104,224,340,185,249][i]+'deg)';
       return '<button class="card '+(game.index===i?'here':'')+'" aria-label="'+world[0]+'. '+title+'" data-go="'+i+'" '+(locked||game.index===i?'disabled':'')+'>'+
