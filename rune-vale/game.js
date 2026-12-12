@@ -211,7 +211,14 @@ function resume(){
   close();mode='play';last=performance.now();frameId=requestAnimationFrame(tick);
 }
 function syncHand(){
-  const p=g.players[side],list=p.cards.slice(0,5),hash=list.join(',');
+  const p=g.players[side],list=p.cards.slice(0,5),hash=list.join(','),val=Math.floor(p.energy/1000);
+  const signature=hash+'|'+selected+'|'+val;
+  if($('fill').dataset.energy!==String(p.energy)){
+    $('fill').dataset.energy=p.energy;
+    $('fill').style.width=p.energy/100+'%';
+  }
+  if(lastHand===hash&&$('hand').dataset.state===signature)return;
+  $('hand').dataset.state=signature;
   if(lastHand!==hash){
     $('hand').innerHTML=list.slice(0,4).map((id,i)=>card(id,i)).join('')+'<div class="nextCard">'+card(list[4],4,true)+'Далее</div>';
     lastHand=hash;
@@ -222,22 +229,23 @@ function syncHand(){
     el.classList.toggle('chosen',selected===list[i]);
     el.setAttribute('aria-pressed',String(selected===list[i]));
   });
-  const val=Math.floor(p.energy/1000);
   if($('mana').dataset.val!==String(val)){$('mana').dataset.val=val;$('mana').innerHTML=val+'<small>/10</small>'}
-  $('fill').style.width=p.energy/100+'%';
 }
 function render(now,clock){
   Arena.draw(g,side,selected,aim,now);
   let seconds=Math.ceil((TIME-g.tick)/HZ),txt=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   if($('clock').textContent!==txt)$('clock').textContent=txt;
-  $('clock').style.color=seconds<=15?'#ff8b79':'';
-  $('boost').hidden=seconds>45;
-  $('count').hidden=clock>=0;
-  if(clock<0)$('count').textContent=clock<-400?Math.min(3,Math.ceil((-clock-400)/1000)):'В бой!';
+  if($('boost').hidden!==(seconds>45))$('boost').hidden=seconds>45;
+  $('clock').classList.toggle('urgent',seconds<=15);
+  if($('count').hidden!==(clock>=0))$('count').hidden=clock>=0;
+  if(clock<0){
+    const countdown=clock<-400?String(Math.min(3,Math.ceil((-clock-400)/1000))):'В бой!';
+    if($('count').textContent!==countdown)$('count').textContent=countdown;
+  }
   const opening=g.players[side].used===0&&g.tick<180;
   let hint=clock<0?'':selected>=0?(cards[selected].spell?'Выбери цель на арене':'Коснись своей половины'):opening?'Выбери карту внизу':g.tick>=TIME-900&&g.tick<TIME-860?'Двойная мана!':g.tick>=160&&g.tick<215&&g.gem>=0?'Кристалл на мосту даёт +2 маны':'';
   if(lostAt)hint='Восстанавливаем связь…';
-  $('hint').hidden=!hint;
+  if($('hint').hidden!==!hint)$('hint').hidden=!hint;
   if(hint&&$('hint').textContent!==hint)$('hint').textContent=hint;
   if(g.tick>soundTick){
     for(let f of g.fx)if(f.t>soundTick){

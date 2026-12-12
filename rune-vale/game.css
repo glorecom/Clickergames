@@ -127,3 +127,13 @@ h2,h3,p{margin:0}h2{font-size:6.1cqw;color:#ffedb5;line-height:1.15;text-shadow:
  #hint{font-size:2.6cqw}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#clock.urgent{color:#ff8b79}
+.statline b{white-space:nowrap;margin-left:.5em}
+@media(max-height:680px){
+ #panel{padding-block:11px 17px}
+ #panel .hero{width:53px;margin:2px 0}
+ #panel .header{margin-bottom:6px;min-height:37px}
+ #panel .statline{padding:9px 10px;font-size:clamp(12px,4.7cqw,15px);margin:7px 0}
+ #panel .big{margin-top:13px;height:44px}
+ #panel p{margin-block:8px}
+}
