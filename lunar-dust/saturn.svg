@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 180">
+<defs>
+<linearGradient id="planet" x1=".2" y1="0" x2=".3" y2="1"><stop stop-color="#fff2bb"/><stop offset=".23" stop-color="#ffbc99"/><stop offset=".55" stop-color="#e280a3"/><stop offset=".8" stop-color="#9462b8"/><stop offset="1" stop-color="#685aaf"/></linearGradient>
+<radialGradient id="tint" cx=".28" cy=".2" r=".83"><stop stop-color="#ffefc0" stop-opacity=".44"/><stop offset=".47" stop-color="#ffa1b5" stop-opacity=".04"/><stop offset=".89" stop-color="#2b1f83" stop-opacity=".6"/><stop offset="1" stop-color="#c08af7" stop-opacity=".4"/></radialGradient>
+<linearGradient id="bands"><stop stop-color="#f4b7f3"/><stop offset=".38" stop-color="#ffe1b3"/><stop offset="1" stop-color="#b775ce"/></linearGradient>
+<clipPath id="shape"><circle cx="130" cy="90" r="61"/></clipPath>
+<filter id="soft"><feGaussianBlur stdDeviation="1.35"/></filter>
+</defs>
+<g transform="rotate(-24 130 90)" fill="none">
+<ellipse cx="130" cy="90" rx="112" ry="23" stroke="url(#bands)" stroke-width="10"/>
+<ellipse cx="130" cy="90" rx="125" ry="29" stroke="#e8aedc" stroke-width="2"/>
+<ellipse cx="130" cy="90" rx="102" ry="18" stroke="#fec3da" stroke-width="2.5"/>
+<g clip-path="url(#shape)">
+<circle cx="130" cy="90" r="61" fill="url(#planet)"/>
+<g filter="url(#soft)">
+<path d="M65 36Q130 63 195 36M65 42Q130 70 195 42" stroke="#ffdfa8" stroke-width="4"/>
+<path d="M65 51Q130 81 195 51M65 62Q130 90 195 62" stroke="#eb897e" stroke-width="4"/>
+<path d="M65 66Q130 93 195 66" stroke="#ffcca0" stroke-width="6"/>
+<path d="M65 86Q130 114 195 86" stroke="#ffae9f" stroke-width="13"/>
+<path d="M65 87Q130 118 195 87M65 129Q130 157 195 129" stroke="#ffdad5" stroke-width="2.8"/>
+<path d="M65 111Q130 138 195 111" stroke="#7d539f" stroke-width="12"/>
+</g>
+<circle cx="130" cy="90" r="61" fill="url(#tint)" stroke="#fdd7dc" stroke-width="2.8"/>
+</g>
+<path d="M18 90a112 23 0 0 0 224 0" stroke="url(#bands)" stroke-width="10"/>
+<path d="M5 90a125 29 0 0 0 250 0" stroke="url(#bands)" stroke-width="2.3"/>
+<path d="M28 90a102 18 0 0 0 204 0" stroke="#fec3da" stroke-width="2.5"/>
+</g></svg>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070f31">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Лунная пыль">
+  <meta name="description" content="Смахни космическую пыль и верни сияние восьми лунам в спокойной игре без таймера.">
+  <title>Лунная пыль</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="nunito.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="moon.webp" as="image">
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sun" x2=".28" y2="1"><stop stop-color="#fffad3"/><stop offset=".48" stop-color="#ffe581"/><stop offset="1" stop-color="#ffab49"/></linearGradient>
+      <linearGradient id="grape" x2=".4" y2="1"><stop stop-color="#f8ceff"/><stop offset=".48" stop-color="#c59bf7"/><stop offset="1" stop-color="#7465e1"/></linearGradient>
+      <linearGradient id="ice" x2=".36" y2="1"><stop stop-color="#eaffff"/><stop offset=".5" stop-color="#92e7ff"/><stop offset="1" stop-color="#5272df"/></linearGradient>
+      <symbol id="star" viewBox="0 0 32 32"><path d="M14 3.8Q16 .2 18 3.8L21.45 10.1 28.5 11.6Q32.5 12.4 29.5 15.65L24.6 20.8 25.35 27.1Q25.8 31.7 22 29.6L16 26.55 9.9 29.6Q6.3 31.6 6.7 27.1L7.4 20.5 2.5 15.7Q-.4 12.6 3.6 11.6L10.64 10.1Z" fill="#db853e" transform="translate(0 1)"/><path d="M14 3.6Q16 0 18 3.6L21.2 9.7 28.4 11Q32.4 11.8 29.4 14.8L24.3 19.9 25.1 26.45Q25.6 30.7 21.8 28.8L16 25.9 10 28.8Q6.5 30.6 6.9 26.45L7.65 19.9 2.7 15Q-.3 11.9 3.7 11L10.8 9.7Z" stroke="#ffe8a6" stroke-width="1" fill="url(#sun)"/><path d="M16 5 12.6 12 6 13" fill="none" stroke="#fff9df" stroke-width="2.2" stroke-linecap="round"/></symbol>
+      <symbol id="logo" viewBox="0 0 48 48"><path d="M27 4.5a20 20 0 1 0 16.3 28.4C23 39.9 11.7 14.8 27 4.5Z" fill="url(#sun)" stroke="#fff2b0" stroke-width="1.1"/><path d="M33 8Q34 17 42 17.8Q34 19 33 27Q31.8 19 24 17.8Q31.7 16.9 33 8M43 2Q43.5 6 47.8 7Q43.6 7.6 43 12Q42.5 7.6 38 7Q42.4 6 43 2" fill="#ffe999"/></symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M11 4 5.7 8.5H3Q2 8.5 2 9.5V14.5Q2 15.5 3 15.5H5.7L11 20Q12 20.7 12 19.3V4.7Q12 3.3 11 4ZM16.2 9.5l5 5m0-5-5 5"/></symbol>
+      <symbol id="sound" viewBox="0 0 24 24"><path d="M11 4 5.7 8.5H3Q2 8.5 2 9.5V14.5Q2 15.5 3 15.5H5.7L11 20Q12 20.7 12 19.3V4.7Q12 3.3 11 4ZM16 8.3Q19.3 12 16 15.7M19 5Q25 12 19 19"/></symbol>
+      <symbol id="settings" viewBox="0 0 24 24"><path d="m9.5 3 .55-1h3.9l.53 2.24 2.14 1.24 2.2-.67 2 3.55-1.6 1.62v3.98l1.6 1.67-2 3.51-2.23-.67-2.1 1.2L13.95 22h-3.9l-.56-2.33-2.08-1.2-2.24.67-2-3.51 1.6-1.67V9.98l-1.6-1.62 2-3.55 2.2.67 2.1-1.24Z"/><circle cx="12" cy="12" r="3.55"/></symbol>
+      <symbol id="map" viewBox="0 0 40 40"><g transform="rotate(-27 20 20)"><ellipse cx="20" cy="20" rx="20" ry="5.6" stroke="#e5c4ff" stroke-width="2.4" fill="none"/><circle cx="20" cy="20" r="13.8" fill="url(#grape)" stroke="#e2bbff"/><path d="M8.2 13Q18 19 32 15M9 28Q21 32 31 27" fill="none" stroke="#8552cc" stroke-width="2" opacity=".48"/><path d="M.6 20a19.4 5.6 0 0 0 38.8 0" fill="none" stroke="#ffedc2" stroke-width="2.7"/></g><path fill="#fff3bc" d="M31 0q1 5 6 6-5 .5-6 6-1-5.5-6-6 5-1 6-6"/></symbol>
+      <symbol id="book" viewBox="0 0 40 40"><g transform="rotate(10 20 20)"><rect x="6" y="5" width="28" height="32" rx="5" fill="#5b7cd9" stroke="#bce3ff"/><rect x="7.5" y="26" width="25.5" height="9.5" rx="3" fill="#fff1d2"/><path d="M6 32V8Q6 3 11 3H31Q34 3 34 6V29H10Q7 29 6 32" fill="url(#ice)" stroke="#b8eeff"/><path d="M12 3V29" stroke="#4476cb" stroke-width="2.3"/><path d="M25 29V39L28 36 31 39V29" fill="#ffb951"/><path d="M22 8Q23 15 29 16Q23 17 22 24Q21 17 15 16Q21 15 22 8" fill="#fff8b6" stroke="#fffbd8" stroke-width="1.3"/></g></symbol>
+      <symbol id="up" viewBox="0 0 32 32"><path d="m5 14 11-9 11 9M5 25l11-9 11 9" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="hand" viewBox="0 0 32 32"><path d="m9 8-4 3 4 3M5 11h7M16 17V6.4a2.25 2.25 0 0 1 4.5 0v7.1c1.4-2.2 4.3-1.5 4.5.6 2-.8 4.1.5 4.1 2.7v3.1c0 6-3.6 9.1-8.6 9.1-3.1 0-5.5-1.1-7.5-3.3l-5.1-5.9c-1.7-2.3.8-4.9 3.1-3.4l5 3.1Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></symbol>
+      <symbol id="x" viewBox="0 0 24 24"><path d="M6 6 18 18M6 18 18 6"/></symbol>
+      <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="11" rx="3"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 15v2"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+      <symbol id="glint" viewBox="0 0 32 32"><path fill="currentColor" d="M16 0C18 12 19 14 30 16C19 18 18 20 16 32C14 20 13 18 2 16C13 14 14 12 16 0"/></symbol>
+    </defs>
+  </svg>
+
+  <div id="world">
+    <div class="sky"></div><div class="starlight" id="lights"></div>
+    <div class="meteor"></div><img class="saturn" src="saturn.svg" alt="" draggable="false">
+    <header>
+      <div class="brand"><svg><use href="#logo"/></svg>Лунная пыль</div>
+      <div class="tools">
+        <div class="balance" aria-label="Звёзды"><svg><use href="#star"/></svg><span id="cash">0</span></div>
+        <button id="audio" class="round" aria-label="Включить звук" aria-pressed="false"><svg class="line"><use href="#mute"/></svg></button>
+        <button data-panel="settings" class="round" aria-label="Настройки"><svg class="line"><use href="#settings"/></svg></button>
+      </div>
+    </header>
+
+    <main>
+      <div class="mission">
+        <div class="level"><i></i><span id="number">Уровень 1</span><i></i></div>
+        <h1 id="name">Море Спокойствия</h1>
+        <div class="progress" role="progressbar" aria-label="Очищено" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="track"><div id="fill"><b></b></div></div><span id="percent">0%</span>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="globe">
+          <div class="halo"></div>
+          <div id="surface" role="button" tabindex="0" aria-label="Смахивай пыль пальцем или мышью. С клавиатуры нажимай или удерживай пробел.">
+            <canvas id="clean" width="960" height="960"></canvas>
+            <canvas id="dirty" width="960" height="960"></canvas>
+            <div class="sheen"></div>
+          </div>
+          <div id="lumi"><img src="lumi.webp" alt="" draggable="false"></div>
+          <div id="cursor"></div>
+        </div>
+      </div>
+      <div id="info">
+        <div id="hint" role="status"><svg><use href="#hand"/></svg><span>Проведи по Луне, чтобы убрать пыль</span></div>
+        <button class="gold" id="next" hidden>Следующая луна</button>
+      </div>
+    </main>
+    <nav aria-label="Игра">
+      <button class="side" data-panel="map"><svg><use href="#map"/></svg>Карта лун</button>
+      <button class="gold" data-panel="shop"><svg><use href="#up"/></svg>Улучшения<i class="badge"></i></button>
+      <button class="side" data-panel="book"><svg><use href="#book"/></svg>Коллекция<i class="badge"></i></button>
+    </nav>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div class="notice" role="status" id="toast"></div>
+  </div>
+  <dialog id="panel" aria-labelledby="heading">
+    <div class="sheet">
+      <div class="sheetTop"><h2 id="heading"></h2><button class="round" id="close" aria-label="Закрыть"><svg class="line"><use href="#x"/></svg></button></div>
+      <div id="content"></div>
+    </div>
+  </dialog>
+  <script src="logic.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
