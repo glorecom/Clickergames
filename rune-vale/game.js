@@ -145,6 +145,7 @@ const localPlayer=()=>Vault.user?.uid||'';
 function updateTasks(){
   const data=Season.load(localPlayer());
   const done=Season.goals.filter((goal,i)=>data.progress[i]>=goal.target).length;
+  $('riftBest').textContent=data.bestWave?'Рекорд · '+data.bestWave:'Выживание';
   $('taskMeter').textContent=done===3?'✓':done+'/3';
   $('chestMeter').textContent=data.claimed?'✓':'+1 ★';
   $('chest').dataset.taken=data.claimed;
@@ -153,9 +154,9 @@ function updateTasks(){
   club?.face(face);
   $('portrait').style.cssText='--x:'+(face%4)*100/3+'%;--y:'+Math.floor(face/4)*100/3+'%;--hue:'+hues[face];
 }
-const themes=['Долина','Сияние','Цитадель'];
+const themes=['Долина','Сияние','Цитадель','Затмение'];
 let theme=0;
-try{theme=Number(localStorage.getItem('glore.sky'))||0}catch{}
+try{theme=Number(localStorage.getItem('glore.sky')??3)}catch{}
 function paintTheme(){
   if(!Number.isInteger(theme)||!themes[theme])theme=0;
   $('scene').dataset.sky=theme;
@@ -377,6 +378,8 @@ function help(){
   '<b>Здания</b> ставь на свободном месте на своей стороне. Вышка стреляет, а казарма отправляет разбойников в бой. Обе стоят 24 секунды и не влияют на счёт башен.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
+  '<b>Разлом.</b> Победи всех до конца волны. За прорыв союзника к порталу получишь 1 ману. Нажми «Метеор», чтобы ударить по ближайшей к замку группе. Усиления действуют до конца забега.',
+  '<b>Наборы.</b> В колоде три независимых набора. Последний выбранный становится активным. Запасные хранятся на устройстве.',
   '<b>FPS</b> показывает частоту отрисовки во время движения. Если бойцов не видно, нажми на счётчик и выбери «Совместимость 2D». Повторное нажатие вернёт режим «Плавность».',
   '<b>Первый ход.</b> Отправь голема к мосту, а за ним — лучника. Меняй соперника стрелками в меню.'
   ].map(p=>'<p class="left">'+p+'</p>').join('')+action('got','Понятно'));
@@ -384,9 +387,32 @@ function help(){
 }
 function collection(){
   let selected=-1;
-  modal('Колода','<div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
+  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
   $('done').onclick=close;
+  // Only the active deck syncs to the profile. Stash it before switching.
+  const key='glore.hands.1.'+(localPlayer()||'guest');
+  let kit={slot:0,sets:[Vale.toString(deck),'c2048f37','501b9ea4']};
+  try{
+    const existing=JSON.parse(localStorage.getItem(key));
+    if([0,1,2].includes(existing?.slot)&&Array.isArray(existing.sets)&&existing.sets.length===3&&
+       existing.sets.every(s=>typeof s==='string'&&Vale.toString(Vale.parseDeck(s))===s))kit=existing;
+  }catch{}
+  const active=Vale.toString(deck);
+  const known=kit.sets.indexOf(active);
+  if(known!==-1)kit.slot=known;
+  function stash(){
+    kit.sets[kit.slot]=Vale.toString(deck);
+    try{localStorage.setItem(key,JSON.stringify(kit))}catch{toast('Набор доступен до закрытия колоды')}
+  }
+  stash();
+  for(let i=0;i<3;i++)$('kit'+i).onclick=()=>{
+    if(kit.slot===i)return;
+    kit.slot=i;selected=-1;
+    deck.splice(0,deck.length,...Vale.parseDeck(kit.sets[i]));
+    stash();save();refresh();Sound.sample('pick');
+  };
   function refresh(){
+    for(let i=0;i<3;i++)$('kit'+i).setAttribute('aria-pressed',String(i===kit.slot));
     let all=deck.concat([14,15,12,13,...Array.from({length:12},(_,i)=>i)].filter(i=>!deck.includes(i)));
     function grid(from,to){return '<div class="grid">'+all.slice(from,to).map((id,i)=>card(id,i+from)).join('')+'</div>'}
     let avg=deck.reduce((a,i)=>a+cards[i].cost,0)/8;
@@ -397,7 +423,7 @@ function collection(){
       if(selected===i){selected=-1;refresh();return}
       if(selected>=0&&(i<8||selected<8)){
         if(i<8)deck[i]=all[selected];if(selected<8)deck[selected]=all[i];
-        selected=-1;save();refresh();Sound.sample('gem',.64);return;
+        selected=-1;stash();save();refresh();Sound.sample('gem',.64);return;
       }
       selected=i;Sound.sample(cards[all[i]].sound||'in'+all[i],.8);
       $('book').querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b===el));
@@ -547,7 +573,7 @@ async function link(code,target=null,accepting=false){
           $('retract').onclick=()=>{cancelRoom();contacts()};
           return;
         }
-        let url=location.origin+location.pathname+'?v=6.8#'+key;
+        let url=location.origin+location.pathname+'?v=7.0#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -585,16 +611,78 @@ function home(){
 function duelRival(peer){
   return {name:Vault.valid(peer.alias||'')?peer.alias:'Гость',rank:'Дуэль 1 на 1',pic:peer.face??12};
 }
+function riftIntro(){
+  const data=Season.load(localPlayer());
+  modal('Разлом','<div class="riftPoster">'+icon('eclipse')+'<strong>Багровая луна</strong><small>ВЫЖИВАНИЕ · 7.0</small></div>'+
+    '<div class="riftStats"><div>Рекорд волн<b>'+data.bestWave+'</b></div><div>Рекорд по врагам<b>'+data.bestKills+'</b></div></div>'+
+    '<p class="left">Защищай замок от двух порталов. Уничтожь всех до конца отсчёта. Здоровье башен переносится в следующую волну.</p>'+
+    '<p class="left"><b>Метеор</b> бьёт по передовому врагу без затрат маны. Между волнами выбирай реликвии. Каждую третью волну ведёт босс.</p>'+
+    '<div class="bossTrack">'+[3,6,9].map((n,i)=>'<div>'+pic([1,9,12][i])+'<span>'+n+' · '+(data.seals.includes(n)?'✓':'+1 ★')+'</span></div>').join('')+'</div>'+
+    action('defend','Начать оборону')+'<p class="localNote">Награды боссов обновляются в полночь. Рекорды хранятся на устройстве. Кубки не меняются.</p>');
+  $('defend').onclick=()=>start(null,0,'rift');
+}
+function relicList(r){
+  const summary=Vale.relics.map((v,i)=>r.buffs[i]&&i!==4?v.name+' ×'+r.buffs[i]:'').filter(Boolean);
+  return summary.length?'<p class="localNote">'+summary.join(' · ')+'</p>':'';
+}
+function riftEnd(){
+  const r=g.raid,win=g.winner===0,cleared=win?r.wave:r.wave-1;
+  const before=Season.load(localPlayer());
+  const reward=Season.rift(localPlayer(),cleared,r.defeated,win);
+  updateTasks();
+  Sound.sample(win?'win':'loss');
+  const stats='<div class="riftStats"><div>Пройдено волн<b>'+cleared+'</b></div><div>Побеждено<b>'+r.defeated+'</b></div><div>Замок<b>'+g.towers[2].hp+'</b></div></div>';
+  if(!win){
+    Sound.menu();
+    modal('Оборона окончена','<div class="riftPoster">'+icon('eclipse')+'<strong>Волна '+r.wave+'</strong><small>'+(g.towers[2].hp?'Время вышло':'Замок пал')+'</small></div>'+
+      stats+'<p>Рекорд волн · '+before.bestWave+'<br>Прорывов к порталу · '+r.breaches+'</p>'+relicList(r)+
+      action('restartRift','Ещё раз')+action('exit','В меню',''),home);
+    $('restartRift').onclick=()=>start(null,0,'rift');
+  }else{
+    Sound.pause(true);
+    const picks=Vale.offers(r);
+    const nextBoss=(r.wave+1)%3===0;
+    modal('Волна '+r.wave+' пройдена',stats+
+      (cleared>before.bestWave?'<div class="newRecord">Новый рекорд!</div>':'')+
+      (reward.earned?'<div class="gift">Босс повержен · +1 ★'+(reward.unlocked.length?'<small>Портрет · '+reward.unlocked[0]+'</small>':'')+'</div>':'')+
+      '<p><b>Выбери усиление</b><br>'+(nextBoss?'Впереди босс · ':'')+'Начнётся волна '+(r.wave+1)+'</p>'+
+      picks.map((i,k)=>'<button class="relic" id="relic'+k+'">'+pic(Vale.relics[i].art)+'<span><b>'+Vale.relics[i].name+'</b><small>'+Vale.relics[i].desc+'</small></span>'+icon('back')+'</button>').join('')+
+      relicList(r)+action('exit','Завершить забег',''),home);
+    picks.forEach((id,k)=>$('relic'+k).onclick=()=>start(null,0,'rift',null,Vale.siege(deck,g,id)));
+  }
+  $('exit').onclick=home;
+}
+$('rift').onclick=riftIntro;
+$('meteor').onclick=()=>{
+  if(mode!=='play'||!g?.raid)return;
+  if(!Vale.meteor(g)){toast('Дождись появления врагов');return}
+  selected=-1;aim=drag=null;lastHud=-1;
+};
+function riftHud(){
+  const r=g.raid,enemy=String(r.remaining);
+  if(r.leader?.hp){
+    if($('bossHp').hidden){$('bossName').textContent=r.name;$('bossHp').hidden=false}
+    const hp=String(Math.ceil(100*r.leader.hp/r.leader.max))+'%';
+    if($('bossFill').style.width!==hp)$('bossFill').style.width=hp;
+  }else if(!$('bossHp').hidden)$('bossHp').hidden=true;
+  if($('remaining').textContent!==enemy)$('remaining').textContent=enemy;
+  if($('charges').textContent!==String(r.charges)){
+    $('charges').textContent=String(r.charges);$('meteor').disabled=!r.charges;
+  }
+}
 let trip=null,battleLevel;
-function start(room=null,s=0,event='',journey=null){
+function start(room=null,s=0,event='',journey=null,wave=null){
   trip=journey;
   battleLevel=trip?.stage??prefs.level;
   cancelAnimationFrame(frameId);close();net=room;side=s;
-  g=room?room.engine.at(0):Vale.create(deck,bots[battleLevel].deck,event);
+  g=room?room.engine.at(0):event==='rift'?(wave||Vale.siege(deck)):Vale.create(deck,bots[battleLevel].deck,event);
+  $('bossHp').hidden=true;
+  $('battle').classList.toggle('riftMode',!!g.raid);
+  $('meteor').hidden=$('threat').hidden=!g.raid;
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
   worstRate=Infinity;longest=peakUnits=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
-  const rival=room?duelRival(room.peer):bots[battleLevel];
+  const rival=g.raid?{name:'Волна '+g.raid.wave,rank:g.raid.boss?'Босс':g.raid.name,pic:cards[g.raid.plan[0].id].portrait??g.raid.plan[0].id}:room?duelRival(room.peer):bots[battleLevel];
   const eventName=trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
   $('opponent').innerHTML=pic(rival.pic)+'<span><b class="'+(rival.name.length>9?'longNick':'')+'">'+rival.name+'</b><small>'+(eventName||rival.rank)+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
@@ -605,6 +693,7 @@ function start(room=null,s=0,event='',journey=null){
 function finish(){
   if(mode==='done')return;
   mode='done';cancelAnimationFrame(frameId);
+  if(g.raid){riftEnd();return}
   const win=g.winner===side,draw=g.winner===-1,delta=win?(net?20:10*(battleLevel+1)):0;
   prefs.played++;prefs.run=win?prefs.run+1:0;prefs.best=Math.max(prefs.run,prefs.best);
   const priorRank=rankIndex(prefs.cups);
@@ -646,7 +735,7 @@ function pause(){
     $('cont').onclick=close;
   }else{
     mode='pause';Sound.pause(true);cancelAnimationFrame(frameId);
-    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+bots[battleLevel].name+'</p>'+performanceNote()+action('cont','Продолжить')+action('exit','В меню',''),resume);
+    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+(g.raid?g.raid.name:bots[battleLevel].name)+'</p>'+(g.raid?relicList(g.raid):'')+performanceNote()+action('cont','Продолжить')+action('exit','В меню',''),resume);
     $('cont').onclick=resume;
   }
   $('exit').onclick=home;
@@ -725,7 +814,7 @@ function render(now,clock){
   lastHud=clock<0?-1:g.tick;hudCard=selected;hudAim=!!aim;hudLost=!!lostAt;
   let seconds=Math.ceil((g.limit-g.tick)/HZ),txt=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   if($('clock').textContent!==txt){$('clock').textContent=txt;$('clock').classList.toggle('urgent',seconds<=15)}
-  const noBoost=g.event!=='rush'&&seconds>45;
+  const noBoost=!!g.raid||(g.event!=='rush'&&seconds>45);
   if($('boost').hidden!==noBoost)$('boost').hidden=noBoost;
   if($('count').hidden!==(clock>=0))$('count').hidden=clock>=0;
   if(clock<0){
@@ -736,11 +825,16 @@ function render(now,clock){
   let hint=clock<0||aim?'':selected>=0?(cards[selected].spell?'Выбери цель':cards[selected].building?'Поставь здание внизу':'Высади отряд внизу'):opening?'Выбери карту':g.tick>=TIME-900&&g.tick<TIME-860?'Двойная мана!':g.tick>=160&&g.tick<215&&g.gem>=0?'Кристалл даёт +2 маны':'';
   if(!aim&&selected<0&&clock>=0&&g.event==='flock'&&g.tick>=340&&g.tick%400>=340)
     hint='Вороны '+(Math.floor(g.tick/400)%2?'справа':'слева')+' · '+Math.ceil((400-g.tick%400)/HZ);
+  if(g.raid&&clock>=0&&!aim&&selected<0){
+    const r=g.raid,up=r.plan[r.next],left=up?up.at-g.tick:Infinity;
+    hint=r.boss&&g.tick<52?'Босс · '+r.name:left<=40?(up.lane?'Справа':'Слева')+' · '+Math.ceil(left/HZ):'';
+  }
   if(lostAt)hint='Ждём связи…';
   if($('hint').hidden!==!hint)$('hint').hidden=!hint;
   if(hint&&$('hint').textContent!==hint)$('hint').textContent=hint;
   Sound.process(g,side);
-  for(let i=0;i<2;i++){
+  if(g.raid)riftHud();
+  else for(let i=0;i<2;i++){
     const start=(i?side:1-side)*3;
     const towers=+!g.towers[start].hp + +!g.towers[start+1].hp;
     const score=$(i?'redScore':'blueScore');
@@ -763,7 +857,7 @@ function tick(now){
   }else{
     acc+=delta;clock=acc;
     while(acc>=50&&g.winner===null){
-      if(g.tick>=g.aiAt)g.aiAt=g.tick+Vale.think(g,battleLevel);
+      if(!g.raid&&g.tick>=g.aiAt)g.aiAt=g.tick+Vale.think(g,battleLevel);
       Vale.step(g);acc-=50;
     }
   }

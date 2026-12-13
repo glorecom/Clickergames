@@ -45,5 +45,8 @@ setImmediate(()=>{
   assert.equal(forts.children[3].side,1);
   arena.draw(g,1,-1,null,12400,1,false,false);
   assert(forts.hidden);
+  const rift=V.siege(V.START);V.step(rift);arena.draw(rift,0,-1,null,12500,1,true,false);
+  assert(forts.children.slice(6).every(t=>t.hidden));
+  arena.draw(V.create(),0,-1,null,12600,1,true,false);assert(forts.children.every(t=>!t.hidden));
   console.log('iOS direct WebGL path, cached castles, HP, destruction, switching sides and fallback OK');
 });

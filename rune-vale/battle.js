@@ -64,6 +64,85 @@ const Vale = (() => {
     }
     return st;
   }
+  // Rift is local only. Each wave is a fresh world. Carry over just the
+  // fortifications, relics and run totals, never pending projectiles or troops.
+  const relics=[
+    {name:'Горн',art:14,desc:'Бойцы и здания наносят на 15% больше урона.'},
+    {name:'Латы',art:8,desc:'Новые бойцы получают на 20% больше здоровья.'},
+    {name:'Родник',art:6,desc:'Восстановление маны ускоряется на 20%.'},
+    {name:'Бастион',art:12,desc:'Башни и замок наносят на 25% больше урона.'},
+    {name:'Кузница',art:1,desc:'Сразу восстанови 600 здоровья каждой постройке, даже разрушенной башне.'},
+    {name:'Звездопад',art:3,desc:'Ещё один бесплатный метеор в каждой волне.'},
+    {name:'Иней',art:10,desc:'Враги передвигаются на 12% медленнее.'},
+    {name:'Эхо',art:11,desc:'Заклинания и метеоры наносят на 30% больше урона.'}
+  ];
+  const raids=[
+    ['Разведка',4,0,10,8,4,0],
+    ['Налёт',10,5,4,0,8,2],
+    ['Каменный страж',1,4,0,8,10,2],
+    ['Огненный дождь',2,9,10,8,0,5],
+    ['Авангард',8,14,4,7,5,15],
+    ['Крылатый ужас',9,10,2,4,5,0],
+    ['Натиск',5,1,7,10,4,2],
+    ['Стальная гвардия',15,8,14,4,0,7],
+    ['Алый маршал',14,8,15,7,2,9]
+  ];
+  function offers(r,random=Math.random){
+    const choices=relics.map((_,i)=>i).filter(i=>i===4||r.buffs[i]<(i===5?2:4));
+    for(let i=choices.length-1;i>0;i--){
+      const j=Math.floor(random()*(i+1));[choices[i],choices[j]]=[choices[j],choices[i]];
+    }
+    return choices.slice(0,3);
+  }
+  function siege(deck,prior=null,pick=null){
+    if(prior&&(!prior.raid||prior.winner!==0||!relics[pick]))throw Error('Wave incomplete');
+    const g=create(deck,START,'rift'),last=prior?.raid,wave=(last?.wave||0)+1;
+    const buffs=last?last.buffs.slice():relics.map(()=>0);
+    if(last)buffs[pick]++;
+    const [name,...roster]=raids[(wave-1)%raids.length],boss=wave%3===0;
+    const total=Math.min(16,3+wave),plan=[];
+    let remaining=0;
+    for(let i=0;i<total;i++){
+      const id=roster[i%roster.length],elite=boss&&i===0;
+      const lane=(wave+Math.floor(i/2)+i)%2;
+      plan.push({id,lane,at:1+i*Math.max(24,62-wave*3),elite});
+      remaining+=cards[id].n;
+    }
+    g.raid={name,wave,boss,buffs,plan,remaining,next:0,defeated:last?.defeated||0,
+      charges:1+buffs[5],breaches:last?.breaches||0};
+    g.limit=plan[total-1].at+HZ*34;
+    g.players[0].energy=8000;
+    g.towers.length=3;
+    for(const t of g.towers){
+      if(prior)t.hp=Math.min(t.max,prior.towers[t.id].hp+(pick===4?600:0));
+      t.damage=Math.round(t.damage*(1+.25*buffs[3]));
+    }
+    return g;
+  }
+  function invade(g){
+    const r=g.raid,entry=r.plan[r.next];
+    if(!entry||entry.at>g.tick)return;
+    const count=g.units.length;
+    deploy(g,1,entry.id,BRIDGES[entry.lane],88,'wave-'+r.next++);
+    for(let i=count;i<g.units.length;i++){
+      const u=g.units[i];
+      u.boss=entry.elite;
+      if(u.boss){u.r+=4;r.leader=u}
+      u.max=u.hp=Math.round(u.hp*(1+(r.wave-1)*.095)*(u.boss?2.15:1));
+    }
+  }
+  function meteor(g){
+    const r=g.raid;
+    if(!r||!r.charges||g.winner!==null)return false;
+    let target=null;
+    for(const u of g.units)if(u.s&&u.hp&&(!target||u.y>target.y))target=u;
+    if(!target)return false;
+    r.charges--;
+    const {x,y}=target;
+    g.shots.push({s:0,id:3,spell:true,x,y,at:g.tick+6,from:g.tick});
+    note(g,'cast',x,y,0,{life:6,area:cards[3].area,card:3,sound:'in3'});
+    return true;
+  }
   const attacks=['bow','rock','arc',null,'blade','ram',null,'light','steel','flame','wing'];
   attacks[14]='steel';attacks[15]='blade';
   const impacts=['arrow',null,'orb','meteor',null,null,'ice','light',null,'burn',null,'thunder'];
@@ -111,6 +190,7 @@ const Vale = (() => {
     for(let j=0;j<c.n;j++){
       const u={s,id:g.serial++,card:id,lane:lane(x),x:x+((j-(c.n-1)/2)*21),y:y+(j===1&&c.n===3?13:0)*(s?-1:1),
         hp:c.hp,max:c.hp,r:c.r,cd:7,ice:0,hit:-10,attack:-10,born:g.tick,dx:x>200?-1:1,walk:0};
+      if(g.raid&&!s)u.hp=u.max=Math.round(u.hp*(1+.2*g.raid.buffs[1]));
       for(const b of g.towers)if(b.hp>0 && dist(u,b)<u.r+b.r+1)u.y=b.y+(s?1:-1)*(u.r+b.r+2);
       u.y=orient(clamp(orient(u.y,s),282,476),s);
       g.units.push(u);note(g,'spawn',u.x,u.y,s,{card:id,sound:j?null:'in'+id,cue});
@@ -122,6 +202,7 @@ const Vale = (() => {
     if(dmg<0){t.hp=Math.min(t.max,t.hp-dmg);note(g,'heal',t.x,t.y,t.s,{sound:'heal',vol:.53});return}
     t.previous=t.hp;t.hp=Math.max(0,t.hp-dmg);t.hit=g.tick;t.ice=Math.max(t.ice,ice);
     if(!t.hp){
+      if(g.raid&&t.s){g.raid.remaining--;g.raid.defeated++}
       const structure=t.tower||t.building;
       note(g,structure?'collapse':'poof',t.x,t.y,t.s,{life:structure?22:10,sound:structure?'ruin':null});
     }
@@ -130,7 +211,7 @@ const Vale = (() => {
     if(b.spell){
       const c=cards[b.id];
       note(g,'burst',b.x,b.y,b.s,{life:15,card:b.id,area:c.area,sound:impacts[b.id]});
-      for(const list of [g.towers,g.units])for(let t of list)if(t.s!==b.s&&dist(t,b)<=c.area+t.r*.65)hit(g,t,Math.round(c.damage*((t.tower||t.building) ? .3 : 1)),c.ice);
+      for(const list of [g.towers,g.units])for(let t of list)if(t.s!==b.s&&dist(t,b)<=c.area+t.r*.65)hit(g,t,Math.round(c.damage*(g.raid?1+.3*g.raid.buffs[7]:1)*((t.tower||t.building) ? .3 : 1)),c.ice);
     }else{
       const t=b.target;
       if(t.hp>0){
@@ -146,7 +227,8 @@ const Vale = (() => {
   function fire(g,u,t,c,heal=false){
     u.cd=c.delay;u.attack=g.tick;u.dx=t.x>u.x?1:-1;
     u.strikeX=t.x-u.x;u.strikeY=t.y-u.y;
-    const damage=u.inspired?Math.round(c.damage*1.2):c.damage;
+    let damage=u.inspired?Math.round(c.damage*1.2):c.damage;
+    if(g.raid&&!u.tower)damage=Math.round(damage*(u.s?(1+.075*(g.raid.wave-1))*(u.boss?1.55:1):1+.15*g.raid.buffs[0]));
     if(c.reach<15){
       hit(g,t,damage);
       if(c.shock){
@@ -179,6 +261,7 @@ const Vale = (() => {
   }
   function advance(g,u,c,t){
     let p=approach(u,t),d=dist(u,p)||1,step=Math.min(d,c.speed/HZ);
+    if(g.raid&&u.s)step*=1-.12*g.raid.buffs[6];
     if(Math.abs(p.x-u.x)>2)u.dx=p.x>u.x?1:-1;
     u.x+=step*(p.x-u.x)/d;u.y+=step*(p.y-u.y)/d;u.walk+=step;
   }
@@ -240,7 +323,17 @@ const Vale = (() => {
       }
       if(nearest){fire(g,u,nearest,c,true);return}
     }
-    let base=(1-u.s)*3,post=g.towers[base+u.lane],goal=post.hp>0?post:g.towers[base+2];
+    if(g.raid&&!u.s&&!enemy){
+      const gate={x:BRIDGES[u.lane],y:65};
+      if(dist(gate,u)>21)advance(g,u,c,gate);
+      else{
+        u.hp=0;g.raid.breaches++;
+        g.players[0].energy=Math.min(10000,g.players[0].energy+1000);
+        note(g,'gem',u.x,u.y,0,{sound:'gem'});
+      }
+      return;
+    }
+    let base=(1-u.s)*3,post=g.towers[base+u.lane],goal=post?.hp>0?post:g.towers[base+2];
     let t=enemy||goal;
     if(dist(t,u)<=u.r+c.reach+t.r){if(!u.cd)fire(g,u,t,c)}
     else advance(g,u,c,t);
@@ -270,6 +363,12 @@ const Vale = (() => {
     return g.towers.filter(t=>t.s!==s&&t.hp<=0).reduce((a,t)=>a+(t.main?3:1),0);
   }
   function result(g){
+    if(g.raid){
+      if(!g.towers[2].hp)g.winner=1;
+      else if(!g.raid.remaining)g.winner=0;
+      else if(g.tick>=g.limit)g.winner=1;
+      return;
+    }
     let a=g.towers[2].hp,b=g.towers[5].hp;
     if(!a||!b){g.winner=a===b?-1:a?0:1;return}
     if(g.tick>=g.limit){
@@ -299,14 +398,15 @@ const Vale = (() => {
     // Visual interpolation only. Simulation and network commands use x/y.
     for(const u of g.units){u.prevX=u.x;u.prevY=u.y;u.prevWalk=u.walk}
     ++g.tick;
+    if(g.raid)invade(g);
     for(const u of g.units)if(u.building&&u.expires<=g.tick)hit(g,u,u.hp);
     if(g.event==='flock'&&g.tick%(20*HZ)===0){
       const x=BRIDGES[(g.tick/(20*HZ)-1)%2];
       for(let s=0;s<2;s++)deploy(g,s,10,x,orient(321,s),'flock-'+s+'-'+g.tick);
     }
-    const refill=g.event==='rush'||g.tick>=TIME-900?48:24;
+    const refill=g.raid?Math.round(34*(1+.2*g.raid.buffs[2])):g.event==='rush'||g.tick>=TIME-900?48:24;
     for(let p of g.players)p.energy=Math.min(10000,p.energy+refill);
-    if(g.tick%400===160)g.gem=(Math.floor(g.tick/400))%2;
+    if(!g.raid&&g.tick%400===160)g.gem=(Math.floor(g.tick/400))%2;
     if(g.gem>=0){
       const gem={x:BRIDGES[g.gem],y:250};
       let u=g.units.find(u=>!u.building&&u.hp>0&&dist(u,gem)<25);
@@ -360,6 +460,6 @@ const Vale = (() => {
     play(g,s,id,x,y);
     return Math.round([123,64,21][level]+rand()*[74,46,12][level]);
   }
-  return {HZ,TIME,BRIDGES,START,cards,bots,toString,parseDeck,clamp,orient,create,play,valid,step,score,think};
+  return {siege,offers,relics,meteor,HZ,TIME,BRIDGES,START,cards,bots,toString,parseDeck,clamp,orient,create,play,valid,step,score,think};
 })();
 if(typeof module!=='undefined')module.exports=Vale;

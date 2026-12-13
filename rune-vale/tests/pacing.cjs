@@ -47,7 +47,7 @@ console.log('Pacing OK. 120 uneven callbacks → 120 frames, 90 Hz → 90 FPS, 1
 
 // Exercise lobby callbacks and end-of-battle navigation with controlled outcomes.
 for(const id of ['collect','toFaces','depart','again','exit','close'])nodes[id]=node();
-nodes.sky.onclick();assert.equal(nodes.skyName.textContent,'Сияние');
+assert.equal(nodes.skyName.textContent,'Затмение');nodes.sky.onclick();assert.equal(nodes.skyName.textContent,'Долина');
 nodes.chest.onclick();nodes.collect.onclick();
 assert.equal(nodes.chestMeter.textContent,'✓');
 nodes.close.onclick();
@@ -67,3 +67,21 @@ assert.equal(nodes.tripMeter.textContent,'✓');
 nodes.close.onclick();nodes.fight.onclick();
 assert.equal(world.event,'');assert(!nodes.opponent.innerHTML.includes('Поход'));
 console.log('Home, campaign and normal match navigation OK.');
+
+for(const id of ['defend','relic0','relic1','relic2','restartRift','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
+nodes.book.querySelectorAll=()=>[];
+nodes.deckBtn.onclick();nodes.kit1.onclick();
+assert(nodes.book.innerHTML.includes('Вышка'));
+nodes.done.onclick();
+const cups=nodes.cups.textContent;
+nodes.rift.onclick();nodes.defend.onclick();cycle(12,[150]);
+assert(world.raid);assert.equal(world.players[0].cards[0],12);
+nodes.meteor.onclick();cycle(2,[120]);assert.equal(world.raid.charges,0);
+world.winner=0;cycle(6,[150]);assert.match(nodes.panelBody.innerHTML,/Выбери усиление/);
+nodes.relic0.onclick();assert.equal(world.raid.wave,2);
+world.winner=1;cycle(6,[150]);assert.match(nodes.panelBody.innerHTML,/Ещё раз/);
+nodes.exit.onclick();assert.equal(nodes.cups.textContent,cups);
+nodes.deckBtn.onclick();nodes.kit0.onclick();nodes.done.onclick();nodes.fight.onclick();
+assert.equal(world.players[0].cards[0],V.START[0]);assert.equal(world.towers.length,6);
+assert(nodes.meteor.hidden);assert(nodes.threat.hidden);
+console.log('Rift HUD, intermission, slot switching and exit OK');

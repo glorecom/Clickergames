@@ -9,22 +9,23 @@
 <meta name="application-name" content="Run the Glore">
 <meta name="apple-mobile-web-app-title" content="Run the Glore">
 <meta property="og:title" content="Run the Glore">
+<link rel="preload" as="image" href="rift.svg">
 <link rel="icon" href="gem.svg?v=3" type="image/svg+xml">
 <link rel="preload" as="image" href="hall.webp">
 <link rel="preload" as="image" href="frostcourt.svg">
 <link rel="preload" as="image" href="posts.webp">
 <link rel="preload" as="image" href="band.webp">
-<link rel="stylesheet" href="game.css?v=6.7.1">
+<link rel="stylesheet" href="game.css?v=7.0">
 <script defer src="gestures.js?v=6.5"></script>
-<script defer src="battle.js?v=6.7"></script>
+<script defer src="battle.js?v=7.0"></script>
 <script defer src="batch.js?v=6.8"></script>
-<script defer src="view.js?v=6.8"></script>
+<script defer src="view.js?v=7.0"></script>
 <script defer src="audio.js?v=6.5"></script>
 <script defer src="config.js"></script>
 <script defer src="duel.js?v=6.7"></script>
 <script defer src="account.js?v=5"></script>
-<script defer src="events.js?v=6.6"></script>
-<script defer src="game.js?v=6.8"></script>
+<script defer src="events.js?v=7.0"></script>
+<script defer src="game.js?v=7.0"></script>
 </head>
 <body>
 <div id="gameRoot">
@@ -54,7 +55,17 @@
    </g>
    <path fill="#fffac4" stroke="none" d="M13 3L15 13L24 15L15 17L13 26L11 17L2 15L11 13ZM65 49L67 56L74 58L67 60L65 67L63 60L56 58L63 56Z"/>
  </symbol>
- <symbol id="prize" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 7-6 7s-6-2-6-7zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 15v5m-5 1h10"/></symbol>
+ <symbol id="eclipse" viewBox="0 0 80 80">
+  <g stroke="none">
+   <path fill="#f45326" d="M37 0L45 18L68 6L62 28L80 35L62 44L72 64L49 60L40 80L31 61L9 69L18 48L1 41L18 32L9 13L31 18Z"/>
+   <circle cx="40" cy="40" r="29" fill="#ffbf5b"/>
+   <circle cx="41" cy="38" r="26" fill="#32162a"/>
+   <path fill="#ff8254" d="M14 37Q42 70 66 33Q59 64 40 66Q19 63 14 37Z"/>
+   <path fill="#fff5b3" d="M11 41Q44 82 69 37Q64 62 39 69Q18 63 11 41Z"/>
+   <path fill="#f9da87" d="M40 14L43 32L54 37L43 41L40 55L36 42L25 37L36 33Z"/>
+  </g>
+ </symbol>
+ <symbol id="prize"  viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 7-6 7s-6-2-6-7zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 15v5m-5 1h10"/></symbol>
  <symbol id="crest" viewBox="0 0 24 24"><path d="M3 5l9-3 9 3v6q0 7-9 11-9-4-9-11zM8 13l4-5 4 5"/></symbol>
  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
  <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
@@ -127,7 +138,9 @@
       <button id="rival" aria-label="Сменить соперника"></button>
       <span id="bounty"></span><button class="arrow" id="next" aria-label="Следующий соперник"><svg style="transform:rotate(180deg)"><use href="#back"/></svg></button>
     </div>
-    <button class="big gold" id="fight"><svg><use href="#swords"/></svg>В бой</button>
+    <div class="launchRow"><button class="big gold" id="fight"><svg><use href="#swords"/></svg>В бой</button>
+      <button id="rift" aria-label="Разлом"><svg><use href="#eclipse"/></svg><span>Разлом<small id="riftBest">Выживание</small></span></button>
+    </div>
     <div class="row dock"><button id="friendsBtn" class="big green"><svg><use href="#swords"/></svg>Дуэль</button>
       <button id="socialBtn" class="big" aria-label="Друзья"><svg><use href="#friends"/></svg>Друзья<em id="alerts" hidden></em></button>
       <button id="deckBtn" class="big"><svg><use href="#cards"/></svg>Колода</button><button id="leaders" class="big"><svg><use href="#prize"/></svg>Рейтинг</button></div>
@@ -139,6 +152,9 @@
     <div id="field">
       <div id="forts" hidden aria-hidden="true"></div><canvas id="fastBoard" hidden aria-hidden="true"></canvas>
       <canvas id="board" aria-label="Арена. Твои синие башни внизу, красные башни соперника вверху."></canvas>
+      <div id="bossHp" hidden><span id="bossName"></span><i><b id="bossFill"></b></i></div>
+      <button id="meteor" hidden aria-label="Метеор"><svg><use href="#eclipse"/></svg><span>Метеор · <b id="charges"></b></span></button>
+      <div id="threat" hidden>Враги · <b id="remaining"></b></div>
       <div id="count" hidden></div>
       <div id="hint" hidden></div>
       <div id="boost" hidden>×2</div>

@@ -350,6 +350,14 @@ const Arena=(()=>{
    const changed=fixedGame!==g||fixedAspect!==aspect||us!==fixedSide;
    if(!changed&&fixedTick===g.tick)return true;
    fixedGame=g;fixedAspect=aspect;fixedSide=us;fixedTick=g.tick;
+   if(changed)for(const e of postsOnField)if(e){
+     e.art.hidden=false;
+     if(e.badge)e.badge.hidden=false;
+   }
+   if(changed&&g.raid)for(let i=3;i<6;i++){
+     const e=postsOnField[i];if(!e)continue;
+     e.art.hidden=true;if(e.badge)e.badge.hidden=true;
+   }
    for(const u of g.towers){
      let entry=postsOnField[u.id];
      if(!entry){
@@ -398,9 +406,9 @@ const Arena=(()=>{
    return true;
  }
  function bar(u,x,y,enemy){
-   const w=u.tower?(u.main?77:56):Math.min(36,Vale.cards[u.card].size*.73),h=u.tower?13:3.3;
+   const w=u.tower?(u.main?77:56):u.boss?57:Math.min(36,Vale.cards[u.card].size*.73),h=u.tower?13:u.boss?6:3.3;
    const a=x-w/2,b=Math.min(1,u.hp/u.max)*w;
-   if(u.inspired){
+   if(u.inspired||u.boss){
      if(batch)rect(a,y-2,w,1.6,0xffd365);
      else{ctx.fillStyle='#ffcf54';ctx.fillRect(a,y-2,w,1.6)}
    }
@@ -480,7 +488,7 @@ const Arena=(()=>{
    const dt=displayTick-u.attack;
    let kick=dt>=6||reduce?0:Math.sin(Math.PI*dt/6),punch=u.hit+3>displayTick;
    const ground=y+(tower?(u.main?31:23):12);
-   let w=body*(1+kick*.03),h=crop[id][3]/crop[id][2]*sx/sy;
+   let w=body*(u.boss?1.37:1)*(1+kick*.03),h=crop[id][3]/crop[id][2]*sx/sy;
    if(tower)w=Math.min(w,(ground-6)/h);
    const top=ground-w*h;
    base(body,enemy,tower,x,ground);
@@ -512,7 +520,7 @@ const Arena=(()=>{
    if(tower&&enemy&&!u.main)by=top-16;
    if(tower&&u.main&&!enemy)by=Math.min(482,ground);
    // In a crowd the team ring already identifies an intact unit.
-   if(crowded&&!tower&&!u.building&&!u.inspired&&u.hp===u.max)return;
+   if(crowded&&!tower&&!u.building&&!u.inspired&&!u.boss&&u.hp===u.max)return;
    const label=labels[labelCount]||(labels[labelCount]={});
    labelCount++;label.u=u;label.x=x;label.y=Math.max(3,by);label.enemy=enemy;
  }
@@ -666,7 +674,7 @@ const Arena=(()=>{
      if(surface.hidden!==hide)surface.hidden=hide;
    }
    if(!batch)ctx.clearRect(0,0,400,500);
-   if(!reduce&&!compact){
+   if(!reduce&&!compact&&!g.raid){
      // One batched path for the snow. The lamps are part of the background.
      ctx.beginPath();
      for(let i=0;i<(touch?14:32);i++){

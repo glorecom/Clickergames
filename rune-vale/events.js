@@ -31,7 +31,10 @@ const Season=(()=>{
     });
     const claimed=raw.day===day&&raw.claimed===true;
     const stage=raw.day===day&&Number.isInteger(raw.stage)&&raw.stage>=0&&raw.stage<=3?raw.stage:0;
-    return {day,stars,face,progress,claimed,stage};
+    const bestWave=Number.isSafeInteger(raw.bestWave)&&raw.bestWave>0?raw.bestWave:0;
+    const bestKills=Number.isSafeInteger(raw.bestKills)&&raw.bestKills>0?raw.bestKills:0;
+    const seals=raw.day===day&&Array.isArray(raw.seals)?[3,6,9].filter(n=>raw.seals.includes(n)):[];
+    return {day,stars,face,progress,claimed,stage,bestWave,bestKills,seals};
   }
   function save(uid,data){
     memory.set(key(uid),data);
@@ -66,11 +69,20 @@ const Season=(()=>{
     save(uid,data);
     return {earned:data.stars-prior,unlocked:faces.filter(([,n])=>n>prior&&n<=data.stars).map(f=>f[2])};
   }
+  function rift(uid,wave,kills,won){
+    const data=load(uid),prior=data.stars;
+    data.bestWave=Math.max(data.bestWave,wave);
+    data.bestKills=Math.max(data.bestKills,kills);
+    if(won&&[3,6,9].includes(wave)&&!data.seals.includes(wave)){
+      data.seals.push(wave);data.stars++;
+    }
+    return award(uid,data,prior);
+  }
   function equip(uid,id){
     const data=load(uid);
     if(!faces.some(([f,n])=>f===id&&n<=data.stars))return false;
     data.face=id;save(uid,data);return true;
   }
-  return {modes,goals,faces,load,record,equip,claim,route};
+  return {modes,goals,faces,load,record,equip,claim,route,rift};
 })();
 if(typeof module!=='undefined')module.exports=Season;

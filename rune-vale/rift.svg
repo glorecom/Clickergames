@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 400 500" preserveAspectRatio="none">
+<defs>
+ <radialGradient id="depth" r=".7"><stop stop-color="#9695a7"/><stop offset=".66" stop-color="#636680"/><stop offset="1" stop-color="#25253e"/></radialGradient>
+ <radialGradient id="heat"><stop stop-color="#fff5a9"/><stop offset=".2" stop-color="#ff9139" stop-opacity=".85"/><stop offset="1" stop-color="#f42a10" stop-opacity="0"/></radialGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff1aa"/><stop offset=".24" stop-color="#fba85b"/><stop offset=".53" stop-color="#8f472a"/><stop offset=".85" stop-color="#cb7542"/><stop offset="1" stop-color="#ffe294"/></linearGradient>
+ <linearGradient id="light" x2="0" y2="1"><stop stop-color="#290d25"/><stop offset=".18" stop-color="#c3474633"/><stop offset=".38" stop-color="#7f8bd000"/><stop offset=".55" stop-color="#f28c534d"/><stop offset=".77" stop-color="#385ea22b"/><stop offset="1" stop-color="#10214ac9"/></linearGradient>
+ <linearGradient id="lava" x2="0" y2="1"><stop stop-color="#641326"/><stop offset=".16" stop-color="#d33117"/><stop offset=".4" stop-color="#ff9326"/><stop offset=".52" stop-color="#ffe06e"/><stop offset=".66" stop-color="#ff7c15"/><stop offset=".88" stop-color="#b72317"/><stop offset="1" stop-color="#491127"/></linearGradient>
+ <linearGradient id="gate" x2="0" y2="1"><stop stop-color="#160e22"/><stop offset=".56" stop-color="#7d1930"/><stop offset=".86" stop-color="#f7551b"/><stop offset="1" stop-color="#ffe88a"/></linearGradient>
+ <linearGradient id="iron" x2="0" y2="1"><stop stop-color="#858196"/><stop offset=".2" stop-color="#505570"/><stop offset=".75" stop-color="#38354f"/><stop offset="1" stop-color="#141327"/></linearGradient>
+ <pattern id="tile" width="56" height="56" patternUnits="userSpaceOnUse">
+  <path fill="#9cabc0" opacity=".19" d="M1 2H27V27H1ZM29 29H55V55H29Z"/>
+  <path stroke="#181930" stroke-width="1.25" opacity=".29" fill="none" d="M0 0H56V56H0V0M28 0V56M0 28H56"/>
+  <path stroke="#f9dfdc" opacity=".26" fill="none" d="M1 1H26M29 1H54M1 29H26M29 29H54"/>
+  <path fill="#313348" opacity=".5" d="M25 28L28 25L31 28L28 31Z"/>
+ </pattern>
+ <pattern id="stones" width="24" height="34" patternUnits="userSpaceOnUse">
+  <path fill="url(#iron)" stroke="#21182b" stroke-width="2" d="M0 0H24V34H0Z"/>
+  <path fill="#a198aa" opacity=".6" d="M2 3H20L18 8H5Z"/>
+  <path fill="#272136" d="M12 9L18 18L12 27L6 18Z"/>
+ </pattern>
+ <pattern id="crust" width="93" height="45" patternUnits="userSpaceOnUse">
+  <path fill="#970d22" opacity=".63" d="M0 3L13 9L41 6L53 11L43 14L18 12L9 16L0 14ZM38 33L59 27L79 29L93 26V43L80 35L58 37Z"/>
+  <path fill="#fff49e" d="M1 22L20 16L39 20L25 20ZM48 24L61 17L85 15L63 20L56 25L35 25Z"/>
+  <path fill="#612034" d="M54 6L62 3L72 7L63 10ZM18 32L29 28L39 34L22 36ZM82 19L91 18L85 22Z"/>
+ </pattern>
+ <pattern id="slabs" width="54" height="13" patternUnits="userSpaceOnUse"><rect width="54" height="13" fill="#26223a"/><path fill="#a08b89" d="M1 1H53V10L48 12H3Z"/><path fill="#62546c" d="M4 3H50V10H4Z"/><path fill="#ffb57d" d="M1 1H53V2H1Z"/></pattern>
+ <g id="sun">
+  <circle r="49" fill="#242439" opacity=".32" stroke="#f7be7e" stroke-width="2"/>
+  <circle r="44" fill="none" stroke="#f0c187" stroke-dasharray="1 5" stroke-width="4"/>
+  <circle r="38" fill="none" stroke="#f2bc8e"/>
+  <path fill="#e1ae78" fill-rule="evenodd" d="M0-36L9-9L31-18L15 0L31 18L9 9L0 36L-9 9L-31 18L-15 0L-31-18L-9-9ZM0-15L12 0L0 15L-12 0Z"/>
+ </g>
+ <g id="lane">
+  <rect x="-26" y="0" width="52" height="500" fill="#f3d9aa" opacity=".12"/>
+  <path d="M-26 0V500M26 0V500" stroke="#fedca9" stroke-opacity=".4" stroke-width="1.4"/>
+  <path d="M-23 0V500M23 0V500" stroke="#221e33" stroke-opacity=".36"/>
+ </g>
+ <g id="flame">
+  <ellipse rx="25" ry="15" cy="3" fill="url(#heat)"/>
+  <path d="M-8 0L-5 9H5L8 0" fill="#34203b" stroke="#241428" stroke-width="2"/>
+  <path d="M-7 0H7M-5 7H5" stroke="url(#gold)" stroke-width="3"/>
+  <circle r="21" cy="-6" fill="url(#heat)"/>
+  <path d="M0 0Q-10-2-4-12L-3-7Q-4-13 2-20Q0-13 6-10Q11-4 0 0" fill="#ff7819"/>
+  <path d="M0 0Q-5-3 1-12Q7-4 0 0" fill="#fffdba"/>
+ </g>
+ <g id="tower">
+  <path d="M-13 4V-12L0-27L13-12V4L8 13H-8Z" fill="#282137" stroke="#121022" stroke-width="2"/>
+  <path d="M-10-9L0-22L10-9V6H-10Z" fill="url(#iron)" stroke="#74657c"/>
+  <path d="M-11 0H11M-8 7H8" stroke="url(#gold)" stroke-width="3"/>
+  <path d="M0-19L5-9L0-3L-5-9Z" fill="#f64d27" stroke="#ffd484"/>
+ </g>
+ <g id="portal">
+  <ellipse cy="64" rx="61" ry="29" fill="url(#heat)"/>
+  <path d="M-37 62V29Q-35 8 0-5Q35 8 37 29V62Z" fill="#231c36" stroke="#130e20" stroke-width="5"/>
+  <path d="M-31 61V31Q-30 10 0 2Q30 10 31 31V61Z" fill="url(#iron)" stroke="url(#gold)" stroke-width="3"/>
+  <path d="M-22 60V32Q-21 17 0 11Q21 17 22 32V60Z" fill="url(#gate)" stroke="#ff6332" stroke-width="3"/>
+  <path fill="#ffda98" d="M-15 57L-7 39L-10 56L1 28L-2 57L14 38L9 57Z"/>
+  <path d="M0-6L9 7L0 20L-9 7Z" fill="#a9282c" stroke="#ffd575" stroke-width="2"/>
+  <path d="M0-2L3 7L0 11L-3 7Z" fill="#fff3ac"/>
+  <path d="M-28 61H28L35 71H-35Z" fill="url(#gold)" stroke="#3b2233"/>
+  <path d="M-32 68H32M-30 64H30" stroke="#793430"/>
+  <use xlink:href="#tower" x="-35" y="50"/><use xlink:href="#tower" x="35" y="50"/>
+ </g>
+ <g id="bridge">
+  <rect x="-31" y="211" width="62" height="83" rx="6" fill="#251327" opacity=".72"/>
+  <rect x="-27" y="209" width="54" height="80" fill="url(#slabs)" stroke="#201830"/>
+  <path d="M-26 216V285M26 216V285" stroke="#261e33" stroke-width="9"/>
+  <path d="M-26 216V285M26 216V285" stroke="url(#gold)" stroke-width="5"/>
+  <path d="M-18 250L0 231L18 250L0 269Z" fill="#382943" stroke="#ffce88" stroke-width="2"/>
+  <path d="M0 237L6 250L0 263L-6 250Z" fill="url(#lava)"/>
+  <use xlink:href="#flame" x="-28" y="220"/><use xlink:href="#flame" x="28" y="220"/>
+  <use xlink:href="#flame" x="-28" y="286"/><use xlink:href="#flame" x="28" y="286"/>
+ </g>
+ <g id="wall">
+  <rect width="24" height="500" fill="url(#stones)"/>
+  <path d="M22 0V500" stroke="#1b1730" stroke-width="4"/>
+  <path d="M25 0V500" stroke="#f99853" stroke-width="1" opacity=".7"/>
+  <use xlink:href="#tower" x="14" y="40"/><use xlink:href="#flame" x="14" y="96"/>
+  <use xlink:href="#tower" x="14" y="175"/><use xlink:href="#flame" x="14" y="319"/>
+  <use xlink:href="#tower" x="14" y="399"/><use xlink:href="#flame" x="14" y="465"/>
+ </g>
+</defs>
+<rect width="400" height="500" fill="url(#depth)"/>
+<rect width="400" height="500" fill="url(#tile)"/>
+<use xlink:href="#lane" x="104"/><use xlink:href="#lane" x="296"/>
+<use xlink:href="#sun" transform="translate(200 141) scale(.96)" opacity=".37"/>
+<use xlink:href="#sun" transform="translate(200 368) scale(.96)" opacity=".37"/>
+<rect width="400" height="500" fill="url(#light)"/>
+<rect width="400" height="29" fill="url(#stones)"/>
+<use xlink:href="#wall"/><use xlink:href="#wall" transform="translate(400 0) scale(-1 1)"/>
+<use xlink:href="#portal" x="104" y="14"/><use xlink:href="#portal" x="296" y="14"/>
+<rect y="224" width="400" height="53" fill="url(#lava)"/>
+<rect y="224" width="400" height="53" fill="url(#crust)"/>
+<path d="M0 220H400M0 280H400" stroke="#342034" stroke-width="12"/>
+<path d="M0 220H400M0 280H400" stroke="url(#gold)" stroke-width="6" stroke-dasharray="22 2"/>
+<use xlink:href="#bridge" x="104"/><use xlink:href="#bridge" x="296"/>
+<path d="M0 487H400" stroke="url(#iron)" stroke-width="26"/>
+<path d="M0 477H400" stroke="#c49155" stroke-width="2"/>
+<use xlink:href="#sun" transform="translate(200 479) scale(.47)" opacity=".88"/>
+</svg>
