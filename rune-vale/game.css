@@ -159,3 +159,62 @@ h2,h3,p{margin:0}h2{font-size:6.1cqw;color:#ffedb5;line-height:1.15;text-shadow:
 @media(max-height:500px) and (orientation:landscape){
  #clockBox{gap:2dvh}#clockBox span{width:5.2dvh;line-height:5.8dvh;font-size:3.8dvh}
 }
+
+/* Lobby and account controls */
+#account{font:800 clamp(13px,3.8vw,16px) Vale,sans-serif;width:auto;padding:0 12px;color:#ffe1a3;-webkit-text-stroke:0}
+#alias{display:block;max-width:min(23vw,165px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#home .player{padding-right:10px;gap:7px}
+.actions{gap:clamp(10px,1.5dvh,15px);width:min(92vw,425px,60dvh);margin-bottom:1dvh}
+#journey{display:flex;align-items:center;gap:11px;width:100%;padding:7px 12px 9px;background:linear-gradient(100deg,#101827ef,#0c131fcf);border:1px solid #977749;border-radius:8px;box-shadow:0 2px 6px #0008,inset 0 1px #ffdc9426}
+#journey svg:first-child{width:29px;height:32px;fill:#214365;stroke:#ffda8b}
+#journey svg:last-child{transform:rotate(180deg);height:15px;color:#ffe0a6}
+#journey span{flex:1;display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;gap:5px;font-size:clamp(14px,1.95dvh,17px)}
+#rankTitle{color:#ffe0ab}
+#rankGoal{font-variant-numeric:tabular-nums;color:#f6ead3}
+#journey i{grid-column:span 2;display:block;border-radius:5px;background:#050a11;box-shadow:0 0 0 1px #7f898f6b;height:6px;overflow:hidden}
+#rankFill{height:100%;display:block;background:linear-gradient(#fff0b6,#db963a)}
+.choose{background:linear-gradient(90deg,transparent,#080c14e0 15%,#080c14e0 85%,transparent);width:100%;border:0;box-shadow:none;justify-content:space-between}
+.choose .arrow{color:#fcd595;width:44px;background:#0d121be8;border:1px solid #a48a61;border-radius:8px;height:100%}
+#rival{min-width:0;flex:1;justify-content:flex-start;padding-left:5%;gap:11px}
+#bounty{display:flex;gap:6px;align-items:center;color:#ffdc95;margin-right:5%;font-weight:900}
+#fight{height:clamp(51px,8.2dvh,76px)}
+#home .dock{gap:10px;margin-top:5px}
+#home .dock .big{flex-direction:column;gap:3px;height:clamp(54px,8.2dvh,75px);font-size:clamp(13px,1.85dvh,16px);background:linear-gradient(#283343,#111926);border:1px solid #a3885e;box-shadow:inset 0 1px #cdd7db3d,0 3px #01050b}
+#home .dock svg{width:1.55em;height:1.55em}
+#panel #authForm label{display:block;text-align:left;color:#efd29e;margin-top:10px;font-size:15px}
+#panel #authForm input:not([type=checkbox]){background:#090f18;letter-spacing:normal;font-size:16px;text-transform:none;text-align:left;border:1px solid #77684e;border-radius:7px;margin-top:4px}
+#panel #authForm .import{display:flex;align-items:center;gap:10px;font-size:14px}
+#panel #authForm input[type=checkbox]{width:21px;height:21px;margin:0;padding:0;flex:none;accent-color:#e0b775}
+#panel #authError{color:#ffc991}
+#panel .notice{text-align:left;font-size:14px}
+#panel form button.big{margin-top:10px}
+#panel .link{margin:8px auto 0;color:#ffdc95;padding:12px}
+#panel #emailAddress{overflow-wrap:anywhere}
+.playerTitle{display:flex;align-items:center;justify-content:center;text-align:left;gap:15px;margin-bottom:20px;overflow-wrap:anywhere}
+#sync{font-size:14px;color:#a6d8d0}
+.tier{gap:9px}.tier b{margin-left:auto;font-size:.86em}.tier.current,.mine{background:#284058;outline:1px solid #e8ba6e}
+.rankHead,.rankRow{display:grid;grid-template-columns:35% 12% 20% 14% 19%;align-items:center;line-height:1.25;color:#eff4ff;font-size:clamp(11px,3.7cqw,15px);min-height:44px;border-bottom:1px solid #ffffff24;font-variant-numeric:tabular-nums}
+.rankHead{font-size:clamp(10px,3.35cqw,13px);color:#e5c595}
+.rankRow span:first-child,.rankHead span:first-child{text-align:left;overflow-wrap:anywhere;padding:4px}
+.rankRow span:last-child{color:#ffdc95}
+#panel .grid .card{touch-action:pan-y}
+@media(max-width:370px){
+ #home header nav{gap:6px}#home .player{padding-right:5px;gap:5px}
+ #account{padding:0 7px;font-size:12px}#alias{max-width:19vw}
+}
+@media(max-height:670px) and (orientation:portrait){
+ #journey{padding:4px 9px}#journey span{gap:3px}
+ #home .brand{top:calc(var(--top) + 60px);font-size:7.4dvh}
+ #home .actions{gap:8px;margin-bottom:0}
+ #home .choose{height:41px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #home .actions{width:41vw;gap:2.5dvh;align-self:flex-end;margin-bottom:0}
+ #home .brand{top:33dvh;left:2vw;font-size:7.5dvh}
+ #home .dock .big{height:15dvh;font-size:3.6dvh}
+ #home .dock svg{height:4.7dvh}
+ #journey{padding:4px 8px}#journey span{font-size:3.7dvh;gap:3px}
+ #journey svg:first-child{height:7dvh}
+ #rival{font-size:3.9dvh}#bounty{font-size:3.7dvh}
+ #fight{height:13dvh}#rival .art{width:7.5dvh}
+}

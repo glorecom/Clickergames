@@ -5,9 +5,47 @@ const Sound=(()=>{
  const tracks={citadel:'citadel.mp3',siege:'siege.mp3',arsenal:'arsenal.mp3'};
  let ctx,volume,master,musicBus,effectsBus,meter,paused=false,scene='citadel',playing,enabled=true;
  const sources=new Set(),pending=new Map(),buffers={},cooldown=new Map(),seen=new Map();
- let requested=0,unlocked=false;
+ let requested=0,unlocked=false,route,player,media=false,blocked=false;
+ // A second output path for mobile browsers that silence the default Web Audio output.
+ function output(useMedia){
+   if(!ctx)return;
+   if(!useMedia){
+     media=false;blocked=false;
+     if(player)player.pause();
+     meter.disconnect();meter.connect(ctx.destination);
+     return;
+   }
+   try{
+     if(!player){
+       route=ctx.createMediaStreamDestination();
+       const el=new Audio();
+       el.setAttribute('playsinline','');
+       el.srcObject=route.stream;player=el;
+     }
+     if(!media){meter.disconnect();meter.connect(route);media=true}
+     player.play().then(()=>{blocked=false}).catch(()=>{if(media){output(false);blocked=true}});
+   }catch{output(false);blocked=true}
+ }
+ function toggleOutput(){
+   unlock();
+   output(!media);
+   try{localStorage.setItem("rune.output",media?"media":"default")}catch{}
+   test();
+ }
+ function test(){
+   unlock();
+   if(!ctx||!enabled)return;
+   // Give immediate feedback even while the sound bank is downloading.
+   if(!buffers.arsenal){
+     const n=ctx.createOscillator(),v=gain(effectsBus,0),t=ctx.currentTime;
+     n.frequency.value=392;n.connect(v);v.gain.linearRampToValueAtTime(.32,t+.018);
+     v.gain.exponentialRampToValueAtTime(.0001,t+.32);n.start();n.stop(t+.34);
+     n.onended=()=>{n.disconnect();v.disconnect()};
+   }
+   sample('in9',.85);
+ }
  const fetchAudio=async name=>{
-   const res=await fetch(tracks[name]);
+   const res=await fetch(tracks[name]+'?v=4');
    if(!res.ok)throw Error('audio '+name);
    return res.arrayBuffer();
  };
@@ -34,24 +72,30 @@ const Sound=(()=>{
    ramp(master,enabled?1:0);
    ramp(musicBus,Math.pow(volume.music,1.35)*(paused?.29:.74));
    ramp(effectsBus,Math.pow(volume.effects,1.4)*.85);
-   if(enabled)unlock();
+   if(enabled)unlock();else if(media)player.pause();
  }
  function unlock(){
    if(!enabled||document.hidden)return;
+   try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch{}
    try{
      if(!ctx){
        const AC=window.AudioContext||window.webkitAudioContext;
        if(!AC)return;
-       ctx=new AC({latencyHint:'interactive'});
+       try{ctx=new AC({latencyHint:'interactive'})}catch{ctx=new AC()}
        meter=ctx.createAnalyser();meter.fftSize=512;meter.connect(ctx.destination);
        const limit=ctx.createDynamicsCompressor();limit.threshold.value=-10;limit.knee.value=9;limit.ratio.value=5;
        limit.attack.value=.004;limit.release.value=.165;limit.connect(meter);
        master=gain(limit);musicBus=gain(master,Math.pow(volume.music,1.35)*.74);
        effectsBus=gain(master,Math.pow(volume.effects,1.4)*.85);
+     }
+     if(!unlocked)try{if(localStorage.getItem("rune.output")==="media")output(true)}catch{}
+     if(media&&player.paused)output(true);
+     if(!unlocked||ctx.state!=='running'){
+       ctx.resume().catch(()=>{});
        const one=ctx.createBufferSource();one.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
        one.connect(master);one.start();
      }
-     if(ctx.state!=='running')ctx.resume().catch(()=>{});
+
      if(!unlocked||!buffers.arsenal||(!playing&&scene)){
        unlocked=true;decode('arsenal');setMusic(scene);
      }
@@ -125,6 +169,7 @@ const Sound=(()=>{
  }
  function status(){
    if(!enabled)return 'Звук выключен';
+   if(blocked)return 'Доступен основной выход';
    if(!ctx)return 'Коснись экрана для звука';
    if(ctx.state!=='running')return 'Звук на паузе';
    if(pending.size)return 'Загрузка звука…';
@@ -133,10 +178,10 @@ const Sound=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{
    if(!ctx)return;
-   if(document.hidden)ctx.suspend().catch(()=>{});else unlock();
+   if(document.hidden){player?.pause();ctx.suspend().catch(()=>{})}else unlock();
  });
  window.addEventListener('pageshow',()=>{if(ctx)unlock()});
  // Touch end and click are user gestures in Safari even after pointerdown.
  for(const type of ['pointerdown','touchend','click','keydown'])window.addEventListener(type,unlock,{capture:true,passive:true});
- return {levels,unlock,menu,begin,pause,process,sample,peak,status};
+ return {test,toggleOutput,alternate:()=>media,levels,unlock,menu,begin,pause,process,sample,peak,status};
 })();

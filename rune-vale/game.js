@@ -8,18 +8,25 @@ function card(id,slot,viewOnly=false){
   let c=cards[id],tag=viewOnly?'div':'button';
   return '<'+tag+' class="card'+(c.spell?' spell':'')+'" data-slot="'+slot+'" aria-label="'+c.name+', '+c.cost+' маны">'+pic(id)+'<span>'+c.name+'</span><b>'+c.cost+'</b></'+tag+'>';
 }
-const defaults={level:1,deck:Vale.toString(Vale.START),audio:true,music:36,effects:72,played:0,wins:0,run:0,best:0,cups:0};
-let prefs={...defaults};
+const defaults={level:1,deck:Vale.toString(Vale.START),audio:true,music:48,effects:78,played:0,wins:0,run:0,best:0,cups:0};
+let prefs={...defaults,alias:"Гость"};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('rune.vale.v1')))}catch{}
 const deck=Vale.parseDeck(prefs.deck);
 if(!bots[prefs.level])prefs.level=1;
+const guest={...prefs};
 function save(){
   prefs.deck=Vale.toString(deck);
-  try{localStorage.setItem('rune.vale.v1',JSON.stringify(prefs))}catch{}
-  $('cups').textContent=prefs.cups;
+  if(!Vault.user)Object.assign(guest,prefs);
+  else{
+    Object.assign(guest,{audio:prefs.audio,music:prefs.music,effects:prefs.effects});
+    Vault.queue(prefs);
+  }
+  try{localStorage.setItem('rune.vale.v1',JSON.stringify(guest))}catch{}
+  refreshHome();
 }
 function rival(){
   const b=bots[prefs.level];
+  $('bounty').innerHTML=icon('prize')+'+'+10*(prefs.level+1);
   $('rival').innerHTML=pic(b.pic)+'<span>'+b.name+'<small>'+b.rank+'</small></span>';
 }
 function audioUI(){
@@ -37,7 +44,7 @@ function mixer(){
   modal('Звук','<div class="song"><i class="art a12"></i><div><small>RUNE VALE</small><h3 id="song"></h3></div><b id="bars" aria-hidden="true"></b></div>'+
     slider('music','Музыка')+slider('effects','Эффекты')+
     '<div class="row">'+action('mute','','')+action('listen','Проверить','green')+'</div>'+
-    (net?'<p>Дуэль идёт. Чтобы вернуться, нажми «Готово».</p>':'<p>В колоде можно послушать звук каждой карты.</p>')+
+    '<p>Нет звука? Прибавь громкость мультимедиа и попробуй другой выход.</p>'+action('output','Другой выход','green')+
     action('okSound','Готово'),exit);
   const bars=$('bars'),song=$('song');
   let last=-200;
@@ -45,6 +52,8 @@ function mixer(){
     if(!bars.isConnected)return;
     if(t-last>70){
       const label=Sound.status();
+      const out=Sound.alternate()?'Вернуть основной выход':'Другой выход';
+      if($('output').textContent!==out)$('output').textContent=out;
       if(song.textContent!==label)song.textContent=label;
       bars.style.setProperty('--level',Math.round(Sound.peak()*100)+'%');
       last=t;
@@ -64,11 +73,14 @@ function mixer(){
     $(id).oninput=()=>{prefs[id]=Number($(id).value);if(prefs[id])prefs.audio=true;apply();Sound.unlock()};
   }
   $('effects').onchange=()=>Sound.sample('steel',.72);
-  $('listen').onclick=()=>{
-    if(!prefs.audio||!prefs.effects){toast('Включи эффекты для проверки');return}
-    Sound.unlock();Sound.sample('in9',.82);
-  };
-  $('mute').onclick=()=>{prefs.audio=!prefs.audio;apply();Sound.unlock();Sound.sample('pick')};
+  function ensureSound(){
+    prefs.audio=true;
+    if(!prefs.effects)prefs.effects=72;
+    apply();Sound.unlock();
+  }
+  $('listen').onclick=()=>{ensureSound();Sound.test()};
+  $('output').onclick=()=>{ensureSound();Sound.toggleOutput()};
+  $('mute').onclick=()=>{prefs.audio=!prefs.audio;if(prefs.audio&&!prefs.music&&!prefs.effects){prefs.music=45;prefs.effects=72}apply();Sound.unlock();Sound.sample('pick')};
   $('okSound').onclick=exit;
   apply();
 }
@@ -92,18 +104,144 @@ function modal(title,html,onClose=close){
 }
 function action(id,label,cls='gold'){return '<button class="big '+cls+'" id="'+id+'">'+label+'</button>'}
 $('overlay').onclick=e=>{if(e.target===$('overlay'))modalClose?.()};
+const ranks=[['Рекрут',0],['Оруженосец',50],['Рыцарь',150],['Командор',350],['Маршал',700],['Магистр',1200],['Легенда',2000]];
+function rankIndex(c){return ranks.filter(r=>r[1]<=c).length-1}
+function refreshHome(){
+  const n=rankIndex(prefs.cups),[title,start]=ranks[n],goal=ranks[n+1]?.[1];
+  $('cups').textContent=prefs.cups;
+  $('alias').textContent=Vault.user?prefs.alias:'Гость';
+  $('account').textContent=Vault.user?(Vault.status==='Сохранено'?'Профиль':Vault.status==='Сохраняем…'?'Запись…':'Проверить'):'Войти';
+  $('rankTitle').textContent=title;
+  $('rankGoal').textContent=goal?prefs.cups+' / '+goal:'Высший ранг';
+  $('rankFill').style.width=(goal?100*(prefs.cups-start)/(goal-start):100)+'%';
+  if($('sync'))$('sync').textContent=Vault.status;
+}
+function journey(){
+  const n=rankIndex(prefs.cups);
+  modal('Путь славы','<p>Победа приносит 10, 20 или 30 кубков по сложности. Дуэль с другом даёт 20.</p>'+
+    ranks.map(([name,score],i)=>'<div class="statline tier '+(i===n?'current':'')+'">'+icon('crest')+name+'<b>'+(i===n?'Твой ранг':i<n?'Открыто':score+' кубков')+'</b></div>').join('')+action('backTier','Готово'));
+  $('backTier').onclick=close;
+}
 function profile(){
-  modal('Следопыт',pic(12).replace('class="art','class="hero art')+
+  const u=Vault.user;
+  modal('Профиль','<div class="playerTitle">'+pic(12)+'<div><h3 id="nickname"></h3><span id="sync"></span></div></div>'+
     [['Кубки',prefs.cups],['Сыграно боёв',prefs.played],['Победы',prefs.wins],['Лучшая серия',prefs.best]].map(([k,v])=>'<div class="statline">'+k+'<b>'+v+'</b></div>').join('')+
-    '<p>Победа приносит 10, 20 или 30 кубков по сложности. Дуэль с другом даёт 20. Статистика хранится на этом устройстве.</p>');
+    (u?'<p id="emailAddress"></p>'+action('syncNow','Сверить прогресс','green')+action('logout','Выйти из аккаунта',''):
+      '<p>Сейчас прогресс хранится на этом устройстве. Войди, чтобы играть на разных телефонах и попасть в рейтинг.</p>'+action('register','Регистрация')+action('login','Войти','green')));
+  $('nickname').textContent=u?prefs.alias:'Гость';
+  $('sync').textContent=u?Vault.status:'На устройстве';
+  if(u){
+    $('emailAddress').textContent=u.email;
+    $('logout').onclick=async()=>{
+      if(u.conflict||u.flight||Vault.status!=='Сохранено'){toast('Сначала синхронизируй прогресс');return}
+      try{await Vault.logout();install(guest);toast('Открыт гостевой профиль')}catch{toast('Не удалось выйти')}
+    };
+    $('syncNow').onclick=async()=>{
+      if(u.flight){toast('Ждём подтверждения от сервера');return}
+      if(u.conflict){conflict();return}
+      if(Vault.status!=='Сохранено'){Vault.flush();return}
+      await accountTask('resume');
+    };
+  }else{
+    $('register').onclick=()=>authForm('create');
+    $('login').onclick=()=>authForm('login');
+  }
+}
+function install(data){
+  const audio={audio:prefs.audio,music:prefs.music,effects:prefs.effects};
+  Object.assign(prefs,defaults,data,audio);
+  deck.splice(0,deck.length,...Vale.parseDeck(prefs.deck));
+  rival();save();close();
+}
+function conflict(){
+  modal('Два сохранения','<p>Прогресс изменился на другом устройстве. Выбери версию, которую нужно оставить. Вторая версия будет заменена.</p>'+
+    action('keepCloud','Облако · '+Vault.user.saved.cups+' кубков')+action('keepPhone','Телефон · '+prefs.cups+' кубков','green'));
+  for(const key of ['keepCloud','keepPhone'])$(key).onclick=async()=>{
+    $('keepCloud').disabled=$('keepPhone').disabled=true;
+    try{install(await Vault.resolve(key==='keepPhone'))}catch{conflict();toast('Проверь подключение')}
+  };
+}
+function authForm(method='login'){
+  const create=method==='create',nameOnly=method==='resume',reset=method==='reset',alias=create||nameOnly;
+  modal(nameOnly?'Новый профиль':create?'Регистрация':reset?'Сброс пароля':'Вход',
+    '<form id="authForm">'+
+    (alias?'<label>Псевдоним<input id="nicknameInput" required maxlength="14" minlength="3" placeholder="3–14 символов" autocapitalize="off" autocomplete="nickname" spellcheck="false"></label>':'')+
+    (nameOnly?'':'<label>Почта<input type="email" name="email" id="mail" required autocomplete="username" autocapitalize="off" placeholder="name@example.com" spellcheck="false"></label>'+
+    (reset?'':'<label>Пароль<input type="password" id="pw" required autocomplete="'+(create?'new':'current')+'-password" minlength="'+(create?8:1)+'" placeholder="'+(create?'От 8 символов':'Введи пароль')+'"></label>'))+
+    (alias?'<p class="notice">Всем видны псевдоним, кубки, бои, победы и лучшая серия. Почта и колода закрыты.</p><label class="import"><input type="checkbox" id="import" checked>Перенести колоду и прогресс гостя ('+guest.cups+' кубков)</label>':
+     reset?'<p>Отправим ссылку для смены пароля на почту.</p>':'<p>Используй аккаунт Clickergames. При входе загрузится твоя сохранённая колода.</p>')+
+    '<p role="alert" id="authError"></p>'+action('submitAuth',nameOnly?'Сохранить':create?'Создать аккаунт':reset?'Отправить ссылку':'Войти')+'</form>'+
+    (nameOnly?'':action('switchAuth',create||reset?'Уже есть аккаунт':'Регистрация','green')+(!reset&&!create?'<button id="forgot" class="link">Забыл пароль</button>':'')));
+  if($('switchAuth'))$('switchAuth').onclick=()=>authForm(create||reset?'login':'create');
+  if($('forgot'))$('forgot').onclick=()=>{let m=$('mail').value;authForm('reset');$('mail').value=m};
+  $('authForm').onsubmit=e=>{
+    e.preventDefault();
+    let initial;
+    if(alias){
+      const name=$('nicknameInput').value.trim();
+      if(!/^[A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9_-]{3,14}$/.test(name)){
+        $('authError').textContent='Используй от 3 до 14 букв, цифры, дефис или подчёркивание.';return
+      }
+      initial=Vault.pack({...($('import').checked?guest:defaults),alias:name});
+    }
+    accountTask(method,$('mail')?.value.trim(),$('pw')?.value,initial);
+  };
+}
+async function accountTask(method,email,pass,initial){
+  const form=$('authForm');
+  if(form){
+    modalClose=null;document.activeElement?.blur();
+    $('authError').textContent='Подключение…';
+    $('panel').querySelectorAll('input,button').forEach(el=>el.disabled=true);
+  }else modal('Профиль','<p>Загружаем прогресс…</p>',null);
+  try{
+    const data=await Vault.open(method,email,pass,initial);
+    if(method==='reset'){authForm();toast('Если аккаунт есть, проверь почту');return}
+    if(data?.needsName){authForm('resume');return}
+    if(!data){close();return}
+    install(data);
+    if(Vault.user.conflict)conflict();
+    else if(method!=='resume'||initial)toast('Прогресс сохранён');
+  }catch(e){
+    const reason=({'auth/email-already-in-use':'Почта уже занята. Нажми «Войти».','auth/invalid-email':'Проверь адрес почты.','auth/weak-password':'Придумай более сложный пароль.','auth/invalid-credential':'Проверь адрес почты и пароль.','auth/too-many-requests':'Слишком много попыток. Попробуй позже.'})[e.code]||'Не удалось подключиться. Проверь интернет и повтори вход.';
+    if(form){
+      modalClose=close;$('authError').textContent=reason;
+      $('panel').querySelectorAll('input,button').forEach(el=>el.disabled=false);
+    }else{close();toast(reason)}
+  }
+}
+async function leaderboard(){
+  modal('Рейтинг','<div class="rankHead"><span>Игрок</span><span>Бои</span><span>Победы</span><span>Серия</span><span>Кубки</span></div><div id="standings"></div><p id="rankNote"></p>'+action('more','Показать ещё','green')+(!Vault.user?action('participate','Войти в рейтинг'):''));
+  const box=$('standings'),note=$('rankNote'),more=$('more');
+  let cursor,index=0;
+  async function load(){
+    more.hidden=true;note.textContent='Загрузка…';
+    try{
+      const data=await Vault.leaders(cursor);
+      if(!box.isConnected)return;
+      for(const row of data.slice(0,25)){
+        cursor=row;
+        const line=document.createElement('div');line.className='rankRow'+(Vault.user?.uid===row.uid?' mine':'');
+        for(const v of [(++index)+'. '+row.alias,row.played,row.wins,row.best,row.cups]){
+          const cell=document.createElement('span');cell.textContent=v;line.appendChild(cell);
+        }
+        box.appendChild(line);
+      }
+      note.textContent=index?'Серия — лучший результат подряд.':'Пока нет участников. Стань первым в рейтинге.';
+      more.textContent='Показать ещё';more.hidden=data.length<=25;
+    }catch{note.textContent='Рейтинг недоступен. Проверь интернет.';more.textContent='Повторить';more.hidden=false}
+  }
+  more.onclick=load;
+  if($('participate'))$('participate').onclick=()=>authForm('create');
+  load();
 }
 function help(){
   modal('Как играть',[
   '<b>Твои башни синие.</b> Разрушь красный замок. Через 2:30 побеждает тот, кто снёс больше башен. При равенстве решает сумма здоровья построек.',
-  '<b>Выбери карту</b> и коснись своей половины поля. Можно перетащить её пальцем. На компьютере работают и клавиши 1–4.',
+  '<b>Выбери карту</b> и коснись своей половины поля. Можно перетащить её пальцем.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
-  '<b>Первый ход.</b> Поставь голема у моста, затем отправь следом лучника. Меняй соперника стрелками в меню.'
+  '<b>Первый ход.</b> Высади Колосса у моста, а за ним — Следопыта. Меняй соперника стрелками в меню.'
   ].map(p=>'<p class="left">'+p+'</p>').join('')+action('got','Понятно'));
   $('got').onclick=close;
 }
@@ -157,7 +295,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=3.1#'+key;
+        let url=location.origin+location.pathname+'?v=4#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -205,6 +343,7 @@ function finish(){
   mode='done';cancelAnimationFrame(frameId);
   const win=g.winner===side,draw=g.winner===-1,delta=win?(net?20:10*(prefs.level+1)):0;
   prefs.played++;prefs.run=win?prefs.run+1:0;prefs.best=Math.max(prefs.run,prefs.best);
+  const priorRank=rankIndex(prefs.cups);
   if(win){prefs.wins++;prefs.cups+=delta}save();
   Sound.menu();Sound.sample(win?'win':draw?'gem':'loss');
   let title=win?'Победа!':draw?'Ничья':'Поражение';
@@ -214,6 +353,7 @@ function finish(){
   const sum=s=>g.towers.filter(t=>t.s===s).reduce((a,t)=>a+t.hp,0);
   modal(title,'<i class="'+(win?'cup':'art')+' hero" style="--x:33.45%;--y:99.6%"></i><h3>'+(win?'+'+delta+' кубков':why)+'</h3>'+
     (win?'<p>'+why+'</p>':'')+
+    (rankIndex(prefs.cups)>priorRank?'<h3>Новый ранг · '+ranks[rankIndex(prefs.cups)][0]+'</h3>':'')+
     '<div class="statline">Снесено башен<b>'+fallen(side)+' — '+fallen(1-side)+'</b></div>'+
     '<div class="statline">Здоровье построек<b>'+sum(side)+' — '+sum(1-side)+'</b></div>'+
     '<div class="statline">Кристаллы<b>'+g.players[side].bonus+' — '+g.players[1-side].bonus+'</b></div>'+
@@ -380,10 +520,17 @@ $('fight').onclick=()=>start();$('friendsBtn').onclick=()=>friends();$('deckBtn'
 $('profile').onclick=profile;$('prev').onclick=()=>change(-1);$('next').onclick=$('rival').onclick=()=>change(1);
 $('stop').onclick=pause;$('help').onclick=help;
 $('sparks').innerHTML=Array.from({length:21},(_,i)=>'<b style="--p:'+((i*37)%99)+'%;--d:-'+(i*.83)+'s"></b>').join('');
+$('account').onclick=()=>Vault.user?profile():authForm();
+$('leaders').onclick=leaderboard;$('journey').onclick=journey;
+Vault.watch(refreshHome);
 rival();audioUI();save();
 document.addEventListener('click',e=>{
-  if(e.target.closest('.square,.big,#profile')&&!e.target.closest('#fight,#listen,#mute'))Sound.sample('pick',.42);
+  if(e.target.closest('.square,.big,#profile')&&!e.target.closest('#fight,#listen,#mute,#output'))Sound.sample('pick',.42);
 });
 const invite=Online.parse(location.hash);
-if(invite.length===10)friends(invite);
+async function launch(){
+  if(Vault.remembered())await accountTask('resume');
+  if(invite.length===10&&$('overlay').hidden)friends(invite);
+}
+launch();
 })();
