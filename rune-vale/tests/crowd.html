@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run the Glore · Тест массового боя</title>
+<link rel="stylesheet" href="../game.css?v=6.4">
+<base href="../">
+<style>
+body{display:grid;place-content:center;overflow:auto;touch-action:auto}
+#field{width:390px;height:573px;overflow:hidden}
+#field canvas{width:878px;height:1289px;transform-origin:0 0;transform:scale(.44419,.44453)}
+output,p{max-width:390px;padding:.6em;line-height:1.55}
+</style>
+<body><p>Проверка арены · 878 × 1289 · без звука и профиля</p>
+<div id="field"><canvas id="fastBoard" hidden></canvas><canvas id="board"></canvas></div>
+<output>Загрузка…</output>
+<script src="battle.js?v=6.4"></script><script src="batch.js?v=6.4"></script><script src="view.js?v=6.4"></script>
+<script>
+'use strict';
+const output=document.querySelector('output');
+let g,then=0,start=0,pending=0,frames=0,peak=0,spans=[],lastDraw=0;
+function wave(){
+  for(let s=0;s<2;s++){
+    for(let id of [4,4,0,1,2,14,15]){
+      const p=g.players[s];p.cards=[id,...Vale.START.filter(v=>v!==id)].slice(0,8);p.energy=10000;
+      Vale.play(g,s,id,104+(id%3-1)*15,Vale.orient(295+id%4*11,s));
+    }
+  }
+}
+function tick(t){
+  if(!then){then=t;g=Vale.create();wave();Arena.size(true)}
+  pending+=Math.min(200,t-then);then=t;
+  while(pending>=50){
+    pending-=50;Vale.step(g);
+    if(g.tick%60===0)wave();
+    if(g.winner!==null){g=Vale.create();wave()}
+  }
+  peak=Math.max(peak,g.units.length);
+  const drawn=Arena.draw(g,0,-1,null,t,pending/50,true,false)!==false;
+  if(drawn){
+    if(lastDraw)spans.push(t-lastDraw);
+    frames++;lastDraw=t;
+  }
+  if(!start)start=t;
+  if(t-start>=2000){
+    spans.sort((a,b)=>a-b);
+    output.innerText=(document.getElementById('fastBoard').hidden?'Canvas':'Атлас')+' · '+Math.round(frames*1000/(t-start))+
+      ' FPS · до '+peak+' бойцов · 95% интервалов ≤ '+(spans[Math.floor(spans.length*.95)]||0).toFixed(1)+' мс';
+    frames=peak=0;spans.length=0;start=t;
+  }
+  requestAnimationFrame(tick);
+}
+window.addEventListener('load',()=>requestAnimationFrame(tick));
+</script></body></html>

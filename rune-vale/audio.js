@@ -129,18 +129,22 @@ const Sound=(()=>{
  }
  let lastSound=0,lastImpact=-100;
  function sample(name,amp=1,x=200,rate=1){
-   if(!active()||!effects||!clips[name])return;
+   // Short pitch variants share predecoded buffers with the original sounds.
+   const voice=name==='in14'?'in8':name==='in15'?'in4':name;
+   if(name==='in14')rate*=.74;
+   if(name==='in15')rate*=1.24;
+   if(!active()||!effects||!clips[voice])return;
    const now=performance.now();
    if((cooldown.get(name)||0)>now)return;
    cooldown.set(name,now+(['arrow','tower'].includes(name)?140:75));
    const priority=name.startsWith('in')||['win','loss','start','pick','ruin'].includes(name);
-   if(!urls[name]){
+   if(!urls[voice]){
      if(priority)loadBank().then(ok=>{
-       if(ok&&performance.now()-now<3000&&cooldown.get(name)===now+75){cooldown.delete(name);sample(name,amp,x,rate)}
+       if(ok&&performance.now()-now<3000&&cooldown.get(name)===now+75){cooldown.delete(name);sample(name,amp,x,1)}
      });
      return;
    }
-   if(!nativeOnly&&context&&(web||(buffers[name]&&context.state==='running'))){
+   if(!nativeOnly&&context&&(web||(buffers[voice]&&context.state==='running'))){
      if(voices>=(priority?9:5))return;
      const play=buf=>{
        if(!buf||!active()||!effects||nativeOnly||performance.now()-now>500)return;
@@ -155,8 +159,8 @@ const Sound=(()=>{
        src.start();voices++;lastSound=performance.now();
        src.onended=()=>{voices--;src.disconnect();gain.disconnect();pan?.disconnect()};
      };
-     if(buffers[name])play(buffers[name]);
-     else decode(name,urls[name]).then(play);
+     if(buffers[voice])play(buffers[voice]);
+     else decode(voice,urls[voice]).then(play);
      return;
    }
    // Coalesce overlapping battle impacts on native players. Deployment
@@ -173,8 +177,9 @@ const Sound=(()=>{
    if(!a)return;
    a.dataset.tick=now;
    if(a.dataset.clip===name&&!a.error)a.currentTime=0;
-   else{a.src=urls[name];a.dataset.clip=name}
+   else{a.src=urls[voice];a.dataset.clip=name}
    if(!fixed)a.volume=Math.min(1,amp*effects);
+   if('preservesPitch' in a)a.preservesPitch=false;
    a.playbackRate=rate;
    a.play().then(()=>{lastSound=performance.now()}).catch(e=>{
      if(e.name!=='AbortError'&&!web)problem='Эффекты на паузе';
@@ -204,7 +209,7 @@ const Sound=(()=>{
    }
    // One distinct impact per audio window. Never queue a backlog of late hits.
    const now=performance.now();
-   if(strike&&now-lastStrike>=85){
+   if(strike&&now-lastStrike>=(fixed&&(!context||context.state!=='running'||nativeOnly)?180:95)){
      lastStrike=now;
      sample(strike.sound,(strike.vol??.76)*(strike.s===us?1:.8),strike.x);
    }

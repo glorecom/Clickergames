@@ -8,7 +8,7 @@
         ".validate": "newData.isNumber() && newData.val() === now"
       },
       "a": {
-        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9abcd]{8}$/)",
+        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9abcdef]{8}$/)",
         "uid": {
           ".validate": true
         },
@@ -21,7 +21,7 @@
       },
       "b": {
         ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('a').exists() && data.parent().child('a/uid').val() !== auth.uid && data.parent().child('born').val() > now - 900000",
-        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9abcd]{8}$/)",
+        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9abcdef]{8}$/)",
         "uid": {
           ".validate": true
         },
@@ -49,7 +49,7 @@
               ".validate": "newData.val() === now"
             },
             "v": {
-              ".validate": "newData.isString() && newData.val().matches(/^[0-9abcd],[0-9]{1,3},[0-9]{1,3}$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9abcdef],[0-9]{1,3},[0-9]{1,3}$/)"
             },
             "$other": {
               ".validate": false
@@ -89,7 +89,7 @@
         ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2 && newData.val() % 1 === 0"
       },
       "deck": {
-        ".validate": "newData.isString() && newData.val().matches(/^[0-9abcd]{8}$/)"
+        ".validate": "newData.isString() && newData.val().matches(/^[0-9abcdef]{8}$/)"
       },
       "rev": {
         ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"

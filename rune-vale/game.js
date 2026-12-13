@@ -7,7 +7,7 @@ const hues=['#46845c','#8c6955','#3653a1','#b04922','#666987','#996442','#2580ad
 const pic=id=>'<i class="art" style="--hue:'+hues[id]+';--x:'+(id%4)*100/3+'%;--y:'+Math.floor(id/4)*100/3+'%"></i>';
 function card(id,slot,viewOnly=false){
   let c=cards[id],tag=viewOnly?'div':'button';
-  const face=c.building?'<i class="art outpost post'+id+'"></i>':pic(id);
+  const face=c.building?'<i class="art outpost post'+id+'"></i>':pic(c.portrait??id);
   return '<'+tag+' class="card'+(c.spell?' spell':c.building?' structure':'')+'" data-slot="'+slot+'" aria-label="'+c.name+', '+c.cost+' маны">'+face+'<span>'+c.name+'</span><b>'+c.cost+'</b></'+tag+'>';
 }
 const defaults={level:1,deck:Vale.toString(Vale.START),audio:true,music:50,effects:78,played:0,wins:0,run:0,best:0,cups:0};
@@ -327,12 +327,12 @@ function collection(){
   modal('Колода','<div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
   $('done').onclick=close;
   function refresh(){
-    let all=deck.concat([12,13,...Array.from({length:12},(_,i)=>i)].filter(i=>!deck.includes(i)));
+    let all=deck.concat([14,15,12,13,...Array.from({length:12},(_,i)=>i)].filter(i=>!deck.includes(i)));
     function grid(from,to){return '<div class="grid">'+all.slice(from,to).map((id,i)=>card(id,i+from)).join('')+'</div>'}
     let avg=deck.reduce((a,i)=>a+cards[i].cost,0)/8;
     $('book').innerHTML='<div class="deckHead"><b>В бою · 8/8</b><span>В среднем '+avg.toFixed(1).replace('.',',')+' маны</span></div>'+grid(0,8)+
-      '<div class="deckHead"><b>В запасе</b><span>6 карт</span></div>'+grid(8,all.length);
-    $('detail').innerHTML='<h3>Собери свою восьмёрку</h3><p>Нажми на карту, чтобы услышать её звук и увидеть характеристики. Для замены выбери вторую карту. Верхний ряд даёт стартовую руку.</p>';
+      '<div class="deckHead"><b>В запасе</b><span>'+ (cards.length-8) +' карт</span></div>'+grid(8,all.length);
+    $('detail').innerHTML='<h3>Командир и Валькирия</h3><p>Командир усиливает союзников, а Валькирия бьёт по кругу. Для замены выбери бойца и коснись карты в колоде.</p>';
     $('book').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{
       if(selected===i){selected=-1;refresh();return}
       if(selected>=0&&(i<8||selected<8)){
@@ -372,7 +372,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=6.3#'+key;
+        let url=location.origin+location.pathname+'?v=6.4#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -521,15 +521,14 @@ $('fps').onclick=()=>{
 };
 function render(now,clock){
   const progress=net?(clock-Match.BUFFER)*HZ/1000-g.tick:acc*HZ/1000;
-  Arena.draw(g,side,selected,aim,now,g.winner===null?Vale.clamp(progress,0,1):1,light,underLoad);
+  const paintedFrame=Arena.draw(g,side,selected,aim,now,g.winner===null?Vale.clamp(progress,0,1):1,light,underLoad);
   // Only refresh controls and audio when the simulation or selection changes.
-  if(clock>=0&&lastHud===g.tick&&hudCard===selected&&hudAim===!!aim&&hudLost===!!lostAt)return;
+  if(clock>=0&&lastHud===g.tick&&hudCard===selected&&hudAim===!!aim&&hudLost===!!lostAt)return paintedFrame;
   lastHud=clock<0?-1:g.tick;hudCard=selected;hudAim=!!aim;hudLost=!!lostAt;
   let seconds=Math.ceil((g.limit-g.tick)/HZ),txt=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-  if($('clock').textContent!==txt)$('clock').textContent=txt;
+  if($('clock').textContent!==txt){$('clock').textContent=txt;$('clock').classList.toggle('urgent',seconds<=15)}
   const noBoost=g.event!=='rush'&&seconds>45;
   if($('boost').hidden!==noBoost)$('boost').hidden=noBoost;
-  $('clock').classList.toggle('urgent',seconds<=15);
   if($('count').hidden!==(clock>=0))$('count').hidden=clock>=0;
   if(clock<0){
     const countdown=clock<-400?String(Math.min(3,Math.ceil((-clock-400)/1000))):'В бой!';
@@ -543,12 +542,14 @@ function render(now,clock){
   if($('hint').hidden!==!hint)$('hint').hidden=!hint;
   if(hint&&$('hint').textContent!==hint)$('hint').textContent=hint;
   Sound.process(g,side);
-  for(const i of [0,1]){
-    const towers=g.towers.filter(t=>!t.main&&t.s===(i?side:1-side)&&!t.hp).length;
+  for(let i=0;i<2;i++){
+    const start=(i?side:1-side)*3;
+    const towers=+!g.towers[start].hp + +!g.towers[start+1].hp;
     const score=$(i?'redScore':'blueScore');
     if(score.textContent!==String(towers))score.textContent=towers;
   }
   syncHand();
+  return paintedFrame;
 }
 function tick(now){
   if(mode!=='play')return;
@@ -574,15 +575,14 @@ function tick(now){
   if(delta>0&&delta<200){
     slow=Math.max(0,Math.min(40,slow+(delta>23?4:-1)));
     if(slow>=12)light=true;
-    // Once under pressure, retain the cheaper path for this fight. Changing
-    // resolution back and forth during an attack is itself a source of stalls.
+    // Thin cosmetic flashes under load. Keep the same HD buffer until resize.
     if(light&&moving&&slow>=20)underLoad=true;
     if(!moving&&slow===0){light=fast;underLoad=false}
 
   }
   if(!prevPaint||now-prevPaint>=(moving?9.5:30)||g.winner!==null||selected!==hudCard){
-    render(now,clock);
-    measure(now,moving&&clock>=0&&g.winner===null);
+    const drawn=render(now,clock);
+    if(drawn!==false)measure(now,moving&&clock>=0&&g.winner===null);
     prevPaint=now;
   }
   if(g.winner!==null){

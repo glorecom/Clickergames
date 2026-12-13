@@ -12,6 +12,7 @@ const Arena=(()=>{
  // The illustrated deck and the units use the same silhouettes.
  const cells=[0,1,2,4,5,7,8,9,10];
  for(const [i,n] of cells.entries())crop[i+4]=[n%4*256,Math.floor(n/4)*256,256,256];
+ crop[18]=[0,768,256,256];crop[19]=[768,768,256,256];
  const colors=['#46ceff','#ff5555'];
  let us=0,phase=0,sx=1,sy=1,displayTick=0;
  const Y=y=>Vale.orient(y,us);
@@ -23,7 +24,8 @@ const Arena=(()=>{
    compact=lite;
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height)return;
-   const dpi=Math.min(devicePixelRatio||1,pressure?.76:compact?(touch?.94:1):touch?1.18:1.25,Math.sqrt(420000/(width*height)));
+   // The drawing buffer stays stable even when several troops strike together.
+   const dpi=Math.min(devicePixelRatio||1,2.25,Math.sqrt(1380000/(width*height)));
    const w=Math.round(width*dpi),h=Math.round(height*dpi);
    if(w===canvas.width&&h===canvas.height&&sx===w/400)return;
    canvas.width=w;canvas.height=h;
@@ -40,7 +42,9 @@ const Arena=(()=>{
    7:[.787,.42,.626,.124,'#4e3428','#865a38','#2e1d18',20],
    8:[.712,.20,.63,.115,'#5b3324','#825036','#332224',34],
    9:[.872,.39,.61,.113,'#71452c','#9e6d44','#452318',21],
-   10:[.806,.39,.65,.147,'#616d84','#abbcd1','#353e52',22]
+   10:[.806,.39,.65,.147,'#616d84','#abbcd1','#353e52',22],
+   18:[.778,.385,.625,.135,'#583827','#9d6136','#322125',24],
+   19:[.768,.39,.63,.123,'#603732','#aa7455','#342333',23]
  };
  function stepPose(p,n,t){
    const [hip,a,b,width,boot,knee,sole]=rigs[n],boar=n===8;
@@ -69,10 +73,10 @@ const Arena=(()=>{
  }
  function cache(n){
    if(poses.has(n))return poses.get(n);
-   const img=n>=16?posts:n>=4&&n<=12?band:atlas;
+   const img=n>=18?band:n>=16?posts:n>=4&&n<=12?band:atlas;
    if(!img.naturalWidth)return null;
    const [l,t,w,h]=crop[n],rig=rigs[n],count=rig&&!reduce?frames+1:1;
-   const size=n<4?144:96,high=Math.ceil(size*h/w);
+   const size=n<4?(n%2?124:214):n===5?144:n>=16&&n<18?148:n===7||n===12?84:116,high=Math.ceil(size*h/w);
    // Separate small frames avoid resampling the entire strip for each fighter.
    const tiles=[];
    for(let k=0;k<count;k++){
@@ -92,7 +96,7 @@ const Arena=(()=>{
      else if(!--pending)Promise.resolve(document.fonts?.ready).then(initialiseBatch)};
    if(img.naturalWidth)warmOne();else img.addEventListener('load',warmOne,{once:true});
  }
- warm(band,[4,5,6,7,8,9,10,11,12]);warm(atlas,[0,1,2,3,13,14]);warm(posts,[16,17]);
+ warm(band,[4,5,6,7,8,9,10,11,12,18,19]);warm(atlas,[0,1,2,3,13,14]);warm(posts,[16,17]);
  // Everything below is rasterised once, including effects triggered on
  // several units at the same tick, e.g. ice and area damage.
  const surface=document.getElementById('fastBoard');
@@ -169,7 +173,7 @@ const Arena=(()=>{
      baseTile(48,0,true);baseTile(91,0,true);
      const art=[...bases.values(),...glyphs.values(),...waves.values(),frost,bolt,fireball,solid,aura,ring,under];
      for(const pose of poses.values())art.push(...pose.tiles);
-     renderer=createGloreBatch(surface,art);
+     renderer=createGloreRenderer(surface,art);
    }catch{renderer=null}
  }
  function rect(x,y,w,h,tint,alpha=1){
@@ -244,7 +248,7 @@ const Arena=(()=>{
        pen.fillStyle=fill;pen.fill();
        if(edge){pen.strokeStyle=edge;pen.lineWidth=1.9;pen.stroke()}
      }
-     ring(3,2,.55,.16,'#080c1891');ring(0,0,.41,.09,'#080a15ae');
+     ring(2,1.5,.51,.155,'#111f3d63');ring(0,0,.41,.09,'#0c182b83');
      if(!tower)ring(0,0,.46,.16,enemy?'#8f172582':'#056abf8c',colors[enemy]);
      bases.set(key,tile);
    }
@@ -282,8 +286,12 @@ const Arena=(()=>{
    ctx.drawImage(tile,x-46,y+h/2-10,92,20);
  }
  function bar(u,x,y,enemy){
-   const w=u.tower?(u.main?77:56):Math.min(39,Vale.cards[u.card].size*.8),h=u.tower?13:4;
+   const w=u.tower?(u.main?77:56):Math.min(36,Vale.cards[u.card].size*.73),h=u.tower?13:3.3;
    const a=x-w/2,b=Math.min(1,u.hp/u.max)*w;
+   if(u.inspired){
+     if(batch)rect(a,y-2,w,1.6,0xffd365);
+     else{ctx.fillStyle='#ffcf54';ctx.fillRect(a,y-2,w,1.6)}
+   }
    if(batch){fastBar(u,x,y,enemy,w,h,b);return}
    const elapsed=displayTick-u.hit;
    if(u.tower){
@@ -449,7 +457,7 @@ const Arena=(()=>{
  }
  function effect(f){
    let v=Math.max(0,Math.min(1,(displayTick-f.t)/f.life)),x=f.x,y=Y(f.y),c=colors[+(f.s!==us)];
-   let magic=f.card===6?'#90ebff':f.card===3||f.card===9?'#ff7925':f.card===11?'#ffe87b':'#bf75ff';
+   let magic=f.card===6?'#90ebff':f.card===3||f.card===9?'#ff7925':f.card===11||f.card===15?'#ffe87b':'#bf75ff';
    if(compact){
      // A single, expanding flash replaces dozens of tiny strokes per hit.
      if(f.type==='spark'||f.type==='contact'){
@@ -518,11 +526,14 @@ const Arena=(()=>{
  const ascending=(a,b)=>a.y-b.y,descending=(a,b)=>b.y-a.y;
  function draw(g,side,selection,pointer,now,alpha=1,light=false,low=false){
    if(!canvas.width||!canvas.height)return;
-   if(compact!==light||pressure!==low)size(light,low);
+   compact=light;pressure=low;
    us=side;phase=now/1000;fraction=alpha;
    displayTick=g.tick+Math.min(.999,alpha);
    batch=compact&&renderer?.begin(canvas.width,canvas.height)?renderer:null;
-   if(surface&&surface.hidden!==(!batch))surface.hidden=!batch;
+   if(surface){
+     const hide=!batch||batch.waiting===true;
+     if(surface.hidden!==hide)surface.hidden=hide;
+   }
    if(!batch)ctx.clearRect(0,0,400,500);
    if(!reduce&&!compact){
      // One batched path for the snow. The lamps are part of the background.
@@ -551,9 +562,10 @@ const Arena=(()=>{
      sprite(13,x,y+13,17);
    }
    units.length=labelCount=0;
-   units.push(...g.towers,...g.units);
+   for(let i=0;i<g.towers.length;i++)units.push(g.towers[i]);
+   for(let i=0;i<g.units.length;i++)units.push(g.units[i]);
    units.sort(us?descending:ascending);
-   for(let u of units)drawEntity(u,g,labels);
+   for(let i=0;i<units.length;i++)drawEntity(units[i],g,labels);
    labels.length=labelCount;
    for(let b of g.shots)shot(b);
    // Preserve casts, building destruction and damage. Merge only overlapping
@@ -574,18 +586,24 @@ const Arena=(()=>{
    if(card&&pointer){
      const {x,y}=pointer,d=card.area||23,yes=Vale.valid(g,side,selection,x,Y(y));
      if(batch){
+       if(card.aura||card.sweep){
+         const span=2*(card.aura||card.sweep);
+         batch.quad(ring,x,y,span,span,0,false,.5,0xffda73,.75);
+       }
        if(card.building&&card.reach)batch.quad(ring,x,y,card.reach*2,card.reach*2,0,false,.5,0xaedfff,.68);
        batch.quad(ring,x,y,d*2,d*2,0,false,.5,yes?0x83ffcc:0xff6a6a);
        if(!card.spell)sprite(card.art,x,y+10,card.size,x>200,0,0,.74);
        else batch.quad(aura,x,y,17,17);
      }else{
+       if(card.aura||card.sweep)oval(x,y,card.aura||card.sweep,card.aura||card.sweep,'#ffb12818','#ffda73',1.25);
        if(card.building&&card.reach)oval(x,y,card.reach,card.reach,'#136c9422','#ffffffbb',1.25);
        oval(x,y,d,d,yes?'#00ffab44':'#ff19195c',yes?'#f7ffcc':'#ff6a6a',2.4);
        if(!card.spell){ctx.globalAlpha=.74;sprite(card.art,x,y+10,card.size,x>200);ctx.globalAlpha=1}
        else oval(x,y,5,5,'#fff');
      }
    }
-   if(batch)batch.flush();
+   if(batch)return batch.flush();
+   return true;
  }
  return {draw,size,atlas};
 })();

@@ -18,7 +18,7 @@ else btn.onclick=async()=>{
   uid=fresh.uid;own='runeValeSaves/'+uid;rank='runeValeRanks/'+uid;
   log('Created');
   log('Saved');
-  Vault.watch(s=>log(s));Vault.queue({...initial,level:2,deck:'cd234587',played:1});
+  Vault.watch(s=>log(s));Vault.queue({...initial,level:2,deck:'efcd4587',played:1});
   for(let i=0;i<80&&Vault.user.flight;i++)await new Promise(r=>setTimeout(r,100));
   check(Vault.user.rev===2,'Update');
   await Vault.logout();
@@ -30,7 +30,7 @@ else btn.onclick=async()=>{
   check(denied,'Private');
   check(Array.isArray(await Vault.leaders()),'Guest leaderboard');
   const saved=await Vault.open('login',nick.toUpperCase(),pass);
-  check(saved.deck==='cd234587'&&saved.level===2&&saved.played===1,'Restore');
+  check(saved.deck==='efcd4587'&&saved.level===2&&saved.played===1,'Restore');
   let stale=false;try{await d.set(d.ref(db,own),{...initial,rev:2})}catch(e){stale=/permission/i.test(e.message)}
   check(stale,'Stale write blocked');
  }catch(e){log('FAIL '+(e.code||e.message).replace(nick,'test'))}

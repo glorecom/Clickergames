@@ -23,16 +23,18 @@ const Vale = (() => {
     troop('Вороны',2,126,60,8,66,15,12,'Два ворона быстро перехватывают врага на мосту.',{n:2,size:29,r:8}),
     spell('Молния',2,145,43,'Бьёт молнией и оглушает врагов на полсекунды.',10),
     troop('Вышка',3,535,64,108,0,18,16,'Стреляет по ближайшему врагу каждые 0,9 с. Стоит 24 с.',{building:true,size:54,r:16,life:24*HZ,sound:'steel'}),
-    troop('Казарма',4,635,0,0,0,5*HZ,17,'Выпускает одного разбойника сразу после постройки и затем каждые 5 с. Стоит 24 с.',{building:true,size:55,r:20,life:24*HZ,recruit:4,sound:'rock'})
+    troop('Казарма',4,635,0,0,0,5*HZ,17,'Выпускает одного разбойника сразу после постройки и затем каждые 5 с. Стоит 24 с.',{building:true,size:55,r:20,life:24*HZ,recruit:4,sound:'rock'}),
+    troop('Командир',5,820,105,8,31,23,18,'Усиливает удары других бойцов в радиусе 72 на 20%. Бонусы двух командиров не складываются.',{size:48,r:14,aura:72,portrait:12,sound:'in14'}),
+    troop('Валькирия',4,575,104,10,39,24,19,'Каждым взмахом поражает всех врагов вокруг себя. Эффективна против толпы у моста.',{size:46,r:13,sweep:32,sound:'in15'})
   ];
   const bots=[
     {name:'Страж',rank:'Легко',pic:14,deck:[4,0,8,6,7,2,1,10]},
-    {name:'Вожак',rank:'Средне',pic:13,deck:[8,0,5,12,2,3,7,1]},
-    {name:'Капитан',rank:'Сложно',pic:15,deck:[1,9,10,0,11,5,13,6]}
+    {name:'Вожак',rank:'Средне',pic:13,deck:[8,0,5,12,15,3,7,1]},
+    {name:'Капитан',rank:'Сложно',pic:15,deck:[1,9,10,0,11,14,13,6]}
   ];
   const toString=d=>d.map(i=>i.toString(16)).join('');
   function parseDeck(s){
-    if(typeof s!=='string'||!/^[0-9abcd]{8}$/.test(s)||new Set(s).size!==8)return [...START];
+    if(typeof s!=='string'||!/^[0-9abcdef]{8}$/.test(s)||new Set(s).size!==8)return [...START];
     return Array.from(s,c=>parseInt(c,16));
   }
   const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
@@ -63,6 +65,7 @@ const Vale = (() => {
     return st;
   }
   const attacks=['bow','rock','arc',null,'blade','ram',null,'light','steel','flame','wing'];
+  attacks[14]='steel';attacks[15]='blade';
   const impacts=['arrow',null,'orb','meteor',null,null,'ice','light',null,'burn',null,'thunder'];
   function note(g,type,x,y,s,extra={}){
     // Stable keys suppress duplicate sounds after network replay.
@@ -123,11 +126,11 @@ const Vale = (() => {
       note(g,structure?'collapse':'poof',t.x,t.y,t.s,{life:structure?22:10,sound:structure?'ruin':null});
     }
   }
-  function impact(g,b,all){
+  function impact(g,b){
     if(b.spell){
       const c=cards[b.id];
       note(g,'burst',b.x,b.y,b.s,{life:15,card:b.id,area:c.area,sound:impacts[b.id]});
-      for(let t of all)if(t.s!==b.s&&dist(t,b)<=c.area+t.r*.65)hit(g,t,Math.round(c.damage*((t.tower||t.building) ? .3 : 1)),c.ice);
+      for(const list of [g.towers,g.units])for(let t of list)if(t.s!==b.s&&dist(t,b)<=c.area+t.r*.65)hit(g,t,Math.round(c.damage*((t.tower||t.building) ? .3 : 1)),c.ice);
     }else{
       const t=b.target;
       if(t.hp>0){
@@ -143,15 +146,21 @@ const Vale = (() => {
   function fire(g,u,t,c,heal=false){
     u.cd=c.delay;u.attack=g.tick;u.dx=t.x>u.x?1:-1;
     u.strikeX=t.x-u.x;u.strikeY=t.y-u.y;
-    const d=dist(u,t);
+    const damage=u.inspired?Math.round(c.damage*1.2):c.damage;
     if(c.reach<15){
-      hit(g,t,c.damage);
+      hit(g,t,damage);
+      if(c.sweep){
+        for(const list of [g.units,g.towers])for(const v of list)
+          if(v!==t&&v.s!==u.s&&v.hp>0&&dist(u,v)<=c.sweep+v.r)hit(g,v,damage);
+        note(g,'splash',u.x,u.y,u.s,{area:c.sweep,life:7,card:u.card});
+      }
       note(g,'spark',t.x,t.y,u.s,{life:7,card:u.card,sound:attacks[u.card],vol:u.card===4||u.card===10?.43:.77,angle:Math.atan2(t.y-u.y,t.x-u.x)});
       return;
     }
+    const d=dist(u,t);
     note(g,'launch',u.x,u.y,u.s,{life:5,card:u.card,sound:u.tower||u.building?'tower':attacks[u.card],vol:(u.tower||u.building) ? .37 : .55});
     g.shots.push({s:u.s,x:u.x,y:u.y,target:t,from:g.tick,at:g.tick+Math.max(3,Math.round(d/17)),
-      damage:heal?-c.heal:c.damage,heal,splash:c.splash,card:u.card,tower:u.tower||u.building});
+      damage:heal?-c.heal:damage,heal,splash:c.splash,card:u.card,tower:u.tower||u.building});
   }
   function approach(u,target){
     // Crossing the water always requires entering the nearest end of the lane's bridge.
@@ -168,6 +177,7 @@ const Vale = (() => {
   }
   function act(g,u){
     if(u.hp<=0)return;
+    if((u.tower||u.building)&&u.cd>0&&!u.ice&&!(u.building&&cards[u.card].recruit!==undefined)){u.cd--;if(u.cd)return}
     if(u.ice>0){u.ice--;return}
     if(u.cd>0)u.cd--;
     const c=u.tower?u:cards[u.card];
@@ -182,18 +192,24 @@ const Vale = (() => {
       return;
     }
     let best=Infinity,enemy=null;
+    const sight=u.tower||u.building?c.reach:Math.max(c.reach+12,69)+u.r;
     for(let t of g.units){
       if(t.s===u.s||t.hp<=0||(c.buildings&&!t.building))continue;
+      const range=sight+t.r;
+      if(Math.abs(t.x-u.x)>range||Math.abs(t.y-u.y)>range)continue;
       let d=dist(u,t)-t.r;
-      if(d<best&&d<=(u.tower||u.building?c.reach:Math.max(c.reach+12,69)+u.r)){
+      if(d<best&&d<=sight){
         if(c.reach<15&&Math.abs(u.y-250)>33&&Math.abs(t.y-250)>33&&(u.y-250)*(t.y-250)<0&&Math.abs(u.x-t.x)>52)continue;
         best=d;enemy=t;
       }
     }
     if(u.tower||u.building){if(enemy&&!u.cd)fire(g,u,enemy,c);return}
     if(c.heal&&!u.cd){
-      const hurt=g.units.filter(t=>t!==u&&!t.building&&t.hp>0&&t.s===u.s&&t.hp<t.max&&dist(t,u)<90);
-      if(hurt.length){hurt.sort((a,b)=>dist(a,u)-dist(b,u));fire(g,u,hurt[0],c,true);return}
+      let nearest=null,min=90;
+      for(const v of g.units)if(v!==u&&!v.building&&v.hp>0&&v.s===u.s&&v.hp<v.max){
+        const d=dist(v,u);if(d<min){nearest=v;min=d}
+      }
+      if(nearest){fire(g,u,nearest,c,true);return}
     }
     let base=(1-u.s)*3,post=g.towers[base+u.lane],goal=post.hp>0?post:g.towers[base+2];
     let t=enemy||goal;
@@ -232,6 +248,23 @@ const Vale = (() => {
       g.winner=diff===0?-1:diff>0?0:1;
     }
   }
+  // The aura is sampled once per tick, independent of render rate and action order.
+  function rally(units){
+    let active=false;
+    for(const u of units){u.inspired=false;if(u.card===14&&u.hp>0)active=true}
+    if(!active)return;
+    for(const lead of units)if(lead.card===14&&lead.hp>0){
+      const radius=cards[lead.card].aura;
+      for(const u of units)if(u!==lead&&!u.building&&u.s===lead.s&&
+        (u.x-lead.x)**2+(u.y-lead.y)**2<=radius*radius)u.inspired=true;
+    }
+  }
+  function retain(list,keep,tick){
+    let pos=0;
+    for(let i=0;i<list.length;i++)if(keep(list[i],tick))list[pos++]=list[i];
+    list.length=pos;
+  }
+  const flying=(b,t)=>b.at>t,alive=u=>u.hp>0,visible=(f,t)=>t-f.t<f.life;
   function step(g){
     if(g.winner!==null)return;
     // Visual interpolation only. Simulation and network commands use x/y.
@@ -251,12 +284,17 @@ const Vale = (() => {
       if(u){let p=g.players[u.s];p.bonus++;p.energy=Math.min(10000,p.energy+2000);
         note(g,'gem',gem.x,gem.y,u.s,{life:22,sound:'gem'});g.gem=-1;}
     }
-    let all=[...g.towers,...g.units];
-    for(let b of g.shots)if(b.at<=g.tick)impact(g,b,all);
-    g.shots=g.shots.filter(b=>b.at>g.tick);
-    for(let u of all)act(g,u);
-    g.units=g.units.filter(u=>u.hp>0);spread(g);
-    g.fx=g.fx.filter(f=>g.tick-f.t<f.life);
+    if(g.shots.length){
+      for(const b of g.shots)if(b.at<=g.tick)impact(g,b);
+      retain(g.shots,flying,g.tick);
+    }
+    const count=g.units.length;
+    rally(g.units);
+    for(const u of g.towers)act(g,u);
+    // Recruits wait until the next tick, as in the original snapshot.
+    for(let i=0;i<count;i++)act(g,g.units[i]);
+    retain(g.units,alive);spread(g);
+    if(g.fx.length)retain(g.fx,visible,g.tick);
     result(g);
   }
   function think(g,level=1,s=1,rand=Math.random){
@@ -277,8 +315,8 @@ const Vale = (() => {
         let group=danger.filter(u=>dist(u,danger[0])<c.area).length;
         value+=group>1&&i!==6?4:0;
         if(i===6&&!ally)value-=2;
-      }else if(def)value+=c.buildings?-3:c.splash?3:1;
-      else value+=ally?(c.heal||c.reach>40?3:0):(c.buildings||c.hp>500?2:0);
+      }else if(def)value+=c.buildings?-3:(c.splash||c.sweep)?3:1;
+      else value+=ally?(c.aura||c.heal||c.reach>40?3:0):(c.buildings||c.hp>500?2:0);
       return value;
     }
     let id=hand.map(i=>[i,priority(i)]).sort((a,b)=>b[1]-a[1])[0][0],c=cards[id];

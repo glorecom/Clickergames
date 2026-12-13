@@ -1,9 +1,32 @@
 'use strict';
 // Mobile renderer. All combat art shares one texture and one ordered quad buffer.
 // No per-hit texture uploads, shader compilation, readbacks or WebGL state changes.
-function createGloreBatch(canvas,images){
+function packGlore(images){
+  // Sort by height and add a transparent gutter to isolate neighbouring poses.
+  const sheet=document.createElement('canvas'),coords=new Map(),W=2048;
+
+  let left=1,top=1,row=0;
+  images.sort((a,b)=>b.height-a.height);
+  for(const image of images){
+    if(left+image.width+1>W){top+=row+2;row=0;left=1}
+    coords.set(image,{x:left,y:top,w:image.width,h:image.height});
+    row=Math.max(row,image.height);left+=image.width+2;
+  }
+  const H=top+row+1;
+
+  sheet.width=W;sheet.height=H;
+  const pen=sheet.getContext('2d');
+  for(const [image,r] of coords){
+    pen.drawImage(image,r.x,r.y);
+    r.u=(r.x+.5)/W;r.v=(r.y+.5)/H;
+    r.s=(r.x+image.width-.5)/W;r.t=(r.y+image.height-.5)/H;
+  }
+  return {sheet,coords};
+}
+function createGloreBatch(canvas,sheet,coords){
+
   const gl=canvas.getContext('webgl',{alpha:true,antialias:false,depth:false,stencil:false,
-    premultipliedAlpha:true,powerPreference:'low-power'});
+    premultipliedAlpha:true,powerPreference:'default'});
   if(!gl)return null;
   let alive=true;
   canvas.addEventListener('webglcontextlost',e=>{
@@ -18,7 +41,7 @@ function createGloreBatch(canvas,images){
     attribute vec2 position;
     attribute vec2 texcoord;
     attribute vec4 tint;
-    varying mediump vec2 uv;
+    varying highp vec2 uv;
     varying mediump vec4 color;
     void main(){
       gl_Position=vec4(position*vec2(.005,-.004)+vec2(-1.,1.),0.,1.);
@@ -28,32 +51,14 @@ function createGloreBatch(canvas,images){
   gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`
     precision mediump float;
     uniform sampler2D sheet;
-    varying mediump vec2 uv;
+    varying highp vec2 uv;
     varying mediump vec4 color;
     void main(){gl_FragColor=texture2D(sheet,uv)*color;}`));
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
   gl.useProgram(program);
-  // Sort by height and add a transparent gutter to isolate neighbouring poses.
-  const sheet=document.createElement('canvas'),coords=new Map(),W=2048;
   const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  if(max<W)return null;
-  let left=1,top=1,row=0;
-  images.sort((a,b)=>b.height-a.height);
-  for(const image of images){
-    if(left+image.width+1>W){top+=row+2;row=0;left=1}
-    coords.set(image,{x:left,y:top});
-    row=Math.max(row,image.height);left+=image.width+2;
-  }
-  const H=top+row+1;
-  if(H>max)return null;
-  sheet.width=W;sheet.height=H;
-  const pen=sheet.getContext('2d');
-  for(const [image,r] of coords){
-    pen.drawImage(image,r.x,r.y);
-    r.u=(r.x+.5)/W;r.v=(r.y+.5)/H;
-    r.s=(r.x+image.width-.5)/W;r.t=(r.y+image.height-.5)/H;
-  }
+  if(Math.max(sheet.width,sheet.height)>max)return null;
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
@@ -61,7 +66,7 @@ function createGloreBatch(canvas,images){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sheet);
-  sheet.width=sheet.height=1;
+  if(sheet.close)sheet.close();else sheet.width=sheet.height=1;
   const maxQuads=1024,points=new Float32Array(maxQuads*32),indices=new Uint16Array(maxQuads*6);
   for(let i=0;i<maxQuads;i++){
     const j=i*4;indices.set([j,j+1,j+2,j+2,j+1,j+3],i*6);
@@ -69,7 +74,7 @@ function createGloreBatch(canvas,images){
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER,points.byteLength,gl.DYNAMIC_DRAW);
+
   for(const [name,n,start] of [['position',2,0],['texcoord',2,8],['tint',4,16]]){
     const loc=gl.getAttribLocation(program,name);
     gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,32,start);
@@ -80,7 +85,8 @@ function createGloreBatch(canvas,images){
   let used=0;
   function flush(){
     if(!used)return;
-    gl.bufferSubData(gl.ARRAY_BUFFER,0,points.subarray(0,used));
+    // Replacing the store lets the GPU finish the preceding draw without a read/write stall.
+    gl.bufferData(gl.ARRAY_BUFFER,points.subarray(0,used),gl.STREAM_DRAW);
     gl.drawElements(gl.TRIANGLES,used/32*6,gl.UNSIGNED_SHORT,0);
     used=0;
   }
@@ -110,4 +116,67 @@ function createGloreBatch(canvas,images){
     }
   }
   return {begin,quad,flush};
+}
+
+// Keep input, sound and the game clock on the main thread. The painter receives
+// only sprite numbers and transforms, never graphs of game objects or pixels.
+function createGloreRenderer(canvas,images){
+  const {sheet,coords}=packGlore(images);
+  const local=()=>createGloreBatch(canvas,sheet,coords);
+  if(!canvas.transferControlToOffscreen||typeof Worker!=='function'||typeof createImageBitmap!=='function')return local();
+  let worker;
+  try{worker=new Worker('painter.js?v=6.4')}catch{return local()}
+  const keys=new Map(images.map((im,i)=>[im,i]));
+  const pool=[new Float32Array(5120),new Float32Array(5120)];
+  let ready=false,dead=false,transferred=false,w=0,h=0,used=0,cmd,lastAck=0;
+  let backup=null;
+  const proxy={
+    waiting:true,
+    begin(width,height){
+      if(backup)return backup.begin(width,height);
+      if(!ready||dead)return false;
+      if(!pool.length&&performance.now()-lastAck>1200){fail();return false}
+      w=width;h=height;used=0;cmd=pool.pop();
+      return true;
+    },
+    quad(tile,x,y,width,height,angle=0,flip=false,pivot=.5,rgb=0xffffff,alpha=1){
+      if(backup)return backup.quad(tile,x,y,width,height,angle,flip,pivot,rgb,alpha);
+      if(!cmd||width<=0||height<=0||alpha<=0)return;
+      if(used===cmd.length){const larger=new Float32Array(used*2);larger.set(cmd);cmd=larger}
+      cmd[used++]=keys.get(tile);cmd[used++]=x;cmd[used++]=y;cmd[used++]=width;cmd[used++]=height;
+      cmd[used++]=angle;cmd[used++]=+flip;cmd[used++]=pivot;cmd[used++]=rgb;cmd[used++]=alpha;
+    },
+    flush(){
+      if(backup)return backup.flush();
+      if(!cmd)return false;
+      if(pool.length===1)lastAck=performance.now();
+      worker.postMessage({cmd,used,w,h},[cmd.buffer]);
+      return true;
+    }
+  };
+  const timer=setTimeout(()=>{if(!ready)fail()},8000);
+  function fail(){
+    if(dead)return;
+    dead=true;ready=false;canvas.hidden=true;worker.terminate();clearTimeout(timer);
+    if(!transferred){
+      try{backup=local();proxy.waiting=false}catch{}
+    }
+  }
+  worker.onerror=worker.onmessageerror=fail;
+  worker.onmessage=({data})=>{
+    if(data.error)return fail();
+    if(data.ready){clearTimeout(timer);ready=true;return}
+    if(data.cmd){
+      pool.push(data.cmd);lastAck=performance.now();
+      proxy.waiting=false;
+    }
+  };
+  createImageBitmap(sheet).then(bitmap=>{
+    if(dead){bitmap.close();return}
+    const target=canvas.transferControlToOffscreen();
+    transferred=true;
+    worker.postMessage({target,bitmap,rects:images.map(im=>coords.get(im))},[target,bitmap]);
+    sheet.width=sheet.height=1;
+  }).catch(fail);
+  return proxy;
 }
