@@ -9,6 +9,7 @@ const Arena=(()=>{
   [0,253,246,245],[254,259,245,233],[506,251,244,249],[755,264,245,231],
   [0,506,248,237],[253,502,240,244],[499,501,233,245],[744,500,256,242],
   [0,759,247,233],[302,760,140,231],[496,759,255,231],[755,765,239,227]];
+ const reserve=crop.slice(); // Independent silhouettes in pieces.webp.
  const posts=new Image();posts.src='posts.webp';
  crop[16]=[0,0,256,256];crop[17]=[256,0,256,256];
  const band=new Image();band.src='band.webp';
@@ -76,10 +77,14 @@ const Arena=(()=>{
      p.fillStyle=far?boot:knee;p.fillRect(footX-width*.32,footY-.063,width*.6,.016);
    }
  }
+ const sourceFor=n=>(n>=18||(n>=4&&n<=12))?band:n>=16?posts:atlas;
+ // Some mobile decoders publish naturalWidth while their pixel data is still loading.
+ const loaded=img=>img.complete!==false&&img.naturalWidth>0;
+ let safe=false,failed=false;
  function cache(n){
    if(poses.has(n))return poses.get(n);
-   const img=n>=18?band:n>=16?posts:n>=4&&n<=12?band:atlas;
-   if(!img.naturalWidth)return null;
+   const img=sourceFor(n);
+   if(!loaded(img)||failed)return null;
    const [l,t,w,h]=crop[n],rig=rigs[n],count=rig&&!reduce?frames+1:1;
    const size=n<4?(n%2?124:214):n===5?144:n>=16&&n<18?148:n===7||n===12?84:116,high=Math.ceil(size*h/w);
    // Separate small frames avoid resampling the entire strip for each fighter.
@@ -88,18 +93,33 @@ const Arena=(()=>{
      const tile=document.createElement('canvas');tile.width=size;tile.height=high;
      tiles.push(tile);
      const p=tile.getContext('2d');
+     if(!p){failed=true;return null}
      p.imageSmoothingQuality='high';p.scale(size,high);
      if(k)stepPose(p,n,(k-1)*tau/frames);
      const ratio=k?rig[0]+.018:1;
-     p.drawImage(img,l,t,w,h*ratio,0,0,1,ratio);
+     try{p.drawImage(img,l,t,w,h*ratio,0,0,1,ratio)}
+     catch{failed=true;return null}
    }
    const entry={tiles};poses.set(n,entry);return entry;
  }
  let pending=3;
  function warm(img,ids){
-   const warmOne=()=>{cache(ids.shift());if(ids.length)requestAnimationFrame(warmOne);
-     else if(!--pending)Promise.resolve(document.fonts?.ready).then(initialiseBatch)};
-   if(img.naturalWidth)warmOne();else img.addEventListener('load',warmOne,{once:true});
+   const warmOne=()=>{
+     if(!cache(ids.shift()))return;
+     if(ids.length)requestAnimationFrame(warmOne);
+     else if(!--pending)Promise.resolve(document.fonts?.ready).then(initialiseBatch);
+   };
+   if(loaded(img)){warmOne();return}
+   const url=img.src;
+   let retries=0,scheduled=false;
+   const retry=()=>{
+     if(retries>=2||scheduled)return;
+     const n=++retries;scheduled=true;
+     setTimeout(()=>{scheduled=false;if(!loaded(img))img.src=url+(url.includes('?')?'&':'?')+'retry='+n},n*900);
+   };
+   img.addEventListener('load',warmOne,{once:true});
+   img.addEventListener('error',retry);
+   if(img.complete)retry();
  }
  warm(band,[4,5,6,7,8,9,10,11,12,18,19]);warm(atlas,[0,1,2,3,13,14]);warm(posts,[16,17]);
  // Everything below is rasterised once, including effects triggered on
@@ -178,8 +198,13 @@ const Arena=(()=>{
      baseTile(48,0,true);baseTile(91,0,true);
      const art=[...bases.values(),...glyphs.values(),...waves.values(),frost,bolt,fireball,solid,aura,ring,under];
      for(const pose of poses.values())art.push(...pose.tiles);
-     renderer=createGloreRenderer(surface,art);
-   }catch{renderer=null}
+     const samples=[];
+     for(const [id,pose] of poses)if(sourceFor(id)===band){
+       samples.push(pose.tiles[0]);
+       if(pose.tiles.length>1)samples.push(pose.tiles[1]);
+     }
+     renderer=createGloreRenderer(surface,art,samples);
+   }catch{renderer=null;failed=true}
  }
  function rect(x,y,w,h,tint,alpha=1){
    batch.quad(solid,x+w/2,y+h/2,w,h,0,false,.5,tint,alpha);
@@ -207,9 +232,29 @@ const Arena=(()=>{
    }
  }
  function sprite(n,x,y,w,flip=false,lean=0,frame=0,opacity=1){
-   const source=cache(n);if(!source)return;
-   const tile=source.tiles[frame],h=w*crop[n][3]/crop[n][2]*sx/sy;
+   const h=w*crop[n][3]/crop[n][2]*sx/sy;
+   const source=safe||failed||(!renderer&&pending===0)?null:cache(n);
+   const tile=source&&(source.tiles[frame]||source.tiles[0]);
    if(batch){batch.quad(tile,x,y,w,h,lean,flip,1,0xffffff,opacity);return}
+   if(!tile){
+     // No dependency on an offscreen canvas, WebGL or even the main sprite sheet.
+     let img=sourceFor(n),box=crop[n];
+     if(!loaded(img)&&img===band&&loaded(atlas)&&reserve[n]){
+       img=atlas;box=reserve[n];
+     }
+     ctx.save();ctx.translate(x,y);
+     try{
+       if(loaded(img)){
+         if(lean)ctx.rotate(lean);if(flip)ctx.scale(-1,1);
+         ctx.drawImage(img,box[0],box[1],box[2],box[3],-w/2,-h,w,h);
+         return;
+       }
+     }catch{}finally{ctx.restore()}
+     const unit=Vale.cards.find(c=>c.art===n);
+     oval(x,y-h*.5,w*.43,w*.43,'#132138','#ffdc90',2);
+     text(unit?unit.name.slice(0,2):n===13?'◆':'♜',x,y-h*.5,Math.min(16,w*.4));
+     return;
+   }
    if(!flip&&!lean){ctx.drawImage(tile,x-w/2,y-h,w,h);return}
    ctx.save();ctx.translate(x,y);if(lean)ctx.rotate(lean);if(flip)ctx.scale(-1,1);
    ctx.drawImage(tile,-w/2,-h,w,h);ctx.restore();
@@ -297,7 +342,7 @@ const Arena=(()=>{
  let fixedTick=-1,fixedGame=null,fixedAspect=0,fixedSide=-1;
  function syncForts(g){
    if(!fixedLayer)return false;
-   if(!compact||!atlas.naturalWidth){
+   if(!compact||safe||failed||!loaded(atlas)){
      if(!fixedLayer.hidden)fixedLayer.hidden=true;
      return false;
    }
@@ -329,7 +374,9 @@ const Arena=(()=>{
        const shadow=baseTile(body,0,true);
        p.drawImage(shadow,-shadow.width/4,-3-shadow.height/4,shadow.width/2,shadow.height/2);
        const h=w*crop[id][3]/crop[id][2];
-       p.drawImage(cache(id).tiles[0],-w/2,-h,w,h);
+       const castle=cache(id);
+       if(!castle){fixedLayer.hidden=true;return false}
+       p.drawImage(castle.tiles[0],-w/2,-h,w,h);
        if(iced&&!destroyed)p.drawImage(frost,-w*.58,-w*1.08,w*1.16,w*1.2);
        entry.by=enemy&&!u.main?Math.max(3,ground-w*ratio-16):ground-(u.main&&!enemy?0:1);
        entry.hp=-1;
@@ -596,7 +643,15 @@ const Arena=(()=>{
  const units=[],labels=[],zones=new Uint8Array(256);
  let labelCount=0;
  const ascending=(a,b)=>a.y-b.y,descending=(a,b)=>b.y-a.y;
- function draw(g,side,selection,pointer,now,alpha=1,light=false,low=false){
+ function draw(g,side,selection,pointer,now,alpha,light,low){
+   try{return paintFrame(g,side,selection,pointer,now,alpha,light,low)}
+   catch(error){
+     if(!renderer||safe||failed)throw error;
+     renderer=batch=null;failed=true;
+     return paintFrame(g,side,selection,pointer,now,alpha,light,low);
+   }
+ }
+ function paintFrame(g,side,selection,pointer,now,alpha=1,light=false,low=false){
    if(!canvas.width||!canvas.height)return;
    if(low!==pressure||compact!==light)size(light,low);
    compact=light;pressure=low;
@@ -604,7 +659,8 @@ const Arena=(()=>{
    us=side;phase=now/1000;fraction=alpha;
    displayTick=g.tick+Math.min(.999,alpha);
    const fixed=syncForts(g);
-   batch=compact&&renderer?.begin(canvas.width,canvas.height)?renderer:null;
+   batch=compact&&!safe&&!failed&&renderer?.begin(canvas.width,canvas.height)?renderer:null;
+   if(renderer?.failed){failed=true;batch=null;renderer=null}
    if(surface){
      const hide=!batch||batch.waiting===true;
      if(surface.hidden!==hide)surface.hidden=hide;
@@ -682,5 +738,6 @@ const Arena=(()=>{
    return true;
  }
  function info(){return (batch?.mode||'2D')+' · '+canvas.width+' × '+canvas.height}
- return {draw,size,atlas,info};
+ function compatibility(value){safe=value}
+ return {draw,size,atlas,info,compatibility};
 })();

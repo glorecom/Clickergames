@@ -23,7 +23,22 @@ function packGlore(images){
   }
   return {sheet,coords};
 }
-function createGloreBatch(canvas,sheet,coords){
+// Render idle and walking samples once before trusting the accelerated layer.
+// A successful texture upload alone doesn't prove the sprite pixels survived.
+function gloreProbe(samples,draw,read){
+  if(!samples.length)return true;
+  const w=samples.length*12,h=12;
+  draw(w,h);
+  const pixels=read(w,h);
+  for(let i=0;i<samples.length;i++){
+    let ink=0;
+    for(let y=0;y<h;y++)for(let x=0;x<12;x++)
+      if(pixels[(y*w+i*12+x)*4+3]>64)ink++;
+    if(ink<3)return false;
+  }
+  return true;
+}
+function createGloreBatch(canvas,sheet,coords,samples=[]){
 
   const gl=canvas.getContext('webgl',{alpha:true,antialias:false,depth:false,stencil:false,
     premultipliedAlpha:true,powerPreference:'default'});
@@ -115,14 +130,23 @@ function createGloreBatch(canvas,sheet,coords){
       points[used++]=red;points[used++]=green;points[used++]=blue;points[used++]=alpha;
     }
   }
-  return {begin,quad,flush,mode:'WebGL'};
+  if(typeof gl.drawingBufferWidth==='number'&&!gloreProbe(samples,(w,h)=>{
+    begin(w,h);
+    samples.forEach((tile,i)=>quad(tile,(i+.5)*400/samples.length,250,400/samples.length,500));
+    flush();
+  },(w,h)=>{
+    const data=new Uint8Array(w*h*4);
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+    return data;
+  }))return {failed:true,begin:()=>false};
+  return {begin,quad,flush,get failed(){return !alive},mode:'WebGL'};
 }
 
 // Keep input, sound and the game clock on the main thread. The painter receives
 // only sprite numbers and transforms, never graphs of game objects or pixels.
-function createGloreRenderer(canvas,images){
+function createGloreRenderer(canvas,images,samples=[]){
   const {sheet,coords}=packGlore(images);
-  const local=()=>createGloreBatch(canvas,sheet,coords);
+  const local=()=>createGloreBatch(canvas,sheet,coords,samples);
   if(!canvas.transferControlToOffscreen||typeof Worker!=='function'||typeof createImageBitmap!=='function')return local();
   // On WebKit, avoid ferrying a full set of transforms between two event
   // loops if we can submit the atlas directly in one GPU draw call.
@@ -133,13 +157,13 @@ function createGloreRenderer(canvas,images){
     if(direct)return direct;
   }
   let worker;
-  try{worker=new Worker('painter.js?v=6.5')}catch{return local()}
+  try{worker=new Worker('painter.js?v=6.8')}catch{return local()}
   const keys=new Map(images.map((im,i)=>[im,i]));
   const pool=[new Float32Array(5120),new Float32Array(5120)];
   let ready=false,dead=false,transferred=false,w=0,h=0,used=0,cmd,lastAck=0;
   let backup=null,recovering=false;
   const proxy={
-    waiting:true,mode:"Worker",
+    waiting:true,mode:"Worker",get failed(){return backup?backup.failed:dead},
     begin(width,height){
       if(backup)return backup.begin(width,height);
       if(!ready||dead)return false;
@@ -192,7 +216,7 @@ function createGloreRenderer(canvas,images){
     if(dead){bitmap.close();return}
     const target=canvas.transferControlToOffscreen();
     transferred=true;
-    worker.postMessage({target,bitmap,rects:images.map(im=>coords.get(im))},[target,bitmap]);
+    worker.postMessage({target,bitmap,samples:samples.map(im=>keys.get(im)),rects:images.map(im=>coords.get(im))},[target,bitmap]);
     sheet.width=sheet.height=1;
   }).catch(fail);
   return proxy;

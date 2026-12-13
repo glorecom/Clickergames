@@ -1,13 +1,13 @@
 'use strict';
-importScripts('batch.js?v=6.5');
+importScripts('batch.js?v=6.8');
 let painter;
 self.onmessage=({data})=>{
   if(data.target){
-    const {target,bitmap,rects}=data;
+    const {target,bitmap,rects,samples=[]}=data;
     const coords=new Map(rects.map((r,i)=>[i,r]));
-    const gl=createGloreBatch(target,bitmap,coords);
-    painter=gl||blitter(target,bitmap,rects);
-    self.postMessage(painter?{ready:true,mode:gl?'WebGL · Worker':'2D · Worker'}:{error:true});
+    const gl=createGloreBatch(target,bitmap,coords,samples);
+    painter=gl||blitter(target,bitmap,rects,samples);
+    self.postMessage(painter&&!painter.failed?{ready:true,mode:gl?'WebGL · Worker':'2D · Worker'}:{error:true});
     return;
   }
   const {cmd,used,w,h}=data;
@@ -19,7 +19,7 @@ self.onmessage=({data})=>{
 };
 
 // Browsers without worker WebGL can still paint the same atlas off-thread.
-function blitter(canvas,sheet,tiles){
+function blitter(canvas,sheet,tiles,samples){
   const p=canvas.getContext('2d');
   if(!p)return null;
   let sx,sy;
@@ -53,5 +53,9 @@ function blitter(canvas,sheet,tiles){
       p.drawImage(tint(id,tile,rgb),-w/2,-h*pivot,w,h);
     }else p.drawImage(sheet,tile.x,tile.y,tile.w,tile.h,-w/2,-h*pivot,w,h);
   }
+  if(!gloreProbe(samples,(w,h)=>{
+    begin(w,h);
+    samples.forEach((id,i)=>quad(id,(i+.5)*400/samples.length,250,400/samples.length,500,0,false,.5,0xffffff,1));
+  },(w,h)=>p.getImageData(0,0,w,h).data))return null;
   return {begin,quad,flush(){}};
 }

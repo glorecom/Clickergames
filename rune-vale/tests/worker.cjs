@@ -5,7 +5,7 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const Vale=require('../battle.js');
 let now=1000;
 let blits=0,transfers=0,worker;
-const brush=new Proxy({isContextLost:()=>false,drawImage(...a){assert(a[0]);blits++},setTransform(...a){assert(a.every(Number.isFinite))}},
+const brush=new Proxy({isContextLost:()=>false,getImageData:(x,y,w,h)=>({data:new Uint8Array(w*h*4).fill(255)}),drawImage(...a){assert(a[0]);blits++},setTransform(...a){assert(a.every(Number.isFinite))}},
  {get:(t,k)=>t[k]??(()=>brush)});
 function tile(width=300,height=150){
  return {width,height,clientWidth:390,clientHeight:573,hidden:true,getContext:t=>t==='webgl'?null:brush};

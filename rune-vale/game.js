@@ -377,7 +377,7 @@ function help(){
   '<b>Здания</b> ставь на свободном месте на своей стороне. Вышка стреляет, а казарма отправляет разбойников в бой. Обе стоят 24 секунды и не влияют на счёт башен.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
-  '<b>FPS</b> показывает частоту отрисовки во время движения. Нажми на счётчик для переключения между плавностью и детализацией. Бирюзовый цвет означает режим плавности.',
+  '<b>FPS</b> показывает частоту отрисовки во время движения. Если бойцов не видно, нажми на счётчик и выбери «Совместимость 2D». Повторное нажатие вернёт режим «Плавность».',
   '<b>Первый ход.</b> Отправь голема к мосту, а за ним — лучника. Меняй соперника стрелками в меню.'
   ].map(p=>'<p class="left">'+p+'</p>').join('')+action('got','Понятно'));
   $('got').onclick=close;
@@ -547,7 +547,7 @@ async function link(code,target=null,accepting=false){
           $('retract').onclick=()=>{cancelRoom();contacts()};
           return;
         }
-        let url=location.origin+location.pathname+'?v=6.7.1#'+key;
+        let url=location.origin+location.pathname+'?v=6.8#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -691,6 +691,7 @@ let fast=!!(window.matchMedia?.('(pointer: coarse), (max-width: 760px)').matches
 try{
   const saved=localStorage.getItem('glore.smooth');
   if(saved==='on'||saved==='off')fast=saved==='on';
+  Arena.compatibility?.(saved==='off');
 }catch{}
 let meterStart=0,painted=0,boardRect=null,frameAt=0,worstRate=Infinity,longest=0,peakUnits=0;
 function resetMeter(){
@@ -711,10 +712,10 @@ function measure(now,active){
   meterStart=now;painted=0;
 }
 $('fps').onclick=()=>{
-  fast=!fast;light=fast;slow=0;underLoad=false;
+  fast=!fast;Arena.compatibility?.(!fast);light=fast;slow=0;underLoad=false;
   try{localStorage.setItem('glore.smooth',fast?'on':'off')}catch{}
   resetMeter();
-  toast(fast?'Графика · Плавность':'Графика · Детализация');
+  toast(fast?'Графика · Плавность':'Графика · Совместимость 2D');
 };
 function render(now,clock){
   const progress=net?(clock-Match.BUFFER)*HZ/1000-g.tick:acc*HZ/1000;
