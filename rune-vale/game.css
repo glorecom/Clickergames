@@ -27,9 +27,11 @@ nav{gap:9px}
 .square{width:46px;height:46px;font-size:26px;-webkit-text-stroke:.6px}
 .square svg{width:23px}
 .brand{text-align:center;position:absolute;top:calc(var(--top) + 1.4dvh);font-size:min(7.85vw,8.5dvh,94px);filter:drop-shadow(0 5px 3px #001421be);pointer-events:none}
-h1{font:700 .94em/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;display:flex;align-items:center;justify-content:center;margin:0}
+h1{font:700 .86em/1 Georgia,"Times New Roman",serif;letter-spacing:.012em;display:flex;align-items:center;justify-content:center;margin:0;text-transform:uppercase;white-space:nowrap}
 h1 span{display:block;background:linear-gradient(#fff4d2 14%,#d1a96b 48%,#91612d 51%,#eac486 73%,#956e3a 90%);background-clip:text;-webkit-background-clip:text;color:transparent;position:relative;-webkit-text-stroke:.009em #fff0c1;filter:drop-shadow(0 .035em 0 #533313) drop-shadow(0 .02em 0 #1b1010) drop-shadow(0 0 .04em #03060c)}
-h1 img{height:1.15em;margin:0 .075em;filter:drop-shadow(0 0 .12em #0079b8a1)}
+h1 em{display:grid;place-items:center;position:relative;font-size:.36em;letter-spacing:.05em;margin:0 .4em;color:#ffe8b5;text-shadow:0 .08em .06em #100c14}
+h1 em:before,h1 em:after{content:"";width:100%;height:.08em;background:linear-gradient(90deg,transparent,#ffc978 40% 60%,transparent);margin:.14em 0}
+h1 em:before{position:absolute;bottom:100%;height:1em;background:url(gem.svg?v=3) center/contain no-repeat;filter:drop-shadow(0 0 .17em #3fd2ff88)}
 .brand div{width:max-content;margin:.2em auto 0;padding:.28em 2.5em;color:#fff4c6;font-size:max(11px,.184em);letter-spacing:.28em;text-transform:uppercase;text-shadow:0 1px #000;background:linear-gradient(90deg,transparent,#080d15ca 18% 82%,transparent)}
 #sparks{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 #sparks b{position:absolute;left:var(--p);width:2.6px;height:2.6px;background:#fff;border-radius:50%;box-shadow:0 0 4px #bdefff;animation:fly 10s infinite linear reverse;animation-delay:var(--d);bottom:-10px}
@@ -66,7 +68,11 @@ h1 img{height:1.15em;margin:0 .075em;filter:drop-shadow(0 0 .12em #0079b8a1)}
 #opponent{gap:2cqw;line-height:1.15;font-size:3.5cqw}
 #opponent small{display:block;font-size:2.7cqw;color:#c0b59b}
 #opponent .art{width:8.7cqw;border-radius:2cqw;box-shadow:0 0 0 2px #ff786b}
-#strip nav{gap:2.4cqw}
+#strip nav{gap:1.7cqw}
+#fps{width:9cqw;height:10cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-variant-numeric:tabular-nums;color:#ffdd9b}
+#fps[aria-pressed=true]{color:#70edda}
+#fps b{font-size:3.85cqw}#fps small{font-size:2.2cqw;letter-spacing:.06em;margin-top:.3cqw}
+@media(max-height:500px) and (orientation:landscape){#fps{height:10dvh}}
 #strip .square{width:8.7cqw;height:8.7cqw;box-shadow:0 2px 0 1px #071421;border:1.5px solid #a48d64;border-radius:1.6cqw}
 #strip svg{width:5cqw}
 #clockBox{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1.7cqw}

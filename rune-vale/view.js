@@ -16,13 +16,13 @@ const Arena=(()=>{
  let us=0,phase=0,sx=1,sy=1,displayTick=0;
  const Y=y=>Vale.orient(y,us);
  const tau=Math.PI*2;
- const touch=matchMedia('(pointer: coarse)').matches;
+ const touch=matchMedia('(pointer: coarse), (max-width: 760px)').matches;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  function size(lite=compact){
    compact=lite;
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height)return;
-   const dpi=Math.min(devicePixelRatio||1,compact?(touch?.85:1):touch?1:1.25,Math.sqrt(420000/(width*height)));
+   const dpi=Math.min(devicePixelRatio||1,compact?(touch?.94:1):touch?1.18:1.25,Math.sqrt(420000/(width*height)));
    const w=Math.round(width*dpi),h=Math.round(height*dpi);
    if(w===canvas.width&&h===canvas.height&&sx===w/400)return;
    canvas.width=w;canvas.height=h;
@@ -180,6 +180,10 @@ const Arena=(()=>{
      return;
    }
    ctx.fillStyle='#0a0c13';ctx.fillRect(a-1,y-1,w+2,h+2);
+   if(compact&&!u.building){
+     ctx.fillStyle=colors[enemy];ctx.fillRect(a,y,b,h);
+     return;
+   }
    if(u.building){
      const left=Math.max(0,(u.expires-displayTick)/Vale.cards[u.card].life);
      ctx.fillStyle='#132133';ctx.fillRect(a-1,y+h+1,w+2,3);
@@ -194,6 +198,29 @@ const Arena=(()=>{
  }
  let fraction=1,compact=false;
  function tween(from,to){return from===undefined?to:from+(to-from)*fraction}
+ // Visual state stays outside the simulation and its replay snapshots.
+ // Keep normal movement exact. Spread large collision corrections over
+ // several display frames instead of jerking a fighter sideways in 50 ms.
+ const visual=new WeakMap();
+ function follow(u,x,y){
+   let p=visual.get(u);
+   if(!p){
+     p={x,y,t:displayTick,step:0};
+     visual.set(u,p);
+   }
+   const dt=displayTick-p.t,dx=x-p.x,dy=y-p.y;
+   const d2=dx*dx+dy*dy;
+   const limit=dt*(Vale.cards[u.card].speed/Vale.HZ+1.55);
+   if(dt>0&&dt<3&&d2>limit*limit&&d2<1600){
+     const f=limit/Math.sqrt(d2);
+     p.x+=dx*f;p.y+=dy*f;
+   }else{p.x=x;p.y=y}
+   const target=u.walk>u.prevWalk&&!u.ice?1:0;
+   p.step+=Math.min(1,Math.max(0,dt)*.62)*(target-p.step);
+   if(Math.abs(p.step-target)<.025)p.step=target;
+   p.t=displayTick;
+   return p;
+ }
  function drawEntity(u,g,labels){
    let x=tween(u.prevX,u.x),y=Y(tween(u.prevY,u.y)),enemy=+(u.s!==us),color=colors[enemy],tower=u.tower;
    const body=tower?(u.main?91:48):Vale.cards[u.card].size*1.15;
@@ -202,14 +229,20 @@ const Arena=(()=>{
      oval(x,y,34,13,'#261e19a8');sprite(14,x,y+12,57);return;
    }
    const aerial=u.card===9||u.card===10;
-   const walking=!reduce&&rigs[id]&&u.walk>u.prevWalk&&!u.ice;
+   let strength=0;
+   if(!tower&&!u.building&&!reduce){
+     const p=follow(u,x,y);
+     x=p.x;y=p.y;strength=p.step;
+   }
+   const walking=strength>0&&rigs[id];
    const cycle=walking?tween(u.prevWalk,u.walk)/rigs[id][7]+u.id*.37:0;
    const pose=walking?1+Math.floor(cycle*frames)%frames:0;
-   const tilt=walking?Math.sin(cycle*tau)*(id===5?.048:.036):0;
+   const sway=walking?Math.sin(cycle*tau)*strength:0;
+   const tilt=sway*(id===5?.048:.036);
    const bob=aerial&&!reduce?Math.sin(phase*6+u.id)*3-6:
-     walking?-Math.abs(Math.sin(cycle*tau))*(id===8?3.3:2.1):0;
+     -Math.abs(sway)*(id===8?3.3:2.1);
    const dt=displayTick-u.attack;
-   let kick=dt>=6||reduce?0:Math.sin(Math.PI*(dt+1)/7),punch=u.hit+3>displayTick;
+   let kick=dt>=6||reduce?0:Math.sin(Math.PI*dt/6),punch=u.hit+3>displayTick;
    const ground=y+(tower?(u.main?31:23):12);
    let w=body*(1+kick*.03),h=crop[id][3]/crop[id][2]*sx/sy;
    if(tower)w=Math.min(w,(ground-6)/h);
@@ -237,7 +270,7 @@ const Arena=(()=>{
      oval(x,cy,body*.56,body*.58,'#77e7ff73','#d8ffff',1.8);
      for(let i=0;i<6;i++)line(x,cy,x+Math.cos(i*tau/6)*13,cy+Math.sin(i*tau/6)*13,'#f3ffff',2.2);
    }
-   if(punch)glow(x,y-9,body*.61,'#ffe6a5',.76);
+   if(punch&&!compact)glow(x,y-9,body*.61,'#ffe6a5',.76);
    let by=tower?ground-1:top-7+bob;
    if(tower&&enemy&&!u.main)by=top-16;
    if(tower&&u.main&&!enemy)by=Math.min(482,ground);
@@ -255,11 +288,18 @@ const Arena=(()=>{
      }
      return;
    }
-   const tx=tween(b.target.prevX,b.target.x),ty=tween(b.target.prevY,b.target.y);
+   const target=visual.get(b.target);
+   const tx=target?.x??tween(b.target.prevX,b.target.x),ty=target?Y(target.y):tween(b.target.prevY,b.target.y);
    const x=b.x+(tx-b.x)*f,y=Y(b.y)+(Y(ty)-Y(b.y))*f-(1-f)*(b.tower?30:18)-Math.sin(Math.PI*f)*17-7;
    const dx=tx-b.x,dy=Y(ty)-Y(b.y)+(b.tower?30:18)-Math.PI*17*Math.cos(Math.PI*f);
    const len=Math.hypot(dx,dy)||1;
    let tone=b.heal?'#5affb5':b.card===2?'#bc56ff':b.card===9?'#ff7608':color;
+   if(compact){
+     if(b.card===0||b.tower)line(x,y,x-15*dx/len,y-15*dy/len,'#ffde87',2);
+     else glow(x,y,13,tone);
+     ctx.fillStyle='#fffbda';ctx.fillRect(x-1.6,y-1.6,3.2,3.2);
+     return;
+   }
    if(b.card===0||b.tower){
      line(x,y,x-17*dx/len,y-17*dy/len,'#1c130a',3);line(x,y,x-16*dx/len,y-16*dy/len,'#ffd380',1.3);
      oval(x,y,2.1,2.1,'#fff');glow(x,y,7,color,.61);return;
@@ -287,6 +327,18 @@ const Arena=(()=>{
  function effect(f){
    let v=Math.max(0,Math.min(1,(displayTick-f.t)/f.life)),x=f.x,y=Y(f.y),c=colors[+(f.s!==us)];
    let magic=f.card===6?'#90ebff':f.card===3||f.card===9?'#ff7925':f.card===11?'#ffe87b':'#bf75ff';
+   if(compact){
+     // A single, expanding flash replaces dozens of tiny strokes per hit.
+     if(f.type==='spark'||f.type==='contact'){
+       glow(x,y-12,9+18*v,'#ffe5be',1-v);
+       return;
+     }
+     if(f.type==='poof'||f.type==='spawn'){
+       glow(x,y,12+23*v,c,1-v);
+       return;
+     }
+     if(f.type==='launch')return;
+   }
    ctx.save();ctx.globalAlpha=Math.min(1,1.4-v*1.36);
    switch(f.type){
      case 'launch':glow(x,y-(f.card===undefined?34:18),12,'#ffda79',.8);break;

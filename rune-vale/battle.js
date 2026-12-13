@@ -1,4 +1,4 @@
-/* Rune Vale. One simulation for solo, online and replay. No DOM or wall clock. */
+/* Run the Glore. One simulation for solo, online and replay. No DOM or wall clock. */
 'use strict';
 const Vale = (() => {
   const HZ=20, TIME=150*HZ, BRIDGES=[104,296], START=[0,1,2,3,4,5,8,7];

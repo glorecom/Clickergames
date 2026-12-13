@@ -277,6 +277,7 @@ function help(){
   '<b>Здания</b> ставь на свободном месте на своей стороне. Вышка стреляет, а казарма отправляет разбойников в бой. Обе стоят 24 секунды и не влияют на счёт башен.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
+  '<b>FPS</b> показывает частоту отрисовки во время движения. Нажми на счётчик для переключения между плавностью и детализацией. Бирюзовый цвет означает режим плавности.',
   '<b>Первый ход.</b> Отправь голема к мосту, а за ним — лучника. Меняй соперника стрелками в меню.'
   ].map(p=>'<p class="left">'+p+'</p>').join('')+action('got','Понятно'));
   $('got').onclick=close;
@@ -331,14 +332,14 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=6.1#'+key;
+        let url=location.origin+location.pathname+'?v=6.2#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
         $('copy').onclick=copy;
         $('share').onclick=async()=>{
           if(!navigator.share)return copy();
-          try{await navigator.share({title:'Rune Vale',text:'Сразимся в Rune Vale?',url})}catch(e){if(e.name!=='AbortError')copy()}
+          try{await navigator.share({title:'Run the Glore',text:'Сразимся в Run the Glore?',url})}catch(e){if(e.name!=='AbortError')copy()}
         };
       },
       ready(room,s){if(turn===attempt)start(room,s)},
@@ -366,13 +367,13 @@ function start(room=null,s=0){
   cancelAnimationFrame(frameId);close();net=room;side=s;
   g=room?room.engine.at(0):Vale.create(deck,bots[prefs.level].deck);
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
-  last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=false;recoverAt=0;acc=room?0:-1400;
+  last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;resetMeter();acc=room?0:-1400;
   const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[prefs.level];
   $('opponent').innerHTML=pic(rival.pic)+'<span>'+rival.name+'<small>'+rival.rank+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
   $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');
   $('count').hidden=true;$('hint').hidden=true;
-  Arena.size(false);Sound.begin();tick(last);
+  Arena.size(light);Sound.begin();tick(last);
 }
 function finish(){
   if(mode==='done')return;
@@ -413,7 +414,7 @@ function pause(){
   $('exit').onclick=home;
 }
 function resume(){
-  close();mode='play';Sound.pause(false);last=performance.now();frameId=requestAnimationFrame(tick);
+  close();mode='play';Sound.pause(false);last=performance.now();resetMeter();frameId=requestAnimationFrame(tick);
 }
 function syncHand(){
   const p=g.players[side],list=p.cards,val=Math.floor(p.energy/1000);
@@ -447,7 +448,34 @@ function syncHand(){
   if($('mana').dataset.val!==String(val)){$('mana').dataset.val=val;$('mana').innerHTML=val+'<small>/10</small>'}
 }
 let lastEnergy=-1,lastMana=-1,lastChosen=-1;
-let lastHud=-1,hudCard=-1,hudAim=false,hudLost=false,slow=0,light=false,recoverAt=0;
+let lastHud=-1,hudCard=-1,hudAim=false,hudLost=false,slow=0,light=false;
+let fast=!!(window.matchMedia?.('(pointer: coarse), (max-width: 760px)').matches);
+try{
+  const saved=localStorage.getItem('glore.smooth');
+  if(saved==='on'||saved==='off')fast=saved==='on';
+}catch{}
+let meterStart=0,painted=0,boardRect=null;
+function resetMeter(){
+  meterStart=painted=0;
+  $('rate').textContent='–';
+  $('fps').setAttribute('aria-pressed',String(fast));
+}
+function measure(now,active){
+  if(!active){if(meterStart)resetMeter();return}
+  if(!meterStart){meterStart=now;return}
+  painted++;
+  const span=now-meterStart;
+  if(span<1000)return;
+  const rate=String(Math.round(painted*1000/span));
+  if($('rate').textContent!==rate)$('rate').textContent=rate;
+  meterStart=now;painted=0;
+}
+$('fps').onclick=()=>{
+  fast=!fast;light=fast;slow=0;
+  try{localStorage.setItem('glore.smooth',fast?'on':'off')}catch{}
+  resetMeter();
+  toast(fast?'Графика · Плавность':'Графика · Детализация');
+};
 function render(now,clock){
   const progress=net?(clock-Match.BUFFER)*HZ/1000-g.tick:acc*HZ/1000;
   Arena.draw(g,side,selected,aim,now,g.winner===null?Vale.clamp(progress,0,1):1,light);
@@ -494,18 +522,17 @@ function tick(now){
       Vale.step(g);acc-=50;
     }
   }
-  // Reduce work on slow devices, never halve the frame rate mid-fight.
-  // Recovery is delayed until a quiet moment to avoid resizing in a crowd.
-  if(delta>0&&delta<200){
+  // Prefer one paint per display callback, including 80/90 Hz displays.
+  // On 120 Hz panels use alternate refreshes to limit power consumption.
+  const moving=!!(drag||g.units.length||g.shots.length||g.fx.length||g.gem>=0);
+  if(!fast&&delta>0&&delta<200){
     slow=Math.max(0,Math.min(40,slow+(delta>23?4:-1)));
-    if(slow>=16){light=true;recoverAt=now+10000}
-    else if(light&&!slow&&now>recoverAt&&!g.shots.length&&!g.units.length&&!drag)light=false;
+    if(slow>=16)light=true;
+    else if(!moving&&slow===0)light=false;
   }
-  const moving=drag||g.units.length||g.shots.length||g.fx.length||g.gem>=0;
-  // A 15 ms callback still belongs to this display frame. The old 16.07 ms
-  // gate discarded it. Only skip closely spaced high-refresh callbacks.
-  if(!prevPaint||now-prevPaint>=(moving?12:30)||g.winner!==null||selected!==hudCard){
+  if(!prevPaint||now-prevPaint>=(moving?9.5:30)||g.winner!==null||selected!==hudCard){
     render(now,clock);
+    measure(now,moving&&clock>=0&&g.winner===null);
     prevPaint=now;
   }
   if(g.winner!==null){
@@ -523,7 +550,7 @@ function select(slot){
   syncHand();
 }
 function point(e){
-  let r=$('board').getBoundingClientRect();
+  const r=boardRect??= $('board').getBoundingClientRect();
   let x=(e.clientX-r.left)*400/r.width,y=(e.clientY-r.top)*500/r.height;
   return x>=0&&x<=400&&y>=0&&y<=500?{x,y}:null;
 }
@@ -543,7 +570,7 @@ $('hand').addEventListener('pointerdown',e=>{
   let el=e.target.closest('button');
   if(!el||drag||e.button!==0||mode!=='play')return;
   e.preventDefault();let slot=Number(el.dataset.slot),id=g.players[side].cards[slot];
-  drag={pid:e.pointerId,origin:'hand',prior:id===selected};if(!drag.prior)select(slot);
+  boardRect=null;drag={pid:e.pointerId,origin:'hand',prior:id===selected};if(!drag.prior)select(slot);
   $('hand').setPointerCapture(e.pointerId);
 });
 $('hand').addEventListener('click',e=>{
@@ -552,7 +579,7 @@ $('hand').addEventListener('click',e=>{
 $('board').addEventListener('pointerdown',e=>{
   if(drag||mode!=='play'||e.button!==0)return;
   if(selected<0){toast('Сначала выбери карту');return}
-  e.preventDefault();drag={pid:e.pointerId,origin:'field'};aim=point(e);$('board').setPointerCapture(e.pointerId);
+  e.preventDefault();boardRect=null;drag={pid:e.pointerId,origin:'field'};aim=point(e);$('board').setPointerCapture(e.pointerId);
 });
 window.addEventListener('pointermove',e=>{
   if(!drag||drag.pid!==e.pointerId)return;aim=point(e);
@@ -577,7 +604,8 @@ window.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&mode==='play'&&!net)pause();
 });
-new ResizeObserver(()=>{if(g){Arena.size(light);if(mode!=='play')Arena.draw(g,side,selected,aim,performance.now(),1,light)}}).observe($('field'));
+window.addEventListener('resize',()=>{boardRect=null});
+new ResizeObserver(()=>{boardRect=null;if(g){Arena.size(light);if(mode!=='play')Arena.draw(g,side,selected,aim,performance.now(),1,light)}}).observe($('field'));
 function change(d){prefs.level=(prefs.level+d+3)%3;Sound.sample('pick');save();rival()}
 $('fight').onclick=()=>start();$('friendsBtn').onclick=()=>friends();$('deckBtn').onclick=collection;
 $('profile').onclick=profile;$('prev').onclick=()=>change(-1);$('next').onclick=$('rival').onclick=()=>change(1);
