@@ -7,7 +7,8 @@ const hues=['#46845c','#8c6955','#3653a1','#b04922','#666987','#996442','#2580ad
 const pic=id=>'<i class="art" style="--hue:'+hues[id]+';--x:'+(id%4)*100/3+'%;--y:'+Math.floor(id/4)*100/3+'%"></i>';
 function card(id,slot,viewOnly=false){
   let c=cards[id],tag=viewOnly?'div':'button';
-  return '<'+tag+' class="card'+(c.spell?' spell':'')+'" data-slot="'+slot+'" aria-label="'+c.name+', '+c.cost+' маны">'+pic(id)+'<span>'+c.name+'</span><b>'+c.cost+'</b></'+tag+'>';
+  const face=c.building?'<i class="art outpost post'+id+'"></i>':pic(id);
+  return '<'+tag+' class="card'+(c.spell?' spell':c.building?' structure':'')+'" data-slot="'+slot+'" aria-label="'+c.name+', '+c.cost+' маны">'+face+'<span>'+c.name+'</span><b>'+c.cost+'</b></'+tag+'>';
 }
 const defaults={level:1,deck:Vale.toString(Vale.START),audio:true,music:50,effects:78,played:0,wins:0,run:0,best:0,cups:0};
 let prefs={...defaults,alias:"Гость"};
@@ -273,6 +274,7 @@ function help(){
   modal('Как играть',[
   '<b>Твои башни синие.</b> Разрушь красный замок. Через 2:30 побеждает тот, кто снёс больше башен. При равенстве решает сумма здоровья построек.',
   '<b>Выбери карту</b> и коснись своей половины поля. Можно перетащить её пальцем.',
+  '<b>Здания</b> ставь на свободном месте на своей стороне. Вышка стреляет, а казарма отправляет разбойников в бой. Обе стоят 24 секунды и не влияют на счёт башен.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
   '<b>Первый ход.</b> Отправь голема к мосту, а за ним — лучника. Меняй соперника стрелками в меню.'
@@ -284,11 +286,11 @@ function collection(){
   modal('Колода','<div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
   $('done').onclick=close;
   function refresh(){
-    let all=deck.concat(cards.map((_,i)=>i).filter(i=>!deck.includes(i)));
+    let all=deck.concat([12,13,...Array.from({length:12},(_,i)=>i)].filter(i=>!deck.includes(i)));
     function grid(from,to){return '<div class="grid">'+all.slice(from,to).map((id,i)=>card(id,i+from)).join('')+'</div>'}
     let avg=deck.reduce((a,i)=>a+cards[i].cost,0)/8;
     $('book').innerHTML='<div class="deckHead"><b>В бою · 8/8</b><span>В среднем '+avg.toFixed(1).replace('.',',')+' маны</span></div>'+grid(0,8)+
-      '<div class="deckHead"><b>В запасе</b><span>4 карты</span></div>'+grid(8,12);
+      '<div class="deckHead"><b>В запасе</b><span>6 карт</span></div>'+grid(8,all.length);
     $('detail').innerHTML='<h3>Собери свою восьмёрку</h3><p>Нажми на карту, чтобы услышать её звук и увидеть характеристики. Для замены выбери вторую карту. Верхний ряд даёт стартовую руку.</p>';
     $('book').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{
       if(selected===i){selected=-1;refresh();return}
@@ -296,10 +298,10 @@ function collection(){
         if(i<8)deck[i]=all[selected];if(selected<8)deck[selected]=all[i];
         selected=-1;save();refresh();Sound.sample('gem',.64);return;
       }
-      selected=i;Sound.sample('in'+all[i],.8);
+      selected=i;Sound.sample(cards[all[i]].sound||'in'+all[i],.8);
       $('book').querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b===el));
       let c=cards[all[i]];
-      $('detail').innerHTML='<h3>'+c.name+' · '+(c.spell?'Заклинание':c.hp+' ОЗ'+(c.n>1?' × '+c.n:''))+' · Урон '+c.damage+'</h3><p>'+c.desc+'</p><p><b>Коснись '+(i<8?'другой карты':'карты в боевой колоде')+' для замены.</b></p>';
+      $('detail').innerHTML='<h3>'+c.name+' · '+(c.spell?'Заклинание':(c.building?'Здание · ':'')+c.hp+' ОЗ'+(c.n>1?' × '+c.n:''))+(c.damage?' · Урон '+c.damage:'')+'</h3><p>'+c.desc+'</p><p><b>Коснись '+(i<8?'другой карты':'карты в боевой колоде')+' для замены.</b></p>';
     });
   }
   refresh();
@@ -329,7 +331,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=5.1#'+key;
+        let url=location.origin+location.pathname+'?v=6#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -364,7 +366,7 @@ function start(room=null,s=0){
   cancelAnimationFrame(frameId);close();net=room;side=s;
   g=room?room.engine.at(0):Vale.create(deck,bots[prefs.level].deck);
   mode='play';selected=-1;drag=null;aim=null;lastHand='';endSeen=lostAt=0;
-  last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=false;acc=room?0:-1400;
+  last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=false;recoverAt=0;acc=room?0:-1400;
   const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[prefs.level];
   $('opponent').innerHTML=pic(rival.pic)+'<span>'+rival.name+'<small>'+rival.rank+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
@@ -434,7 +436,7 @@ function syncHand(){
   });
   if($('mana').dataset.val!==String(val)){$('mana').dataset.val=val;$('mana').innerHTML=val+'<small>/10</small>'}
 }
-let lastHud=-1,hudCard=-1,hudAim=false,hudLost=false,slow=0,light=false;
+let lastHud=-1,hudCard=-1,hudAim=false,hudLost=false,slow=0,light=false,recoverAt=0;
 function render(now,clock){
   const progress=net?(clock-Match.BUFFER)*HZ/1000-g.tick:acc*HZ/1000;
   Arena.draw(g,side,selected,aim,now,g.winner===null?Vale.clamp(progress,0,1):1,light);
@@ -451,7 +453,7 @@ function render(now,clock){
     if($('count').textContent!==countdown)$('count').textContent=countdown;
   }
   const opening=g.players[side].used===0&&g.tick<180;
-  let hint=clock<0||aim?'':selected>=0?(cards[selected].spell?'Выбери цель':'Высади отряд внизу'):opening?'Выбери карту':g.tick>=TIME-900&&g.tick<TIME-860?'Двойная мана!':g.tick>=160&&g.tick<215&&g.gem>=0?'Кристалл даёт +2 маны':'';
+  let hint=clock<0||aim?'':selected>=0?(cards[selected].spell?'Выбери цель':cards[selected].building?'Поставь здание внизу':'Высади отряд внизу'):opening?'Выбери карту':g.tick>=TIME-900&&g.tick<TIME-860?'Двойная мана!':g.tick>=160&&g.tick<215&&g.gem>=0?'Кристалл даёт +2 маны':'';
   if(lostAt)hint='Ждём связи…';
   if($('hint').hidden!==!hint)$('hint').hidden=!hint;
   if(hint&&$('hint').textContent!==hint)$('hint').textContent=hint;
@@ -482,16 +484,16 @@ function tick(now){
     }
   }
   // Frame pacing is independent of the authoritative 20 Hz simulation.
-  if(delta>0&&delta<160){
-    slow=Math.max(0,Math.min(40,slow+(delta>24?2:-1)));
-    if(slow>=28)light=true;
-    else if(!slow)light=false;
+  if(delta>0&&delta<200){
+    slow=Math.max(0,Math.min(40,slow+(delta>24?4:-1)));
+    if(slow>=16){light=true;recoverAt=now+8000}
+    else if(light&&!slow&&now>recoverAt&&!g.shots.length&&g.units.length<5)light=false;
   }
   const moving=drag||g.units.length||g.shots.length||g.fx.length;
   const interval=1000/(moving&&!light?60:30);
   if(!prevPaint||now-prevPaint>=interval-.6||g.winner!==null){
     render(now,clock);
-    prevPaint=!prevPaint||now-prevPaint>=2*interval?now:prevPaint+interval;
+    prevPaint=now-prevPaint>=2*interval?now:Math.min(now,prevPaint+interval);
   }
   if(g.winner!==null){
     endSeen=endSeen||now;
@@ -516,7 +518,7 @@ function place(p){
   if(!p||mode!=='play'||selected<0)return;
   let id=selected,x=Math.round(p.x),y=Math.round(Vale.orient(p.y,side));
   if(g.players[side].energy<cards[id].cost*1000){toast('Не хватает маны');return}
-  if(!Vale.valid(g,side,id,x,y)){toast('Поставь отряд ниже мостов');return}
+  if(!Vale.valid(g,side,id,x,y)){toast(cards[id].building?'Нужно свободное место ниже мостов':'Поставь отряд ниже мостов');return}
   if(net){
     if(net.clock()<0){toast('Дождись начала боя');return}
     let r=net;

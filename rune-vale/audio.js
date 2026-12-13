@@ -105,7 +105,7 @@ const Sound=(()=>{
    try{localStorage.setItem('rune.engine',web?'web':'native')}catch{}
    test();
  }
- let lastSound=0;
+ let lastSound=0,lastImpact=-100;
  function sample(name,amp=1,x=200,rate=1){
    if(!active()||!effects||!clips[name])return;
    const now=performance.now();
@@ -134,9 +134,16 @@ const Sound=(()=>{
      });
      return;
    }
+   // Coalesce overlapping battle impacts on native players. Deployment
+   // and menu feedback still play immediately.
+   if(!priority&&now-lastImpact<85)return;
+   if(!priority)lastImpact=now;
    // Avoid reloading the same MP3 during repeated hits.
    let a=pool.find(p=>p.dataset.clip===name&&(p.ended||p.paused))
-     ||pool.find(p=>!p.dataset.tick||p.ended||p.paused);
+     ||pool.find(p=>!p.dataset.tick);
+   if(!a)for(const ch of pool){
+     if((ch.paused||ch.ended)&&(!a||+ch.dataset.tick<+a.dataset.tick))a=ch;
+   }
    if(!a&&priority)a=pool.reduce((a,b)=>+a.dataset.tick<+b.dataset.tick?a:b);
    if(!a)return;
    a.dataset.tick=now;

@@ -21,16 +21,18 @@ const Vale = (() => {
     troop('Рыцарь',4,690,118,7,33,23,10,'Защищает лучников и отбивает атаки в ближнем бою.',{size:46,r:14}),
     troop('Дракон',5,525,115,57,38,26,11,'Огненное дыхание обжигает сразу несколько целей.',{splash:35,size:46,r:13}),
     troop('Вороны',2,126,60,8,66,15,12,'Два ворона быстро перехватывают врага на мосту.',{n:2,size:29,r:8}),
-    spell('Молния',2,145,43,'Бьёт молнией и оглушает врагов на полсекунды.',10)
+    spell('Молния',2,145,43,'Бьёт молнией и оглушает врагов на полсекунды.',10),
+    troop('Вышка',3,535,64,108,0,18,16,'Стреляет по ближайшему врагу каждые 0,9 с. Стоит 24 с.',{building:true,size:54,r:16,life:24*HZ,sound:'steel'}),
+    troop('Казарма',4,635,0,0,0,5*HZ,17,'Выпускает одного разбойника сразу после постройки и затем каждые 5 с. Стоит 24 с.',{building:true,size:55,r:20,life:24*HZ,recruit:4,sound:'rock'})
   ];
   const bots=[
     {name:'Страж',rank:'Легко',pic:14,deck:[4,0,8,6,7,2,1,10]},
-    {name:'Вожак',rank:'Средне',pic:13,deck:[8,0,5,4,2,3,7,1]},
-    {name:'Капитан',rank:'Сложно',pic:15,deck:[1,9,10,0,11,5,4,6]}
+    {name:'Вожак',rank:'Средне',pic:13,deck:[8,0,5,12,2,3,7,1]},
+    {name:'Капитан',rank:'Сложно',pic:15,deck:[1,9,10,0,11,5,13,6]}
   ];
   const toString=d=>d.map(i=>i.toString(16)).join('');
   function parseDeck(s){
-    if(typeof s!=='string'||!/^[0-9ab]{8}$/.test(s)||new Set(s).size!==8)return [...START];
+    if(typeof s!=='string'||!/^[0-9abcd]{8}$/.test(s)||new Set(s).size!==8)return [...START];
     return Array.from(s,c=>parseInt(c,16));
   }
   const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
@@ -58,6 +60,13 @@ const Vale = (() => {
     let card=cards[id],p=g.players[s];
     if(!card||g.winner!==null||!p.cards.slice(0,4).includes(id)||!Number.isFinite(x+y))return false;
     if(x<0||x>400||y<0||y>500||p.energy<card.cost*1000)return false;
+    if(card.building){
+      const ry=orient(y,s),pos={x,y};
+      if(x<51||x>349||ry<304||ry>468)return false;
+      for(const t of g.towers)if(t.hp>0&&dist(pos,t)<card.r+t.r+9)return false;
+      for(const t of g.units)if(t.building&&t.hp>0&&dist(pos,t)<card.r+t.r+10)return false;
+      return true;
+    }
     return card.spell||orient(y,s)>=282;
   }
   function play(g,s,id,x,y){
@@ -69,6 +78,12 @@ const Vale = (() => {
       const dur=id===3?10:4;
       g.shots.push({s,id,spell:true,x,y,at:g.tick+dur,from:g.tick});
       note(g,'cast',x,y,s,{life:dur,area:c.area,card:id,sound:'in'+id,cue:'cast-'+s+'-'+p.used});
+      return true;
+    }
+    if(c.building){
+      g.units.push({s,id:g.serial++,card:id,building:true,lane:lane(x),x,y,hp:c.hp,max:c.hp,
+        r:c.r,cd:8,ice:0,hit:-10,attack:-10,born:g.tick,expires:g.tick+c.life,dx:1,walk:0});
+      note(g,'spawn',x,y,s,{card:id,sound:c.sound,cue:'drop-'+s+'-'+p.used});
       return true;
     }
     x=clamp(x,51,349);y=clamp(y,24,476);
@@ -85,18 +100,21 @@ const Vale = (() => {
     if(t.hp<=0)return;
     if(dmg<0){t.hp=Math.min(t.max,t.hp-dmg);note(g,'heal',t.x,t.y,t.s,{sound:'heal',vol:.53});return}
     t.previous=t.hp;t.hp=Math.max(0,t.hp-dmg);t.hit=g.tick;t.ice=Math.max(t.ice,ice);
-    if(!t.hp)note(g,t.tower?'collapse':'poof',t.x,t.y,t.s,{life:t.tower?22:10,sound:t.tower?'ruin':null});
+    if(!t.hp){
+      const structure=t.tower||t.building;
+      note(g,structure?'collapse':'poof',t.x,t.y,t.s,{life:structure?22:10,sound:structure?'ruin':null});
+    }
   }
   function impact(g,b,all){
     if(b.spell){
       const c=cards[b.id];
       note(g,'burst',b.x,b.y,b.s,{life:15,card:b.id,area:c.area,sound:impacts[b.id]});
-      for(let t of all)if(t.s!==b.s&&dist(t,b)<=c.area+t.r*.65)hit(g,t,Math.round(c.damage*(t.tower?.3:1)),c.ice);
+      for(let t of all)if(t.s!==b.s&&dist(t,b)<=c.area+t.r*.65)hit(g,t,Math.round(c.damage*((t.tower||t.building) ? .3 : 1)),c.ice);
     }else{
       const t=b.target;
       if(t.hp>0){
         hit(g,t,b.damage);
-        if(!b.heal)note(g,'contact',t.x,t.y,b.s,{life:5,card:b.card,sound:t.tower?'wall':b.tower?'arrow':impacts[b.card],vol:.44});
+        if(!b.heal)note(g,'contact',t.x,t.y,b.s,{life:5,card:b.card,sound:t.tower||t.building?'wall':b.tower?'arrow':impacts[b.card],vol:.44});
       }
       if(b.splash){
         note(g,'splash',t.x,t.y,b.s,{area:b.splash,life:8,card:b.card});
@@ -113,9 +131,9 @@ const Vale = (() => {
       note(g,'spark',t.x,t.y,u.s,{life:7,card:u.card,sound:attacks[u.card],vol:u.card===4||u.card===10?.43:.77,angle:Math.atan2(t.y-u.y,t.x-u.x)});
       return;
     }
-    note(g,'launch',u.x,u.y,u.s,{life:5,card:u.card,sound:u.tower?'tower':attacks[u.card],vol:u.tower?.37:.55});
+    note(g,'launch',u.x,u.y,u.s,{life:5,card:u.card,sound:u.tower||u.building?'tower':attacks[u.card],vol:(u.tower||u.building) ? .37 : .55});
     g.shots.push({s:u.s,x:u.x,y:u.y,target:t,from:g.tick,at:g.tick+Math.max(3,Math.round(d/17)),
-      damage:heal?-c.heal:c.damage,heal,splash:c.splash,card:u.card,tower:u.tower});
+      damage:heal?-c.heal:c.damage,heal,splash:c.splash,card:u.card,tower:u.tower||u.building});
   }
   function approach(u,target){
     // Crossing the water always requires entering the nearest end of the lane's bridge.
@@ -136,18 +154,27 @@ const Vale = (() => {
     if(u.cd>0)u.cd--;
     const c=u.tower?u:cards[u.card];
     if(!u.tower&&g.tick-u.born<7)return;
+    if(u.building&&c.recruit!==undefined){
+      if(u.cd)return;
+      const recruit=cards[c.recruit],x=u.x,y=u.y+(u.s?1:-1)*(u.r+recruit.r+2);
+      u.cd=c.delay;
+      g.units.push({s:u.s,id:g.serial++,card:c.recruit,lane:u.lane,x,y,hp:recruit.hp,max:recruit.hp,
+        r:recruit.r,cd:7,ice:0,hit:-10,attack:-10,born:g.tick,dx:u.dx,walk:0});
+      note(g,'spawn',x,y,u.s,{card:c.recruit,sound:'in4',vol:.48});
+      return;
+    }
     let best=Infinity,enemy=null;
-    if(!c.buildings)for(let t of g.units){
-      if(t.s===u.s||t.hp<=0)continue;
+    for(let t of g.units){
+      if(t.s===u.s||t.hp<=0||(c.buildings&&!t.building))continue;
       let d=dist(u,t)-t.r;
-      if(d<best&&d<=(u.tower?c.reach:Math.max(c.reach+12,69)+u.r)){
+      if(d<best&&d<=(u.tower||u.building?c.reach:Math.max(c.reach+12,69)+u.r)){
         if(c.reach<15&&Math.abs(u.y-250)>33&&Math.abs(t.y-250)>33&&(u.y-250)*(t.y-250)<0&&Math.abs(u.x-t.x)>52)continue;
         best=d;enemy=t;
       }
     }
-    if(u.tower){if(enemy&&!u.cd)fire(g,u,enemy,c);return}
+    if(u.tower||u.building){if(enemy&&!u.cd)fire(g,u,enemy,c);return}
     if(c.heal&&!u.cd){
-      const hurt=g.units.filter(t=>t!==u&&t.hp>0&&t.s===u.s&&t.hp<t.max&&dist(t,u)<90);
+      const hurt=g.units.filter(t=>t!==u&&!t.building&&t.hp>0&&t.s===u.s&&t.hp<t.max&&dist(t,u)<90);
       if(hurt.length){hurt.sort((a,b)=>dist(a,u)-dist(b,u));fire(g,u,hurt[0],c,true);return}
     }
     let base=(1-u.s)*3,post=g.towers[base+u.lane],goal=post.hp>0?post:g.towers[base+2];
@@ -160,11 +187,18 @@ const Vale = (() => {
     for(let i=0;i<list.length;i++){
       let u=list[i];if(u.hp<=0)continue;
       for(let j=i+1;j<list.length;j++){
-        let v=list[j],edge=u.r+v.r,d=dist(u,v);
-        if(d>=edge||v.hp<=0)continue;
+        let v=list[j],edge=u.r+v.r;
+        if(v.hp<=0||Math.abs(u.x-v.x)>=edge||Math.abs(u.y-v.y)>=edge)continue;
+        const d=dist(u,v);
+        if(d>=edge)continue;
         let dx=d?(u.x-v.x)/d:1,dy=d?(u.y-v.y)/d:0,delta=(edge-d)*.37;
+        // Allies can use their own gate, including at the narrow bridge exits.
+        if((u.building||v.building)&&u.s===v.s)continue;
+        if(u.building){v.x-=dx*(edge-d);v.y-=dy*(edge-d);continue}
+        if(v.building){u.x+=dx*(edge-d);u.y+=dy*(edge-d);continue}
         u.x+=dx*delta;u.y+=dy*delta;v.x-=dx*delta;v.y-=dy*delta;
       }
+      if(u.building)continue;
       u.x=clamp(u.x,36,364);u.y=clamp(u.y,18,482);
       if(Math.abs(u.y-250)<31)u.x=clamp(u.x,BRIDGES[u.lane]-17,BRIDGES[u.lane]+17);
     }
@@ -185,11 +219,12 @@ const Vale = (() => {
     // Visual interpolation only. Simulation and network commands use x/y.
     for(const u of g.units){u.prevX=u.x;u.prevY=u.y;u.prevWalk=u.walk}
     ++g.tick;
+    for(const u of g.units)if(u.building&&u.expires<=g.tick)hit(g,u,u.hp);
     for(let p of g.players)p.energy=Math.min(10000,p.energy+(g.tick>=TIME-900?48:24));
     if(g.tick%400===160)g.gem=(Math.floor(g.tick/400))%2;
     if(g.gem>=0){
       const gem={x:BRIDGES[g.gem],y:250};
-      let u=g.units.find(u=>u.hp>0&&dist(u,gem)<25);
+      let u=g.units.find(u=>!u.building&&u.hp>0&&dist(u,gem)<25);
       if(u){let p=g.players[u.s];p.bonus++;p.energy=Math.min(10000,p.energy+2000);
         note(g,'gem',gem.x,gem.y,u.s,{life:22,sound:'gem'});g.gem=-1;}
     }
@@ -212,6 +247,7 @@ const Vale = (() => {
     function priority(i){
       const c=cards[i];
       let value=rand()*(level===0?6:2);
+      if(c.building)return g.units.some(u=>u.s===s&&u.card===i)?-4:value+(c.recruit===undefined?(def?3:0):1);
       if(c.spell){
         if(enemy.hp<=c.damage*.3)return 50;
         if(!danger.length)return -2;
@@ -225,6 +261,11 @@ const Vale = (() => {
     let id=hand.map(i=>[i,priority(i)]).sort((a,b)=>b[1]-a[1])[0][0],c=cards[id];
     let x=BRIDGES[l]+rand()*44-22,y=orient(def?335:ally?292:c.speed>40?290:355,s);
     if(c.spell){let t=enemy.hp<=c.damage*.3?enemy:danger[0]||enemy;x=t.x;y=t.y}
+    if(c.building){
+      const spots=c.recruit===undefined?[[0,317],[48,335],[-48,335],[0,439]]:[[0,444],[55,395],[-55,395],[0,320]];
+      for(const [offset,ry] of spots)if(play(g,s,id,BRIDGES[l]+offset,orient(ry,s)))return 65;
+      return 21;
+    }
     play(g,s,id,x,y);
     return Math.round([123,64,21][level]+rand()*[74,46,12][level]);
   }

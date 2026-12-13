@@ -6,6 +6,8 @@ const Arena=(()=>{
   [0,253,246,245],[254,259,245,233],[506,251,244,249],[755,264,245,231],
   [0,506,248,237],[253,502,240,244],[499,501,233,245],[744,500,256,242],
   [0,759,247,233],[302,760,140,231],[496,759,255,231],[755,765,239,227]];
+ const posts=new Image();posts.src='posts.webp';
+ crop[16]=[0,0,256,256];crop[17]=[256,0,256,256];
  const band=new Image();band.src='band.webp';
  // The illustrated deck and the units use the same silhouettes.
  const cells=[0,1,2,4,5,7,8,9,10];
@@ -18,18 +20,79 @@ const Arena=(()=>{
  function size(){
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height)return;
-   const dpi=Math.min(devicePixelRatio||1,1.5,Math.sqrt(640000/(width*height)));
+   const dpi=Math.min(devicePixelRatio||1,compact?1:1.25,Math.sqrt(420000/(width*height)));
    const w=Math.round(width*dpi),h=Math.round(height*dpi);
    if(w===canvas.width&&h===canvas.height&&sx===w/400)return;
    canvas.width=w;canvas.height=h;
    sx=canvas.width/400;sy=canvas.height/500;ctx.setTransform(sx,0,0,sy,0,0);
  }
- function sprite(n,x,y,w,flip=false,lean=0){
-   const sheet=n>=4&&n<=12?band:atlas;
-   if(!sheet.naturalWidth)return;
-   let [l,t,a,b]=crop[n],h=w*b/a*sx/sy;
-   ctx.save();ctx.translate(x,y);ctx.rotate(lean);if(flip)ctx.scale(-1,1);
-   ctx.drawImage(sheet,l,t,a,b,-w/2,-h,w,h);ctx.restore();
+ // Build one small atlas per unit. Legs are jointed and rendered once per
+ // pose, so a moving group costs one texture draw per fighter per frame.
+ const poses=new Map(),frames=12;
+ // hip height, left and right hip, leg width, boot, knee, sole, stride
+ const rigs={
+   4:[.764,.40,.60,.115,'#643e2a','#996039','#352328',22],
+   5:[.724,.34,.65,.216,'#625c61','#999190','#373339',21],
+   6:[.873,.38,.61,.112,'#503324','#855e43','#292039',22],
+   7:[.787,.42,.626,.124,'#4e3428','#865a38','#2e1d18',20],
+   8:[.712,.20,.63,.115,'#5b3324','#825036','#332224',34],
+   9:[.872,.39,.61,.113,'#71452c','#9e6d44','#452318',21],
+   10:[.806,.39,.65,.147,'#616d84','#abbcd1','#353e52',22]
+ };
+ function stepPose(p,n,t){
+   const [hip,a,b,width,boot,knee,sole]=rigs[n],boar=n===8;
+   const stone=n===5,legs=boar?4:2;
+   p.lineCap='round';p.lineJoin='round';
+   for(let j=legs-1;j>=0;j--){
+     const front=j%2,far=j>=2;
+     const beat=t+(front?Math.PI:0)+(far?Math.PI*.78:0);
+     const lift=Math.max(0,Math.sin(beat)),swing=Math.cos(beat);
+     const x=(front?b:a)+(far?.112:0);
+     const footX=x+swing*(boar?.136:stone?.056:.078);
+     const footY=.954-lift*(boar?.123:stone?.088:.115)-(far?.048:0);
+     const kneeX=x+(footX-x)*.47+lift*(boar&&!front?-.056:.046);
+     const kneeY=(hip+footY)/2-.025;
+     p.strokeStyle=far?sole:boot;p.lineWidth=width*.83;
+     p.beginPath();p.moveTo(x,hip-.06);p.lineTo(kneeX,kneeY);p.lineTo(footX,footY-.028);p.stroke();
+     if(!far){
+       p.strokeStyle=knee;p.lineWidth=width*.6;p.beginPath();
+       p.moveTo(kneeX,kneeY-.038);p.lineTo(kneeX,kneeY-.006);p.stroke();
+     }
+     p.fillStyle=sole;p.fillRect(footX-width*.5,footY-.032,width*1.17,.038);
+     p.fillStyle=far?sole:boot;
+     p.beginPath();p.ellipse(footX+width*.08,footY-.034,width*.59,.043,0,0,tau);p.fill();
+     p.fillStyle=far?boot:knee;p.fillRect(footX-width*.32,footY-.063,width*.6,.016);
+   }
+ }
+ function cache(n){
+   if(poses.has(n))return poses.get(n);
+   const img=n>=16?posts:n>=4&&n<=12?band:atlas;
+   if(!img.naturalWidth)return null;
+   const [l,t,w,h]=crop[n],rig=rigs[n],count=rig&&!reduce?frames+1:1;
+   const size=n<4?144:96,high=Math.ceil(size*h/w);
+   const tile=document.createElement('canvas');tile.width=size*count;tile.height=high;
+   const p=tile.getContext('2d');
+   p.imageSmoothingQuality='high';
+   for(let k=0;k<count;k++){
+     p.save();p.translate(k*size,0);p.scale(size,high);
+     if(k)stepPose(p,n,(k-1)*tau/frames);
+     const ratio=k?rig[0]+.018:1;
+     p.drawImage(img,l,t,w,h*ratio,0,0,1,ratio);
+     p.restore();
+   }
+   const entry={tile,size,high};poses.set(n,entry);return entry;
+ }
+ function warm(img,ids){
+   const warmOne=()=>{cache(ids.shift());if(ids.length)requestAnimationFrame(warmOne)};
+   if(img.naturalWidth)warmOne();else img.addEventListener('load',warmOne,{once:true});
+ }
+ warm(band,[4,5,6,7,8,9,10,11,12]);warm(atlas,[0,1,2,3,13,14]);warm(posts,[16,17]);
+ function sprite(n,x,y,w,flip=false,lean=0,frame=0){
+   const source=cache(n);if(!source)return;
+   const {tile,size,high}=source,h=w*crop[n][3]/crop[n][2]*sx/sy;
+   if(!flip&&!lean){ctx.drawImage(tile,frame*size,0,size,high,x-w/2,y-h,w,h);return}
+   ctx.save();ctx.translate(x,y);if(lean)ctx.rotate(lean);if(flip)ctx.scale(-1,1);
+   ctx.drawImage(tile,frame*size,0,size,high,-w/2,-h,w,h);ctx.restore();
  }
  function oval(x,y,w,h,fill,line=null,thick=1.5){
    ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,tau);
@@ -80,6 +143,11 @@ const Arena=(()=>{
      ctx.beginPath();ctx.moveTo(a-4,y+h/2);ctx.lineTo(a,y-1.6);ctx.lineTo(a+w,y-1.6);ctx.lineTo(a+w+4,y+h/2);
      ctx.lineTo(a+w,y+h+1.6);ctx.lineTo(a,y+h+1.6);ctx.closePath();ctx.fill();ctx.stroke();
    }else ctx.fillRect(a-1,y-1,w+2,h+2);
+   if(u.building){
+     const left=Math.max(0,(u.expires-displayTick)/Vale.cards[u.card].life);
+     ctx.fillStyle='#132133';ctx.fillRect(a-1,y+h+1,w+2,3);
+     ctx.fillStyle='#ffdc84';ctx.fillRect(a,y+h+1.5,w*left,1.8);
+   }
    const elapsed=displayTick-u.hit;
    if(elapsed<9&&u.previous>u.hp){
      ctx.fillStyle='#f9cb84';ctx.fillRect(a,y,b+(u.previous-u.hp)*w/u.max*(1-Math.max(0,elapsed-3)/6),h);
@@ -105,27 +173,32 @@ const Arena=(()=>{
      oval(x,y,34,13,'#261e19a8');sprite(14,x,y+12,57);return;
    }
    const aerial=u.card===9||u.card===10;
-   let bob=tower||reduce?0:aerial?Math.sin(phase*6+u.id)*3-6:Math.sin(tween(u.prevWalk,u.walk)*.34)*1.6;
+   const walking=!reduce&&rigs[id]&&u.walk>u.prevWalk&&!u.ice;
+   const cycle=walking?tween(u.prevWalk,u.walk)/rigs[id][7]+u.id*.37:0;
+   const pose=walking?1+Math.floor(cycle*frames)%frames:0;
+   const tilt=walking?Math.sin(cycle*tau)*(id===5?.048:.036):0;
+   const bob=aerial&&!reduce?Math.sin(phase*6+u.id)*3-6:
+     walking?-Math.abs(Math.sin(cycle*tau))*(id===8?3.3:2.1):0;
    const dt=displayTick-u.attack;
    let kick=dt>=6||reduce?0:Math.sin(Math.PI*(dt+1)/7),punch=u.hit+3>displayTick;
    const ground=y+(tower?(u.main?31:23):12);
    let w=body*(1+kick*.03),h=crop[id][3]/crop[id][2]*sx/sy;
    if(tower)w=Math.min(w,(ground-6)/h);
    const top=ground-w*h;
-   oval(x+3,ground-1,body*.55,body*.16,'#080c1891');
+   if(!compact)oval(x+3,ground-1,body*.55,body*.16,'#080c1891');
    oval(x,ground-3,body*.41,body*.09,'#080a15ae');
    if(!tower){
      oval(x,ground-3,body*.46,body*.16,enemy?'#8f172582':'#056abf8c',color,1.9);
      if(displayTick-u.born<7)w*=.54+.46*(displayTick-u.born)/7;
    }
    let dx=0,dy=0;
-   if(kick&&!tower){
+   if(kick&&!tower&&!u.building){
      let len=Math.hypot(u.strikeX,u.strikeY)||1;
      const push=kick*(Vale.cards[u.card].reach<15?8:3);
      dx=push*u.strikeX/len;dy=push*u.strikeY/len*(us?-1:1);
    }
-   sprite(id,x+dx,ground+bob+dy-(tower?kick*1.8:0),w,!tower&&u.dx<0,punch&&!reduce?.045:tower?0:bob*.015+kick*u.dx*.05);
-   if(tower&&u.hp<u.max*.47){
+   sprite(id,x+dx,ground+bob+dy-(tower?kick*1.8:0),w,!tower&&!u.building&&u.dx<0,punch&&!reduce?.045:tower||u.building?0:tilt+kick*u.dx*.05,pose);
+   if(tower&&u.hp<u.max*.47&&!compact){
      for(let j=0;j<3;j++){
        const q=(phase*1.6+j/3)%1;
        let px=x+Math.sin(j*8)*body*.22,py=ground-w*h*.48-q*22;
@@ -212,9 +285,11 @@ const Arena=(()=>{
    }
    ctx.restore();
  }
+ const units=[],labels=[];
  function draw(g,side,selection,pointer,now,alpha=1,light=false){
    if(!canvas.width||!canvas.height)return;
-   us=side;phase=now/1000;fraction=alpha;compact=light;
+   if(compact!==light){compact=light;size()}
+   us=side;phase=now/1000;fraction=alpha;
    displayTick=g.tick+Math.min(.999,alpha);ctx.clearRect(0,0,400,500);
    if(!reduce&&!compact){
      // One batched path for the snow. The lamps are part of the background.
@@ -236,7 +311,9 @@ const Arena=(()=>{
      let x=Vale.BRIDGES[g.gem],y=250+3*Math.sin(phase*4);
      glow(x,y,30,'#db6eff');oval(x,251,16,15,'#cb40ff66','#fff9c1',1.5);sprite(13,x,y+13,17);
    }
-   const units=[...g.towers,...g.units].sort((a,b)=>Y(a.y)-Y(b.y)),labels=[];
+   units.length=labels.length=0;
+   units.push(...g.towers,...g.units);
+   units.sort(us?(a,b)=>b.y-a.y:(a,b)=>a.y-b.y);
    for(let u of units)drawEntity(u,g,labels);
    for(let b of g.shots)shot(b);
    for(let f of g.fx)effect(f);
@@ -244,6 +321,7 @@ const Arena=(()=>{
    for(const {u,x,y,enemy} of labels)if(u.tower)bar(u,x,y,enemy);
    if(card&&pointer){
      const {x,y}=pointer,d=card.area||23,yes=Vale.valid(g,side,selection,x,Y(y));
+     if(card.building&&card.reach)oval(x,y,card.reach,card.reach,'#136c9422','#ffffffbb',1.25);
      oval(x,y,d,d,yes?'#00ffab44':'#ff19195c',yes?'#f7ffcc':'#ff6a6a',2.4);
      if(!card.spell){ctx.globalAlpha=.74;sprite(card.art,x,y+10,card.size,x>200);ctx.globalAlpha=1}
      else oval(x,y,5,5,'#fff');

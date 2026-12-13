@@ -18,21 +18,39 @@ const Match=(()=>{
  function replay(room){
    const decks=[room.a,room.b].map(p=>Vale.parseDeck(p.deck));
    let state=Vale.create(...decks),log=[],idx=0;
-   function reset(){state=Vale.create(...decks);idx=0}
+   // Every snapshot precedes the commands for its tick. A late move normally
+   // needs only a fraction of a second of replay, even near the end of a duel.
+   const checkpoints=[];
+   function rollback(tick){
+     while(checkpoints.length&&checkpoints[checkpoints.length-1].tick>tick)checkpoints.pop();
+     const save=checkpoints[checkpoints.length-1];
+     if(save){state=structuredClone(save.state);idx=save.idx}
+     else{state=Vale.create(...decks);idx=0}
+   }
+   function same(a,b){
+     return a&&b&&a.key===b.key&&a.s===b.s&&a.tick===b.tick&&a.card===b.card&&a.x===b.x&&a.y===b.y;
+   }
    return {
      sync(value){
-       let next=timeline(value);
-       if(JSON.stringify(next.slice(0,idx))!==JSON.stringify(log.slice(0,idx))||next[idx]?.tick<state.tick)reset();
+       const next=timeline(value);
+       let i=0;
+       while(i<idx&&same(log[i],next[i]))i++;
+       const change=Math.min(log[i]?.tick??Infinity,next[i]?.tick??Infinity);
+       if(change<state.tick)rollback(change);
        log=next;
      },
      at(ms){
        const end=Math.min(Vale.TIME,Math.max(0,Math.floor((ms-BUFFER)/TICK)));
-       if(end<state.tick)reset();
+       if(end<state.tick)rollback(end);
        while(state.tick<end&&state.winner===null){
          while(idx<log.length&&log[idx].tick<=state.tick){
            const m=log[idx++];Vale.play(state,m.s,m.card,m.x,m.y);
          }
          Vale.step(state);
+         if(state.tick%20===0&&end-state.tick<100&&typeof structuredClone==='function'){
+           checkpoints.push({tick:state.tick,idx,state:structuredClone(state)});
+           if(checkpoints.length>6)checkpoints.shift();
+         }
        }
        return state;
      }
