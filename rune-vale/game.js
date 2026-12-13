@@ -150,6 +150,7 @@ function updateTasks(){
   $('chest').dataset.taken=data.claimed;
   $('tripMeter').textContent=data.stage===3?'✓':data.stage+'/3';
   const face=data.face;
+  club?.face(face);
   $('portrait').style.cssText='--x:'+(face%4)*100/3+'%;--y:'+Math.floor(face/4)*100/3+'%;--hue:'+hues[face];
 }
 const themes=['Долина','Сияние','Цитадель'];
@@ -238,7 +239,7 @@ function quests(){
   $('listEvents').onclick=events;
 }
 function refreshHome(){
-  updateTasks();
+  onlineFriends();updateTasks();
   const n=rankIndex(prefs.cups),[title,start]=ranks[n],goal=ranks[n+1]?.[1];
   $('cups').textContent=prefs.cups;
   $('alias').textContent=Vault.user?prefs.alias:'Гость';
@@ -353,13 +354,15 @@ async function leaderboard(){
       if(!box.isConnected)return;
       for(const row of data.slice(0,25)){
         cursor=row;
-        const line=document.createElement('div');line.className='rankRow'+(Vault.user?.uid===row.uid?' mine':'');
+        const add=Vault.user&&Vault.user.uid!==row.uid;
+        const line=document.createElement(add?'button':'div');line.className='rankRow'+(Vault.user?.uid===row.uid?' mine':'');
+        if(add)line.onclick=()=>contacts(row);
         for(const v of [(++index)+'. '+row.alias,row.played,row.wins,row.best,row.cups]){
           const cell=document.createElement('span');cell.textContent=v;line.appendChild(cell);
         }
         box.appendChild(line);
       }
-      note.textContent=index?'Серия — лучший результат подряд.':'Пока нет участников. Стань первым в рейтинге.';
+      note.textContent=index?(Vault.user?'Коснись ника, чтобы добавить игрока в друзья.':'Серия — лучший результат подряд.'):'Пока нет участников. Стань первым в рейтинге.';
       more.textContent='Показать ещё';more.hidden=data.length<=25;
     }catch{note.textContent='Рейтинг недоступен. Проверь интернет.';more.textContent='Повторить';more.hidden=false}
   }
@@ -389,7 +392,7 @@ function collection(){
     let avg=deck.reduce((a,i)=>a+cards[i].cost,0)/8;
     $('book').innerHTML='<div class="deckHead"><b>В бою · 8/8</b><span>В среднем '+avg.toFixed(1).replace('.',',')+' маны</span></div>'+grid(0,8)+
       '<div class="deckHead"><b>В запасе</b><span>'+ (cards.length-8) +' карт</span></div>'+grid(8,all.length);
-    $('detail').innerHTML='<h3>Командир и Валькирия</h3><p>Командир усиливает союзников, а Валькирия бьёт по кругу. Для замены выбери бойца и коснись карты в колоде.</p>';
+    $('detail').innerHTML='<h3>Урон по площади</h3><p>Маг, Дракон, Валькирия, Голем и Рыцарь задевают несколько врагов. Для замены выбери бойца и коснись карты в колоде.</p>';
     $('book').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{
       if(selected===i){selected=-1;refresh();return}
       if(selected>=0&&(i<8||selected<8)){
@@ -399,7 +402,7 @@ function collection(){
       selected=i;Sound.sample(cards[all[i]].sound||'in'+all[i],.8);
       $('book').querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b===el));
       let c=cards[all[i]];
-      $('detail').innerHTML='<h3>'+c.name+' · '+(c.spell?'Заклинание':(c.building?'Здание · ':'')+c.hp+' ОЗ'+(c.n>1?' × '+c.n:''))+(c.damage?' · Урон '+c.damage:'')+'</h3><p>'+c.desc+'</p><p><b>Коснись '+(i<8?'другой карты':'карты в боевой колоде')+' для замены.</b></p>';
+      $('detail').innerHTML='<h3>'+c.name+' · '+(c.spell?'Заклинание':(c.building?'Здание · ':'')+c.hp+' ОЗ'+(c.n>1?' × '+c.n:''))+(c.damage?' · Урон '+c.damage:'')+'</h3><p>'+((c.shock||c.splash||c.sweep)?'<b>По площади · радиус '+(c.shock||c.splash||c.sweep)+'</b><br>':'')+c.desc+'</p><p><b>Коснись '+(i<8?'другой карты':'карты в боевой колоде')+' для замены.</b></p>';
     });
   }
   refresh();
@@ -410,9 +413,118 @@ function cancelRoom(){
   attempt++;Online.leave();close();
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
 }
+let club=null,noticeKey='';
+function onlineFriends(){
+  if((club?.uid||'')!==localPlayer()){
+    club?.stop();club=null;noticeKey='';
+    if(Vault.user)club=socialFor(Vault.user,refreshFriends);
+    refreshFriends();
+  }
+  club?.face(Season.load(localPlayer()).face);
+}
+function refreshFriends(error){
+  if(error){if(mode==='menu')toast(error);return}
+  const all=club?[...club.people.values()]:[];
+  const incoming=all.filter(p=>p.state==='in');
+  const calls=club?[...club.calls].filter(([,c])=>club.people.get(c.from)?.state==='friends'):[];
+  const count=incoming.length+calls.length;
+  $('alerts').hidden=!count;$('alerts').textContent=calls.length?'⚔':count;
+  $('socialBtn').setAttribute('aria-label',count?'Друзья · Входящих '+count:'Друзья');
+  const person=calls.length?club.people.get(calls[0][1].from):incoming[0];
+  const key=calls[0]?.[0]||person?.uid||'';
+  if(!key)noticeKey='';
+  if(key&&key!==noticeKey&&person?.alias&&mode==='menu'&&$('overlay').hidden){
+    noticeKey=key;Sound.sample('gem',.55);
+    toast(person.alias+(calls.length?' вызывает на дуэль! Открой «Друзья».':' хочет дружить. Открой «Друзья».'));
+  }
+  if(!$('roster')||!club)return;
+  const list=$('roster');list.replaceChildren();
+  for(const [code,c] of calls)friendRow(list,club.people.get(c.from),code);
+  for(const state of ['in','friends','sent'])for(const p of all){
+    if(p.state===state&&!calls.some(([,c])=>c.from===p.uid))friendRow(list,p);
+  }
+  if(!all.length)list.innerHTML='<p>Введи точный ник друга или выбери игрока в рейтинге.</p>';
+}
+function friendRow(list,p,code){
+  const row=document.createElement('div'),id=p.uid,service=club;
+  row.className='contact'+(code?' challenge':'');
+  const caption=code?'Вызов на дуэль':p.state==='sent'?'Заявка отправлена':p.state==='in'?'Заявка в друзья':p.cups+' кубков';
+  row.innerHTML=pic(p.face??12)+'<span><b></b><small>'+caption+'</small></span>';
+  row.querySelector('b').textContent=p.alias||'…';
+  const button=(label,fn,minor=false)=>{
+    const el=document.createElement('button');el.className=minor?'minor':'';
+    el.textContent=label;
+    el.onclick=async()=>{
+      if(service!==club)return;
+      el.disabled=true;
+      try{await fn()}catch{toast('Не удалось выполнить действие. Проверь подключение.')}
+      finally{el.disabled=false}
+    };
+    row.appendChild(el);
+  };
+  if(code){
+    button('Принять',()=>link(code,null,true));
+    button('Отклонить',()=>club.decline(code),true);
+  }else if(p.state==='friends'){
+    button('Вызвать',()=>link('',p));
+    button('Удалить',()=>{
+      modal('Удалить друга?','<p id="removeName"></p>'+action('unfriend','Удалить')+action('stay','Отмена',''),contacts);
+      $('removeName').textContent=p.alias;
+      $('stay').onclick=contacts;
+      $('unfriend').onclick=async()=>{
+        try{await service.change(id,null);if($('unfriend'))contacts()}catch{toast('Ошибка удаления')}
+      };
+    },true);
+  }else if(p.state){
+    if(p.state==='in')button('Принять',()=>club.change(id,'friends'));
+    button(p.state==='sent'?'Отозвать':'Отклонить',()=>club.change(id,null),true);
+  }else button('Добавить',async()=>{
+    await service.change(id,'sent');
+    if($('matches'))$('matches').replaceChildren();
+    toast('Заявка отправлена');
+  });
+  list.appendChild(row);
+}
+function contacts(candidate){
+  if(!club){
+    modal('Друзья','<div class="socialHero">'+icon('friends')+'</div><h3>Играй со своими</h3>'+
+      '<p>Войди по нику, чтобы добавить друзей и вызывать их на дуэль без кода.</p>'+
+      action('socialLogin','Войти')+action('socialNew','Регистрация','green')+action('socialCode','Играть по коду',''));
+    $('socialLogin').onclick=()=>authForm();$('socialNew').onclick=()=>authForm('create');
+    $('socialCode').onclick=()=>friends();return;
+  }
+  modal('Друзья','<form id="lookup"><input id="friendNick" aria-label="Ник друга" required minlength="3" maxlength="14" placeholder="Точный ник друга" autocomplete="off" autocapitalize="off" spellcheck="false"><button>Найти</button></form>'+
+    '<div id="matches"></div><div id="roster"></div><p class="localNote">Вызов действует 90 секунд. Друг увидит его в открытой игре.</p>'+action('pickRank','Открыть рейтинг','green'));
+  const box=$('matches'),form=$('lookup'),service=club;
+  function show(results){
+    box.replaceChildren();
+    if(!results.length){box.innerHTML='<p>Игрок не найден. Проверь регистр букв.</p>';return}
+    for(const p of results){
+      if(service.people.has(p.uid)){box.innerHTML='<p>Игрок уже в списке ниже.</p>';continue}
+      friendRow(box,p);
+    }
+  }
+  if(candidate?.uid)show([candidate]);
+  $('pickRank').onclick=leaderboard;
+  let seq=0;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const name=$('friendNick').value.trim(),attempt=++seq;
+    if(!Vault.valid(name)){toast('Проверь ник друга');return}
+    if(name===prefs.alias){toast('Это твой ник');return}
+    box.textContent='Поиск…';
+    try{
+      const data=await service.find(name);
+      if(box.isConnected&&attempt===seq)show(data);
+    }catch{box.textContent='Поиск недоступен. Проверь сеть.'}
+  };
+  refreshFriends();
+}
 function friends(input=''){
-  modal('Дуэль с другом','<p>Пригласи одного друга в закрытую комнату. Регистрация не нужна.</p>'+action('make','Создать комнату')+
+  modal('Дуэль с другом',action('inviteDirect',icon('friends')+' Вызвать друга')+
+    '<p>Для игры без регистрации создай комнату или введи код.</p>'+action('make','Создать комнату','green')+
     '<hr><p>Уже есть приглашение?</p><form id="joining"><input id="joinCode" placeholder="Код комнаты" maxlength="14" aria-label="Код комнаты" autocomplete="off" autocapitalize="characters" spellcheck="false">'+action('join','Войти по коду','green')+'</form>',cancelRoom);
+  $('inviteDirect').onclick=()=>contacts();
   $('joinCode').value=input;
   $('make').onclick=()=>link('');
   $('joining').onsubmit=e=>{
@@ -421,7 +533,7 @@ function friends(input=''){
     link(code);
   };
 }
-async function link(code){
+async function link(code,target=null,accepting=false){
   const turn=++attempt;
   modal('Подключение','<p>Открываем арену…</p>'+action('cancel','Отмена',''),cancelRoom);
   $('cancel').onclick=cancelRoom;
@@ -429,7 +541,13 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=6.6#'+key;
+        if(target){
+          modal('Вызов отправлен','<div class="socialHero">'+pic(target.face)+'</div><h3 id="waitingNick"></h3><p>Ждём ответа до 90 секунд. Бой начнётся автоматически.</p>'+action('retract','Отозвать вызов',''),cancelRoom);
+          $('waitingNick').textContent=target.alias;
+          $('retract').onclick=()=>{cancelRoom();contacts()};
+          return;
+        }
+        let url=location.origin+location.pathname+'?v=6.7#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -440,15 +558,19 @@ async function link(code){
         };
       },
       ready(room,s){if(turn===attempt)start(room,s)},
+      declined(){if(turn===attempt){cancelRoom();contacts();toast('Друг отклонил вызов')}},
       disconnect(){
         if(turn!==attempt||mode==='done')return;
         if(net&&g?.winner!==null){finish();return}
+        if(!net&&target){cancelRoom();contacts();toast('Время ожидания истекло');return}
         lost(net?'Второй игрок вышел или потерял связь.':'Срок ожидания истёк или комната закрыта.');
       }
-    });
+    },{user:Vault.user,face:Season.load(localPlayer()).face,target:target?.uid});
   }catch(e){
     if(turn!==attempt)return;
-    cancelRoom();friends(code);
+    cancelRoom();
+    if(target||accepting){contacts();toast(accepting?'Вызов уже недоступен':'Не удалось отправить вызов');return}
+    friends(code);
     toast(e.message==='timeout'?'Превышено время ожидания. Проверь сеть.':code?'Не удалось войти. Проверь код и доступность комнаты.':'Не удалось создать комнату. Проверь подключение.');
   }
 }
@@ -469,9 +591,9 @@ function start(room=null,s=0,event='',journey=null){
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
   worstRate=Infinity;longest=peakUnits=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
-  const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[battleLevel];
+  const rival=room?{name:Vault.valid(room.peer.alias||"")?room.peer.alias:'Гость',rank:'Дуэль 1 на 1',pic:room.peer.face??12}:bots[battleLevel];
   const eventName=trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
-  $('opponent').innerHTML=pic(rival.pic)+'<span>'+rival.name+'<small>'+(eventName||rival.rank)+'</small></span>';
+  $('opponent').innerHTML=pic(rival.pic)+'<span><b>'+rival.name+'</b><small>'+(eventName||rival.rank)+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
   $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');
   $('count').hidden=true;$('hint').hidden=true;
@@ -732,7 +854,7 @@ new ResizeObserver(()=>{boardRect=null;if(g){Arena.size(light,underLoad);if(mode
 function change(d){prefs.level=(prefs.level+d+3)%3;Sound.sample('pick');save();rival()}
 $('chest').onclick=()=>treasure();$('trip').onclick=campaign;
 $('events').onclick=events;$('quests').onclick=quests;
-$('fight').onclick=()=>start();$('friendsBtn').onclick=()=>friends();$('deckBtn').onclick=collection;
+$('fight').onclick=()=>start();$('friendsBtn').onclick=()=>friends();$('socialBtn').onclick=()=>contacts();$('deckBtn').onclick=collection;
 $('profile').onclick=profile;$('prev').onclick=()=>change(-1);$('next').onclick=$('rival').onclick=()=>change(1);
 $('stop').onclick=pause;$('help').onclick=help;
 $('sparks').innerHTML=Array.from({length:21},(_,i)=>'<b style="--p:'+((i*37)%99)+'%;--d:-'+(i*.83)+'s"></b>').join('');

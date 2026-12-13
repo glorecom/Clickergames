@@ -51,3 +51,20 @@ const peer=Match.replay(snap);live.sync(snap);peer.sync(snap);
 assert.deepEqual(live.at(7900),peer.at(7900));
 assert.equal(peer.at(7900).serial,12);
 console.log('Commander, Valkyrie, both orientations, saves, delayed duel and rules OK');
+for(const side of [0,1])for(const id of [1,8]){
+  const g=V.create(deck,deck),y=V.orient(320,side),other=1-side;
+  const striker=recruit(g,side,id,104,y);
+  const target=recruit(g,other,id===1?12:8,104,V.orient(188,side));
+  target.y=V.orient(290,side);target.cd=20;
+  const extra=recruit(g,other,8,129,V.orient(188,side));
+  const far=recruit(g,other,8,170,V.orient(188,side));
+  const ally=recruit(g,side,8,99,y);
+  for(const u of [extra,far,ally]){u.y=target.y;u.cd=20}
+  V.step(g);
+  assert.equal(target.hp,target.max-V.cards[id].damage);
+  assert.equal(extra.hp,extra.max-(id===1?54:59));
+  assert.equal(far.hp,far.max);assert.equal(ally.hp,ally.max);
+  assert.equal(striker.hp,striker.max);
+  assert(g.fx.some(f=>f.type==='splash'&&f.card===id));
+}
+console.log('Golem and Knight splash, single primary hit, sides, allies and distance OK');

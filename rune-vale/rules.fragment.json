@@ -17,10 +17,19 @@
         },
         "$other": {
           ".validate": false
+        },
+        "alias": {
+          ".validate": "newData.isString() && ((auth.token.firebase.sign_in_provider === 'anonymous' && newData.val() === 'Гость') || newData.val() === root.child('runeValeRanks').child(auth.uid).child('alias').val())"
+        },
+        "face": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15 && newData.val() % 1 === 0"
+        },
+        "v": {
+          ".validate": "newData.val() === 67"
         }
       },
       "b": {
-        ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('a').exists() && data.parent().child('a/uid').val() !== auth.uid && data.parent().child('born').val() > now - 900000",
+        ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('a').exists() && data.parent().child('a/uid').val() !== auth.uid && data.parent().child('born').val() > now - 900000 && newData.child('v').val() === data.parent().child('a/v').val() && (!data.parent().child('target').exists() || (data.parent().child('target').val() === auth.uid && root.child('runeValeCalls').child(auth.uid).child($code).child('from').val() === data.parent().child('a/uid').val() && root.child('runeValeCalls').child(auth.uid).child($code).child('ts').val() > now - 90000 && root.child('runeValeFriends').child(auth.uid).child(data.parent().child('a/uid').val()).val() === 'friends'))",
         ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9abcdef]{8}$/)",
         "uid": {
           ".validate": true
@@ -30,6 +39,15 @@
         },
         "$other": {
           ".validate": false
+        },
+        "alias": {
+          ".validate": "newData.isString() && ((auth.token.firebase.sign_in_provider === 'anonymous' && newData.val() === 'Гость') || newData.val() === root.child('runeValeRanks').child(auth.uid).child('alias').val())"
+        },
+        "face": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15 && newData.val() % 1 === 0"
+        },
+        "v": {
+          ".validate": "newData.val() === 67"
         }
       },
       "start": {
@@ -59,6 +77,9 @@
       },
       "$other": {
         ".validate": false
+      },
+      "target": {
+        ".validate": "newData.isString() && root.child('runeValeFriends').child(auth.uid).child(newData.val()).val() === 'friends'"
       }
     }
   },
@@ -102,7 +123,8 @@
   "runeValeRanks": {
     ".read": true,
     ".indexOn": [
-      "cups"
+      "cups",
+      "alias"
     ],
     "$uid": {
       ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
@@ -124,6 +146,41 @@
       },
       "$other": {
         ".validate": false
+      }
+    }
+  },
+  "runeValeFriends": {
+    "$uid": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && auth.uid === $uid",
+      "$peer": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && $uid !== $peer && (auth.uid === $uid || auth.uid === $peer) && (newData.exists() || newData.parent().parent().child($peer).child($uid).val() === null)",
+        ".validate": "root.child('runeValeRanks').child($uid).exists() && root.child('runeValeRanks').child($peer).exists() && ((!data.exists() && ((auth.uid === $uid && newData.val() === 'sent' && newData.parent().parent().child($peer).child($uid).val() === 'in') || (auth.uid === $peer && newData.val() === 'in' && newData.parent().parent().child($peer).child($uid).val() === 'sent'))) || (newData.val() === 'friends' && newData.parent().parent().child($peer).child($uid).val() === 'friends' && ((auth.uid === $uid && data.val() === 'in') || (auth.uid === $peer && data.val() === 'sent'))))"
+      }
+    }
+  },
+  "runeValeFaces": {
+    "$uid": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && (auth.uid === $uid || root.child('runeValeFriends').child(auth.uid).child($uid).exists())",
+      ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && auth.uid === $uid",
+      ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15 && newData.val() % 1 === 0"
+    }
+  },
+  "runeValeCalls": {
+    "$uid": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && auth.uid === $uid",
+      "$code": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider === 'password' && root.child('runeVale').child($code).child('a/uid').val() === auth.uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider === 'password' && ((!newData.exists() && (auth.uid === $uid || data.child('from').val() === auth.uid || root.child('runeVale').child($code).child('a/uid').val() === auth.uid)) || (!data.exists() && root.child('runeVale').child($code).child('a/uid').val() === auth.uid && root.child('runeVale').child($code).child('target').val() === $uid && root.child('runeVale').child($code).child('born').val() > now - 15000 && !root.child('runeVale').child($code).child('b').exists() && root.child('runeValeFriends').child(auth.uid).child($uid).val() === 'friends'))",
+        ".validate": "newData.hasChildren(['from','ts'])",
+        "from": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "ts": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

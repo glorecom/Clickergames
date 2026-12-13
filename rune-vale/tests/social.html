@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><title>Run the Glore · Проверка дуэли</title>
+<button>Проверить дуэль и удалить оба тестовых профиля</button><pre></pre>
+<script src="../config.js"></script><script src="../battle.js?v=6.7"></script><script src="../duel.js?v=6.7"></script>
+<script type="module">
+const btn=document.querySelector('button'),log=x=>document.querySelector('pre').textContent+=x+'\n';
+const check=(v,name)=>{if(!v)throw Error(name);log(name+' OK')};
+const until=async(fn,label)=>{for(let i=0;i<120;i++){if(fn())return;await new Promise(r=>setTimeout(r,100))}throw Error(label)};
+btn.onclick=async()=>{
+ btn.disabled=true;
+ const [a,b,d]=await Promise.all(['app','auth','database'].map(m=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-'+m+'.js')));
+ const users=[];
+ async function make(i){
+   const app=a.initializeApp(RUNE_FIREBASE,'rv-check-'+i),auth=b.initializeAuth(app,{persistence:b.inMemoryPersistence}),db=d.getDatabase(app);
+   const name='QA'+crypto.randomUUID().slice(0,8),pass=crypto.randomUUID()+'x3!';
+   const {user}=await b.createUserWithEmailAndPassword(auth,name+'@rune-vale.invalid',pass);
+   const uid=user.uid,data={alias:name,cups:0,wins:0,best:0,played:0};
+   const u={uid,data,api:{auth,d,db},online:createOnline(),face:i?8:9,ref:path=>d.ref(db,path)};
+   users.push(u);
+   await d.update(d.ref(db),{['runeValeSaves/'+uid]:{...data,rev:1,deck:Vale.toString(Vale.START),level:1,run:0},['runeValeRanks/'+uid]:data});
+   u.social=socialFor(u,()=>{});u.social.face(u.face);
+   return u;
+ }
+ const deny=async(p,label)=>{let blocked=false;try{await p}catch(e){blocked=/permission/i.test(e.message)}check(blocked,label)};
+ const callbacks=u=>({wait:key=>u.key=key,ready:r=>u.room=r,disconnect:()=>u.ended=true,declined:()=>u.declined=true});
+ try{
+   const x=await make(0),y=await make(1),X=x.social,Y=y.social;
+   log('Two profiles OK');
+   check((await X.find(y.data.alias))[0]?.uid===y.uid,'Lookup');
+   await deny(d.get(x.ref('runeValeFriends/'+y.uid)),'Private friends');
+   await deny(d.get(x.ref('runeValeCalls/'+y.uid)),'Private calls');
+   await deny(X.change(y.uid,'friends'),'Consent required');
+   await X.change(y.uid,'sent');
+   await until(()=>Y.people.get(x.uid)?.state==='in','request delivery');
+   await deny(X.change(y.uid,'friends'),'No self acceptance');
+   await Y.change(x.uid,'friends');
+   await until(()=>X.people.get(y.uid)?.state==='friends'&&X.people.get(y.uid)?.face===y.face&&Y.people.get(x.uid)?.alias===x.data.alias,'friends');
+   log('Mutual friendship, avatar & nickname OK');
+   const call=async()=>{
+     await x.online.join('',Vale.START,callbacks(x),{user:x,face:x.face,target:y.uid});
+     await until(()=>Y.calls.get(x.key)?.from===x.uid,'call delivery');
+   };
+   await call();await Y.decline(x.key);await until(()=>x.declined,'decline');await x.online.leave();log('Decline OK');
+   await call();
+   await y.online.join(x.key,Vale.START,callbacks(y),{user:y,face:y.face});
+   await until(()=>x.room&&y.room&&!Y.calls.size,'direct duel');
+   check(x.room.peer.alias===y.data.alias&&y.room.peer.alias===x.data.alias&&x.room.peer.face===y.face&&y.room.peer.face===x.face,'Both duel headers');
+   await until(()=>x.room.clock()>100,'countdown');
+   await x.room.send(Vale.START[0],110,315);
+   await until(()=>y.room.engine.at(2000).players[0].used===1,'move');
+   check(x.room.engine.at(2000).players[0].used===1,'Duel sync');
+   await y.online.leave();await x.online.leave();
+   await X.change(y.uid,null);await until(()=>!Y.people.size,'remove');
+   log('Unfriend OK');
+ }catch(e){log('FAIL '+(e.code||e.message))}
+ finally{
+   for(const u of users){u.social?.stop();await u.online.leave().catch(()=>{})}
+   if(users.length===2)await users[0].social?.change(users[1].uid,null).catch(()=>{});
+   for(const u of users){
+     const {db,auth}=u.api;
+     if(auth.currentUser?.uid!==u.uid)throw Error('wrong test profile');
+     const remove={};
+     for(const k of ['runeValeFaces','runeValeSaves','runeValeRanks'])remove[k+'/'+u.uid]=null;
+     await d.update(d.ref(db),remove);
+     await b.deleteUser(auth.currentUser);
+     log('Test profile removed');
+   }
+   log('Done');
+ }
+};
+</script>

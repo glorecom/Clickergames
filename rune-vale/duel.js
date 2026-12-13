@@ -59,7 +59,69 @@ const Match=(()=>{
  return {INTRO,BUFFER,replay};
 })();
 if(typeof module!=='undefined')module.exports=Match;
-const Online=(()=>{
+// A separate subscription for each signed-in profile. The two halves of a
+// friendship must change together. Only the recipient may accept a request.
+function socialFor({uid,api:{db,d}},notify){
+ const ref=k=>d.ref(db,k),mine='runeValeFriends/'+uid,inbox='runeValeCalls/'+uid;
+ const people=new Map(),calls=new Map(),stops=[];
+ let delta=0,closed=false,expiry,face;
+ const emit=()=>{if(!closed)notify()};
+ function expire(){
+   clearTimeout(expiry);
+   let next=Infinity;
+   for(const [key,c] of calls){
+     const ms=c.ts+90000-Date.now()-delta;
+     if(ms<=0)calls.delete(key);
+     else next=Math.min(next,ms);
+   }
+   if(next<Infinity)expiry=setTimeout(expire,next+10);
+   emit();
+ }
+ function watch(path,fn){
+   stops.push(d.onValue(ref(path),snap=>{if(!closed)fn(snap.val())},()=>{if(!closed)notify('Нет доступа к друзьям')}));
+ }
+ watch('.info/serverTimeOffset',n=>{delta=n||0;expire()});
+ watch(inbox,value=>{
+   calls.clear();
+   for(const [key,c] of Object.entries(value||{}))calls.set(key,c);
+   expire();
+ });
+ watch(mine,value=>{
+   const states=value||{};
+   for(const [id,p] of people)if(!states[id]){p.stop();people.delete(id)}
+   for(const [id,state] of Object.entries(states)){
+     if(people.has(id)){people.get(id).state=state;continue}
+     const p={uid:id,state,alias:'',face:12,cups:0};
+     people.set(id,p);
+     const rank=d.onValue(ref('runeValeRanks/'+id),snap=>{
+       const data=snap.val();
+       p.alias=data?.alias||'Игрок';p.cups=data?.cups||0;emit();
+     },()=>{});
+     const avatar=d.onValue(ref('runeValeFaces/'+id),snap=>{p.face=snap.val()??12;emit()},()=>{});
+     p.stop=()=>{rank();avatar()};
+   }
+   emit();
+ });
+ return {
+   uid,people,calls,
+   face(n){
+     if(face===n)return;
+     face=n;d.set(ref('runeValeFaces/'+uid),n).catch(()=>{face=undefined});
+   },
+   async find(name){
+     const list=[];
+     const result=await d.get(d.query(ref('runeValeRanks'),d.orderByChild('alias'),d.equalTo(name),d.limitToFirst(10)));
+     result.forEach(s=>{if(s.key!==uid)list.push({uid:s.key,alias:s.val().alias,cups:s.val().cups})});
+     return list;
+   },
+   change(id,state){
+     return d.update(ref('runeValeFriends'),{[uid+'/'+id]:state,[id+'/'+uid]:state==='sent'?'in':state});
+   },
+   decline(key){return d.remove(ref(inbox+'/'+key))},
+   stop(){closed=true;clearTimeout(expiry);stops.forEach(fn=>fn());people.forEach(p=>p.stop())}
+ };
+}
+function createOnline(){
  const letters='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
  let init,session;
  function code(){return Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>letters[b%32]).join('')}
@@ -75,29 +137,37 @@ const Online=(()=>{
    const auth=b.initializeAuth(app,{persistence:b.inMemoryPersistence});
    const id=(auth.currentUser||(await b.signInAnonymously(auth)).user).uid;
    const db=d.getDatabase(app);
+   return monitor(id,d,db);
+ }
+ function monitor(id,d,db){
    const api={id,d,db,delta:0,connected:false};
    d.onValue(d.ref(db,'.info/serverTimeOffset'),snap=>api.delta=snap.val()||0);
    d.onValue(d.ref(db,'.info/connected'),snap=>api.connected=snap.val()===true);
    return api;
  }
+ const sessions=new WeakMap();
+ function account(user){
+   if(!sessions.has(user))sessions.set(user,monitor(user.uid,user.api.d,user.api.db));
+   return sessions.get(user);
+ }
  async function leave(){
    const r=session;session=null;if(!r)return;
-   r.stop?.();clearTimeout(r.deadline);
+   r.stop?.();clearTimeout(r.deadline);r.retract?.();
    if(!r.live)return;
    try{await r.erase();await r.off?.cancel()}catch{}
  }
- async function join(input,deck,cb){
+ async function join(input,deck,cb,{user,face=12,target}={}){
    await leave();
    const host=!input,key=host?'a':'b',other=host?'b':'a',room=input||code();
    const r=session={room,host,key,seq:0};
    const active=()=>session===r;
-   const api=await limit(init??=connect().catch(e=>{init=null;throw e}));
+   const api=user?account(user):await limit(init??=connect().catch(e=>{init=null;throw e}));
    if(!active())return;
    const {id,d,db}=api,root=d.ref(db,'runeVale/'+room),path=k=>d.child(root,k);
-   const person={uid:id,deck:Vale.toString(deck)};
+   const person={uid:id,deck:Vale.toString(deck),alias:user?.data.alias||'Гость',face,v:67};
    const out=host?root:path('gone/b');
    r.erase=()=>host?d.remove(root):d.set(out,true);
-   const pending=host?d.set(root,{a:person,born:d.serverTimestamp()}):d.set(path('b'),person);
+   const pending=host?d.set(root,{a:person,born:d.serverTimestamp(),...(target?{target}:{})}):d.set(path('b'),person);
    pending.then(()=>{if(!active())r.erase().catch(()=>{})},()=>{});
    await limit(pending);
    r.live=true;
@@ -111,7 +181,20 @@ const Online=(()=>{
      await limit(d.set(path(k),{ts:d.serverTimestamp(),v:id.toString(16)+','+Math.round(x)+','+Math.round(y)}),6500);
    };
    const end=()=>{if(active())cb.disconnect()};
-   r.deadline=setTimeout(end,host?900000:20000);
+   if(host&&target){
+     const call=d.ref(db,'runeValeCalls/'+target+'/'+room),off=d.onDisconnect(call);
+     let stop;
+     r.retract=()=>{
+       r.retract=null;stop?.();
+       d.remove(call).then(()=>off.cancel()).catch(()=>{});
+     };
+     await limit(off.remove());
+     if(!active())return;
+     await limit(d.set(call,{from:id,ts:d.serverTimestamp()}));
+     if(!active())return;
+     stop=d.onValue(call,snap=>{if(!snap.exists()&&!r.engine&&active())cb.declined()},end);
+   }
+   r.deadline=setTimeout(end,host?(target?90000:900000):20000);
    if(host)cb.wait(room);
    r.stop=d.onValue(root,snap=>{
      if(!active())return;
@@ -126,6 +209,8 @@ const Online=(()=>{
        clearTimeout(r.deadline);
        r.clock=()=>Date.now()+api.delta-r.start-Match.INTRO;
        r.engine=Match.replay(val);
+       r.peer=val[other];
+       r.retract?.();
        r.connected=()=>api.connected;
        r.start=val.start;r.engine.sync(val);
        cb.ready(r,host?0:1);
@@ -135,4 +220,5 @@ const Online=(()=>{
    },end);
  }
  return {join,leave,parse};
-})();
+}
+const Online=createOnline();

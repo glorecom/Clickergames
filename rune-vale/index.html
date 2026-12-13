@@ -14,17 +14,17 @@
 <link rel="preload" as="image" href="frostcourt.svg">
 <link rel="preload" as="image" href="posts.webp">
 <link rel="preload" as="image" href="band.webp">
-<link rel="stylesheet" href="game.css?v=6.6">
+<link rel="stylesheet" href="game.css?v=6.7">
 <script defer src="gestures.js?v=6.5"></script>
-<script defer src="battle.js?v=6.5"></script>
+<script defer src="battle.js?v=6.7"></script>
 <script defer src="batch.js?v=6.5"></script>
 <script defer src="view.js?v=6.5"></script>
 <script defer src="audio.js?v=6.5"></script>
 <script defer src="config.js"></script>
-<script defer src="duel.js?v=6"></script>
+<script defer src="duel.js?v=6.7"></script>
 <script defer src="account.js?v=5"></script>
 <script defer src="events.js?v=6.6"></script>
-<script defer src="game.js?v=6.6"></script>
+<script defer src="game.js?v=6.7"></script>
 </head>
 <body>
 <div id="gameRoot">
@@ -128,7 +128,9 @@
       <span id="bounty"></span><button class="arrow" id="next" aria-label="Следующий соперник"><svg style="transform:rotate(180deg)"><use href="#back"/></svg></button>
     </div>
     <button class="big gold" id="fight"><svg><use href="#swords"/></svg>В бой</button>
-    <div class="row dock"><button id="friendsBtn" class="big green"><svg><use href="#friends"/></svg>Дуэль</button><button id="deckBtn" class="big"><svg><use href="#cards"/></svg>Колода</button><button id="leaders" class="big"><svg><use href="#prize"/></svg>Рейтинг</button></div>
+    <div class="row dock"><button id="friendsBtn" class="big green"><svg><use href="#swords"/></svg>Дуэль</button>
+      <button id="socialBtn" class="big" aria-label="Друзья"><svg><use href="#friends"/></svg>Друзья<em id="alerts" hidden></em></button>
+      <button id="deckBtn" class="big"><svg><use href="#cards"/></svg>Колода</button><button id="leaders" class="big"><svg><use href="#prize"/></svg>Рейтинг</button></div>
   </section>
 </main>
 <main id="battle" hidden>

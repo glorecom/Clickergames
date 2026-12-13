@@ -376,3 +376,28 @@ body:not(.playing) #scene[data-sky="1"]:after{
 .stop.active i:first-child{background:#ffcf61;color:#542804;border-color:#fff2ba;box-shadow:0 0 10px #ffc754}
 .stop.cleared i:first-child{background:#156151;border-color:#5cd9ac}
 .stop.cleared b{color:#8bf4d1}
+
+/* Friend requests and challenges */
+#home .dock{gap:clamp(5px,1.8vw,9px)}
+#home .dock .big{min-width:0;flex:1;padding:0 2px;font-size:clamp(11px,3.55vw,15px)}
+#socialBtn{position:relative}
+#alerts{position:absolute;right:-5px;top:-8px;min-width:23px;padding:3px;border-radius:20px;background:#ae2820;border:1px solid #ffe29a;box-shadow:0 2px 6px #000b;font-size:13px;color:white}
+#opponent span{max-width:23cqw}
+#opponent b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#opponent small{white-space:nowrap}
+#lookup,.contact,.socialHero{display:flex;align-items:center;gap:7px}
+.socialHero{justify-content:center;margin:15px auto 20px}
+.socialHero svg,.socialHero .art{width:64px;height:64px;color:#ffdd91}
+#panel #lookup input{font-size:16px;text-transform:none;letter-spacing:normal;padding:11px 6px;margin:0;min-width:0;border-color:#85704b;background:#08121f}
+#lookup button,.contact button{padding:0 11px;background:linear-gradient(#ffe49c,#c38437);border:1px solid #ffd585;color:#311908;border-radius:8px;box-shadow:0 2px 2px #050810;min-height:43px}
+.contact{display:grid;grid-template-columns:40px 1fr auto;gap:8px;padding:11px 9px;margin:12px 0;text-align:left;background:#0e1929;border:1px solid #485573;border-radius:10px}
+.contact .art{width:39px}
+.contact span{min-width:0;overflow-wrap:anywhere}
+.contact small{display:block;color:#ffdf92;font-size:13px;margin-top:3px}
+.contact button{font-size:clamp(13px,4cqw,16px);padding:0 9px}
+.contact .minor{grid-column:2/4;background:none;color:#ccd4de;border:none;box-shadow:none;justify-self:end;min-height:32px;font-size:13px}
+.contact.challenge{border-color:#f6cb68;background:linear-gradient(115deg,#5d301c,#151b28)}
+#matches .contact{border-color:#4bc69f}
+button.rankRow{width:100%}
+button.rankRow span:first-child{color:#ffdc95;text-decoration:underline;text-underline-offset:3px}
+@media(max-height:500px) and (orientation:landscape){#home .dock .big{font-size:min(3.5dvh,1.75vw)}}
