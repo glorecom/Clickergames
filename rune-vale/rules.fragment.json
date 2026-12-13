@@ -61,5 +61,70 @@
         ".validate": false
       }
     }
+  },
+  "runeValeSaves": {
+    "$uid": {
+      ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+      ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+      ".validate": "newData.hasChildren(['alias','cups','played','wins','best','run','level','deck','rev']) && newData.child('wins').val() <= newData.child('played').val() && newData.child('best').val() <= newData.child('wins').val() && newData.child('run').val() <= newData.child('best').val() && newData.child('cups').val() <= newData.child('wins').val() * 30",
+      "alias": {
+        ".validate": "newData.isString() && newData.val().matches(/^[A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9_-]{3,14}$/)"
+      },
+      "cups": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000000 && newData.val() % 1 === 0"
+      },
+      "wins": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+      },
+      "played": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+      },
+      "best": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+      },
+      "run": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+      },
+      "level": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2 && newData.val() % 1 === 0"
+      },
+      "deck": {
+        ".validate": "newData.isString() && newData.val().matches(/^[0-9ab]{8}$/)"
+      },
+      "rev": {
+        ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  },
+  "runeValeRanks": {
+    ".read": true,
+    ".indexOn": [
+      "cups"
+    ],
+    "$uid": {
+      ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+      ".validate": "newData.hasChildren(['alias','cups','played','wins','best'])",
+      "alias": {
+        ".validate": "newData.val() === newData.parent().parent().parent().child('runeValeSaves').child($uid).child('alias').val()"
+      },
+      "cups": {
+        ".validate": "newData.val() === newData.parent().parent().parent().child('runeValeSaves').child($uid).child('cups').val()"
+      },
+      "played": {
+        ".validate": "newData.val() === newData.parent().parent().parent().child('runeValeSaves').child($uid).child('played').val()"
+      },
+      "wins": {
+        ".validate": "newData.val() === newData.parent().parent().parent().child('runeValeSaves').child($uid).child('wins').val()"
+      },
+      "best": {
+        ".validate": "newData.val() === newData.parent().parent().parent().child('runeValeSaves').child($uid).child('best').val()"
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
   }
 }
