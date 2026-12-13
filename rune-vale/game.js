@@ -372,7 +372,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=6.4.1#'+key;
+        let url=location.origin+location.pathname+'?v=6.4.2#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};

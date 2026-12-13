@@ -3,6 +3,7 @@
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const Vale=require('../battle.js');
+let now=1000;
 let blits=0,transfers=0,worker;
 const brush=new Proxy({isContextLost:()=>false,drawImage(...a){assert(a[0]);blits++},setTransform(...a){assert(a.every(Number.isFinite))}},
  {get:(t,k)=>t[k]??(()=>brush)});
@@ -23,7 +24,7 @@ class Worker{
 }
 const env={Vale,document:{getElementById:name=>name==='board'?board:gpu,createElement:()=>tile()},
   Image:class{get naturalWidth(){return 1024}},devicePixelRatio:3,Worker,createImageBitmap:async c=>tile(c.width,c.height),
-  matchMedia:s=>({matches:s.includes('coarse')}),requestAnimationFrame:f=>f(),setTimeout,clearTimeout,performance};
+  matchMedia:s=>({matches:s.includes('coarse')}),requestAnimationFrame:f=>f(),setTimeout,clearTimeout,performance:{now:()=>now}};
 const arena=vm.runInNewContext(read('batch.js')+'\n'+read('view.js')+'\nArena',env);
 setImmediate(()=>{
   assert.equal(transfers,1);arena.size(true);
@@ -44,6 +45,10 @@ setImmediate(()=>{
   for(let i=0;i<100;i++){Vale.step(g);assert(draw());paint()}
   assert(blits>before);assert(!gpu.hidden);assert.equal(offscreen.width,878);
   assert.equal(transfers,1);assert.equal(queue.length,0);
+  assert(draw());assert(draw());now+=80;
+  const old=blits;assert(draw());assert(gpu.hidden);assert(blits>old);
+  paint();assert(draw());assert(gpu.hidden);paint();
+  assert(draw());paint();assert(draw());paint();assert(!gpu.hidden);
   worker.onerror();assert(worker.closed);draw();assert(gpu.hidden);
   console.log('HD worker, 2-frame limit, 100 combat frames, buffer reuse and recovery OK');
 });

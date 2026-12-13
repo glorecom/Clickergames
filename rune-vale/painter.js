@@ -1,5 +1,5 @@
 'use strict';
-importScripts('batch.js?v=6.4');
+importScripts('batch.js?v=6.4.2');
 let painter;
 self.onmessage=({data})=>{
   if(data.target){

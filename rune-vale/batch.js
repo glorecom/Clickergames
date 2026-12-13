@@ -125,17 +125,26 @@ function createGloreRenderer(canvas,images){
   const local=()=>createGloreBatch(canvas,sheet,coords);
   if(!canvas.transferControlToOffscreen||typeof Worker!=='function'||typeof createImageBitmap!=='function')return local();
   let worker;
-  try{worker=new Worker('painter.js?v=6.4')}catch{return local()}
+  try{worker=new Worker('painter.js?v=6.4.2')}catch{return local()}
   const keys=new Map(images.map((im,i)=>[im,i]));
   const pool=[new Float32Array(5120),new Float32Array(5120)];
   let ready=false,dead=false,transferred=false,w=0,h=0,used=0,cmd,lastAck=0;
-  let backup=null;
+  let backup=null,recovering=false;
   const proxy={
     waiting:true,
     begin(width,height){
       if(backup)return backup.begin(width,height);
       if(!ready||dead)return false;
-      if(!pool.length&&performance.now()-lastAck>1200){fail();return false}
+      // If the worker stalls, keep presenting current positions locally. Drain
+      // both old messages before displaying the first fresh worker frame.
+      if(!pool.length&&performance.now()-lastAck>55){
+        recovering=true;proxy.waiting=true;
+        if(performance.now()-lastAck>1200)fail();
+      }
+      if(recovering){
+        if(pool.length<2)return false;
+        recovering=false;
+      }
       w=width;h=height;used=0;cmd=pool.pop();
       return true;
     },
@@ -168,7 +177,7 @@ function createGloreRenderer(canvas,images){
     if(data.ready){clearTimeout(timer);ready=true;return}
     if(data.cmd){
       pool.push(data.cmd);lastAck=performance.now();
-      proxy.waiting=false;
+      if(!recovering)proxy.waiting=false;
     }
   };
   createImageBitmap(sheet).then(bitmap=>{

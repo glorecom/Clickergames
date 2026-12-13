@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Run the Glore · Тест массового боя</title>
-<link rel="stylesheet" href="../game.css?v=6.4.1">
+<link rel="stylesheet" href="../game.css?v=6.4.2">
 <base href="../">
 <style>
 body{display:flex;flex-direction:column;align-items:center;overflow:auto;touch-action:auto;background:#111927}
@@ -12,8 +12,8 @@ output,p{max-width:390px;padding:.6em;line-height:1.45;text-align:center;margin:
 </style>
 <body><p>Проверка арены · 878 × 1289 · без звука и профиля</p>
 <div id="field"><canvas id="fastBoard" hidden></canvas><canvas id="board"></canvas></div>
-<output>Загрузка…</output><a href="./?v=6.4.1">Открыть игру</a>
-<script src="battle.js?v=6.4"></script><script src="batch.js?v=6.4"></script><script src="view.js?v=6.4"></script>
+<output>Загрузка…</output><small id="startup"></small><a href="./?v=6.4.2">Открыть игру</a>
+<script src="battle.js?v=6.4"></script><script src="batch.js?v=6.4.2"></script><script src="view.js?v=6.4"></script>
 <script>
 'use strict';
 const output=document.querySelector('output');
@@ -22,6 +22,7 @@ new ResizeObserver(()=>{
   field.style.setProperty('--zoom',field.clientWidth/878);
   field.style.setProperty('--height',field.clientHeight/1289);
 }).observe(field);
+let maxGap=0,misses=0;
 let g,then=0,start=0,pending=0,frames=0,peak=0,spans=[],lastDraw=0;
 function wave(){
   for(let s=0;s<2;s++){
@@ -34,6 +35,7 @@ function wave(){
 function tick(t){
   if(document.hidden){then=start=lastDraw=frames=peak=0;spans.length=0;requestAnimationFrame(tick);return}
   if(!then){then=t;g=Vale.create();wave();Arena.size(true)}
+  maxGap=Math.max(maxGap,t-then);
   pending+=Math.min(200,t-then);then=t;
   while(pending>=50){
     pending-=50;Vale.step(g);
@@ -42,6 +44,7 @@ function tick(t){
   }
   peak=Math.max(peak,g.units.length);
   const drawn=Arena.draw(g,0,-1,null,t,pending/50,true,false)!==false;
+  if(!drawn)misses++;
   if(drawn){
     if(lastDraw)spans.push(t-lastDraw);
     frames++;lastDraw=t;
@@ -52,6 +55,8 @@ function tick(t){
     output.innerText=(document.getElementById('fastBoard').hidden?'Canvas':'Атлас')+' · '+Math.round(frames*1000/(t-start))+
       ' FPS · до '+peak+' бойцов · 95% интервалов ≤ '+(spans[Math.floor(spans.length*.95)]||0).toFixed(1)+' мс'+
       ' · максимум '+(spans.at(-1)||0).toFixed(1)+' мс';
+    const startup=document.getElementById('startup');
+    if(!startup.textContent)startup.textContent='Старт · '+Math.round(frames*1000/(t-start))+' FPS · интервал браузера до '+Math.round(maxGap)+' мс · пропущено '+misses;
     frames=peak=0;spans.length=0;start=t;
   }
   requestAnimationFrame(tick);
