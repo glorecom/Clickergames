@@ -547,7 +547,7 @@ async function link(code,target=null,accepting=false){
           $('retract').onclick=()=>{cancelRoom();contacts()};
           return;
         }
-        let url=location.origin+location.pathname+'?v=6.7#'+key;
+        let url=location.origin+location.pathname+'?v=6.7.1#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -582,6 +582,9 @@ function home(){
   cancelAnimationFrame(frameId);mode='menu';Sound.menu();cancelRoom();net=null;g=null;
   $('toast').hidden=true;$('battle').hidden=true;document.body.classList.remove('playing');$('home').hidden=false;rival();save();
 }
+function duelRival(peer){
+  return {name:Vault.valid(peer.alias||'')?peer.alias:'Гость',rank:'Дуэль 1 на 1',pic:peer.face??12};
+}
 let trip=null,battleLevel;
 function start(room=null,s=0,event='',journey=null){
   trip=journey;
@@ -591,9 +594,9 @@ function start(room=null,s=0,event='',journey=null){
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
   worstRate=Infinity;longest=peakUnits=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
-  const rival=room?{name:Vault.valid(room.peer.alias||"")?room.peer.alias:'Гость',rank:'Дуэль 1 на 1',pic:room.peer.face??12}:bots[battleLevel];
+  const rival=room?duelRival(room.peer):bots[battleLevel];
   const eventName=trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
-  $('opponent').innerHTML=pic(rival.pic)+'<span><b>'+rival.name+'</b><small>'+(eventName||rival.rank)+'</small></span>';
+  $('opponent').innerHTML=pic(rival.pic)+'<span><b class="'+(rival.name.length>9?'longNick':'')+'">'+rival.name+'</b><small>'+(eventName||rival.rank)+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
   $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');
   $('count').hidden=true;$('hint').hidden=true;
@@ -614,7 +617,10 @@ function finish(){
   const fallen=s=>g.towers.filter(t=>t.s!==s&&!t.main&&!t.hp).length;
   let why=bases.length?'Замок разрушен':fallen(side)===fallen(1-side)?'Время вышло. Решало здоровье построек.':'Время вышло. Решало число башен.';
   const sum=s=>g.towers.filter(t=>t.s===s).reduce((a,t)=>a+t.hp,0);
-  modal(title,'<i class="'+(win?'cup':'art')+' hero" style="--x:33.45%;--y:99.6%"></i><h3>'+(win?'+'+delta+' кубков':why)+'</h3>'+
+  const peer=net&&duelRival(net.peer);
+  const hero=peer?'<div class="playerTitle">'+pic(peer.pic)+'<span>Соперник<h3>'+peer.name+'</h3></span></div>':
+    '<i class="'+(win?'cup':'art')+' hero" style="--x:33.45%;--y:99.6%"></i>';
+  modal(title,hero+'<h3>'+(win?'+'+delta+' кубков':why)+'</h3>'+
     (win?'<p>'+why+'</p>':'')+
     (advanced?'<h3>'+(trip.stage===2?'Поход завершён!':'Пройден этап '+(trip.stage+1)+' из 3')+'</h3>':'')+
     (reward.earned?'<div class="gift">Награда · +'+reward.earned+' ★'+(reward.unlocked.length?'<small>Новые портреты · '+reward.unlocked.join(', ')+'</small>':'')+'</div>':'')+

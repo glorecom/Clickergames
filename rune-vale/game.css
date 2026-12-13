@@ -382,8 +382,9 @@ body:not(.playing) #scene[data-sky="1"]:after{
 #home .dock .big{min-width:0;flex:1;padding:0 2px;font-size:clamp(11px,3.55vw,15px)}
 #socialBtn{position:relative}
 #alerts{position:absolute;right:-5px;top:-8px;min-width:23px;padding:3px;border-radius:20px;background:#ae2820;border:1px solid #ffe29a;box-shadow:0 2px 6px #000b;font-size:13px;color:white}
-#opponent span{max-width:23cqw}
-#opponent b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#opponent span{max-width:20cqw}
+#opponent b{display:block;overflow-wrap:anywhere;line-height:1.04}
+#opponent b.longNick{font-size:min(2.6cqw,3.4dvh)}
 #opponent small{white-space:nowrap}
 #lookup,.contact,.socialHero{display:flex;align-items:center;gap:7px}
 .socialHero{justify-content:center;margin:15px auto 20px}

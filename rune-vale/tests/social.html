@@ -5,7 +5,8 @@
 const btn=document.querySelector('button'),log=x=>document.querySelector('pre').textContent+=x+'\n';
 const check=(v,name)=>{if(!v)throw Error(name);log(name+' OK')};
 const until=async(fn,label)=>{for(let i=0;i<120;i++){if(fn())return;await new Promise(r=>setTimeout(r,100))}throw Error(label)};
-btn.onclick=async()=>{
+if(!['localhost','127.0.0.1'].includes(location.hostname)){btn.hidden=true;log('Для теста запусти локальный сервер.')}
+else btn.onclick=async()=>{
  btn.disabled=true;
  const [a,b,d]=await Promise.all(['app','auth','database'].map(m=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-'+m+'.js')));
  const users=[];
