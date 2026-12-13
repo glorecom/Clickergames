@@ -16,17 +16,19 @@ const Arena=(()=>{
  let us=0,phase=0,sx=1,sy=1,displayTick=0;
  const Y=y=>Vale.orient(y,us);
  const tau=Math.PI*2;
+ const touch=matchMedia('(pointer: coarse)').matches;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- function size(){
+ function size(lite=compact){
+   compact=lite;
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height)return;
-   const dpi=Math.min(devicePixelRatio||1,compact?1:1.25,Math.sqrt(420000/(width*height)));
+   const dpi=Math.min(devicePixelRatio||1,compact?(touch?.85:1):touch?1:1.25,Math.sqrt(420000/(width*height)));
    const w=Math.round(width*dpi),h=Math.round(height*dpi);
    if(w===canvas.width&&h===canvas.height&&sx===w/400)return;
    canvas.width=w;canvas.height=h;
    sx=canvas.width/400;sy=canvas.height/500;ctx.setTransform(sx,0,0,sy,0,0);
  }
- // Build one small atlas per unit. Legs are jointed and rendered once per
+ // Prepare each unit’s animation once. Legs are jointed and rendered once per
  // pose, so a moving group costs one texture draw per fighter per frame.
  const poses=new Map(),frames=12;
  // hip height, left and right hip, leg width, boot, knee, sole, stride
@@ -70,17 +72,18 @@ const Arena=(()=>{
    if(!img.naturalWidth)return null;
    const [l,t,w,h]=crop[n],rig=rigs[n],count=rig&&!reduce?frames+1:1;
    const size=n<4?144:96,high=Math.ceil(size*h/w);
-   const tile=document.createElement('canvas');tile.width=size*count;tile.height=high;
-   const p=tile.getContext('2d');
-   p.imageSmoothingQuality='high';
+   // Separate small frames avoid resampling the entire strip for each fighter.
+   const tiles=[];
    for(let k=0;k<count;k++){
-     p.save();p.translate(k*size,0);p.scale(size,high);
+     const tile=document.createElement('canvas');tile.width=size;tile.height=high;
+     tiles.push(tile);
+     const p=tile.getContext('2d');
+     p.imageSmoothingQuality='high';p.scale(size,high);
      if(k)stepPose(p,n,(k-1)*tau/frames);
      const ratio=k?rig[0]+.018:1;
      p.drawImage(img,l,t,w,h*ratio,0,0,1,ratio);
-     p.restore();
    }
-   const entry={tile,size,high};poses.set(n,entry);return entry;
+   const entry={tiles};poses.set(n,entry);return entry;
  }
  function warm(img,ids){
    const warmOne=()=>{cache(ids.shift());if(ids.length)requestAnimationFrame(warmOne)};
@@ -89,10 +92,10 @@ const Arena=(()=>{
  warm(band,[4,5,6,7,8,9,10,11,12]);warm(atlas,[0,1,2,3,13,14]);warm(posts,[16,17]);
  function sprite(n,x,y,w,flip=false,lean=0,frame=0){
    const source=cache(n);if(!source)return;
-   const {tile,size,high}=source,h=w*crop[n][3]/crop[n][2]*sx/sy;
-   if(!flip&&!lean){ctx.drawImage(tile,frame*size,0,size,high,x-w/2,y-h,w,h);return}
+   const tile=source.tiles[frame],h=w*crop[n][3]/crop[n][2]*sx/sy;
+   if(!flip&&!lean){ctx.drawImage(tile,x-w/2,y-h,w,h);return}
    ctx.save();ctx.translate(x,y);if(lean)ctx.rotate(lean);if(flip)ctx.scale(-1,1);
-   ctx.drawImage(tile,frame*size,0,size,high,-w/2,-h,w,h);ctx.restore();
+   ctx.drawImage(tile,-w/2,-h,w,h);ctx.restore();
  }
  function oval(x,y,w,h,fill,line=null,thick=1.5){
    ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,tau);
@@ -118,50 +121,76 @@ const Arena=(()=>{
    ctx.font='900 '+size+'px Vale, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.lineJoin='round';ctx.lineWidth=2.8;ctx.strokeStyle='#09131f';ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y);
  }
+ // One shadow and team ring per size instead of several paths per unit.
+ const bases=new Map();
+ function base(body,enemy,tower,x,y){
+   const key=body*100+(tower?2:enemy);
+   let tile=bases.get(key);
+   if(!tile){
+     tile=document.createElement('canvas');tile.width=Math.ceil(body*2.6);tile.height=Math.ceil(body*.48+16);
+     const pen=tile.getContext('2d');
+     pen.translate(tile.width/2,tile.height/2);pen.scale(2,2);
+     function ring(x,y,w,h,fill,edge){
+       pen.beginPath();pen.ellipse(x,y,body*w,body*h,0,0,tau);
+       pen.fillStyle=fill;pen.fill();
+       if(edge){pen.strokeStyle=edge;pen.lineWidth=1.9;pen.stroke()}
+     }
+     ring(3,2,.55,.16,'#080c1891');ring(0,0,.41,.09,'#080a15ae');
+     if(!tower)ring(0,0,.46,.16,enemy?'#8f172582':'#056abf8c',colors[enemy]);
+     bases.set(key,tile);
+   }
+   ctx.drawImage(tile,x-tile.width/4,y-3-tile.height/4,tile.width/2,tile.height/2);
+ }
  const numbers=new Map();
  document.fonts?.ready.then(()=>numbers.clear());
- function towerNumber(u,x,y){
+ function towerNumber(u,x,y,enemy,w,h){
    let tile=numbers.get(u.id);
    if(!tile){
-     tile=document.createElement('canvas');tile.width=112;tile.height=40;numbers.set(u.id,tile);
+     tile=document.createElement('canvas');tile.width=184;tile.height=40;numbers.set(u.id,tile);
    }
-   if(tile.value!==u.hp){
+   if(tile.value!==u.hp||tile.side!==enemy){
      const brush=tile.getContext('2d');
-     brush.clearRect(0,0,112,40);brush.textAlign='center';brush.textBaseline='middle';
+     brush.clearRect(0,0,184,40);brush.save();brush.translate(92,20);brush.scale(2,2);
+     const l=-w/2,t=-h/2;
+     brush.strokeStyle='#c9ad7b';brush.lineWidth=.9;brush.fillStyle='#0a0c13';
+     brush.beginPath();brush.moveTo(l-4,0);brush.lineTo(l,t-1.6);brush.lineTo(-l,t-1.6);
+     brush.lineTo(-l+4,0);brush.lineTo(-l,-t+1.6);brush.lineTo(l,-t+1.6);
+     brush.closePath();brush.fill();brush.stroke();
+     const b=w*u.hp/u.max;
+     brush.fillStyle=enemy?'#be282b':'#0876c7';brush.fillRect(l,t,b,h);
+     brush.fillStyle=colors[enemy];brush.fillRect(l,t,b,h*.49);
+     brush.fillStyle='#ffffff88';brush.fillRect(l,t,b,.85);
+     brush.restore();brush.textAlign='center';brush.textBaseline='middle';
      brush.font='900 25px Vale, sans-serif';brush.strokeStyle='#09131f';brush.fillStyle='#fff';
-     brush.lineWidth=5.6;brush.lineJoin='round';brush.strokeText(u.hp,56,20);brush.fillText(u.hp,56,20);
-     tile.value=u.hp;
+     brush.lineWidth=5.6;brush.lineJoin='round';brush.strokeText(u.hp,92,21);brush.fillText(u.hp,92,21);
+     tile.value=u.hp;tile.side=enemy;
    }
-   ctx.drawImage(tile,x-28,y-10,56,20);
+   ctx.drawImage(tile,x-46,y+h/2-10,92,20);
  }
  function bar(u,x,y,enemy){
    const w=u.tower?(u.main?77:56):Math.min(39,Vale.cards[u.card].size*.8),h=u.tower?13:4;
    const a=x-w/2,b=Math.min(1,u.hp/u.max)*w;
-   ctx.fillStyle='#0a0c13';
+   const elapsed=displayTick-u.hit;
    if(u.tower){
-     ctx.strokeStyle='#c9ad7b';ctx.lineWidth=.9;
-     ctx.beginPath();ctx.moveTo(a-4,y+h/2);ctx.lineTo(a,y-1.6);ctx.lineTo(a+w,y-1.6);ctx.lineTo(a+w+4,y+h/2);
-     ctx.lineTo(a+w,y+h+1.6);ctx.lineTo(a,y+h+1.6);ctx.closePath();ctx.fill();ctx.stroke();
-   }else ctx.fillRect(a-1,y-1,w+2,h+2);
+     towerNumber(u,x,y,enemy,w,h);
+     if(!compact&&elapsed<9&&u.previous>u.hp&&!reduce){
+       ctx.save();ctx.globalAlpha=1-elapsed/10;
+       text('−'+(u.previous-u.hp),x+(x>210?1:-1)*36,y-14-elapsed*1.6,12,'#ffecaa');ctx.restore();
+     }
+     return;
+   }
+   ctx.fillStyle='#0a0c13';ctx.fillRect(a-1,y-1,w+2,h+2);
    if(u.building){
      const left=Math.max(0,(u.expires-displayTick)/Vale.cards[u.card].life);
      ctx.fillStyle='#132133';ctx.fillRect(a-1,y+h+1,w+2,3);
      ctx.fillStyle='#ffdc84';ctx.fillRect(a,y+h+1.5,w*left,1.8);
    }
-   const elapsed=displayTick-u.hit;
    if(elapsed<9&&u.previous>u.hp){
      ctx.fillStyle='#f9cb84';ctx.fillRect(a,y,b+(u.previous-u.hp)*w/u.max*(1-Math.max(0,elapsed-3)/6),h);
    }
    ctx.fillStyle=enemy?'#be282b':'#0876c7';ctx.fillRect(a,y,b,h);
    ctx.fillStyle=colors[enemy];ctx.fillRect(a,y,b,h*.49);
-   ctx.fillStyle='#ffffff88';ctx.fillRect(a,y,b,.85);
-   if(u.tower){
-     towerNumber(u,x,y+h*.54);
-     if(elapsed<9&&u.previous>u.hp&&!reduce){
-       ctx.save();ctx.globalAlpha=1-elapsed/10;
-       text('−'+(u.previous-u.hp),x+(x>210?1:-1)*36,y-14-elapsed*1.6,12,'#ffecaa');ctx.restore();
-     }
-   }
+   if(!compact){ctx.fillStyle='#ffffff88';ctx.fillRect(a,y,b,.85)}
  }
  let fraction=1,compact=false;
  function tween(from,to){return from===undefined?to:from+(to-from)*fraction}
@@ -185,10 +214,8 @@ const Arena=(()=>{
    let w=body*(1+kick*.03),h=crop[id][3]/crop[id][2]*sx/sy;
    if(tower)w=Math.min(w,(ground-6)/h);
    const top=ground-w*h;
-   if(!compact)oval(x+3,ground-1,body*.55,body*.16,'#080c1891');
-   oval(x,ground-3,body*.41,body*.09,'#080a15ae');
+   base(body,enemy,tower,x,ground);
    if(!tower){
-     oval(x,ground-3,body*.46,body*.16,enemy?'#8f172582':'#056abf8c',color,1.9);
      if(displayTick-u.born<7)w*=.54+.46*(displayTick-u.born)/7;
    }
    let dx=0,dy=0;
@@ -214,7 +241,8 @@ const Arena=(()=>{
    let by=tower?ground-1:top-7+bob;
    if(tower&&enemy&&!u.main)by=top-16;
    if(tower&&u.main&&!enemy)by=Math.min(482,ground);
-   labels.push({u,x,y:Math.max(3,by),enemy});
+   const label=labels[labelCount]||(labels[labelCount]={});
+   labelCount++;label.u=u;label.x=x;label.y=Math.max(3,by);label.enemy=enemy;
  }
  function shot(b){
    const f=Math.min(1,(displayTick-b.from)/(b.at-b.from)),color=colors[+(b.s!==us)];
@@ -227,8 +255,9 @@ const Arena=(()=>{
      }
      return;
    }
-   const x=b.x+(b.target.x-b.x)*f,y=Y(b.y)+(Y(b.target.y)-Y(b.y))*f-(1-f)*(b.tower?30:18)-Math.sin(Math.PI*f)*17-7;
-   const dx=b.target.x-b.x,dy=Y(b.target.y)-Y(b.y)+(b.tower?30:18)-Math.PI*17*Math.cos(Math.PI*f);
+   const tx=tween(b.target.prevX,b.target.x),ty=tween(b.target.prevY,b.target.y);
+   const x=b.x+(tx-b.x)*f,y=Y(b.y)+(Y(ty)-Y(b.y))*f-(1-f)*(b.tower?30:18)-Math.sin(Math.PI*f)*17-7;
+   const dx=tx-b.x,dy=Y(ty)-Y(b.y)+(b.tower?30:18)-Math.PI*17*Math.cos(Math.PI*f);
    const len=Math.hypot(dx,dy)||1;
    let tone=b.heal?'#5affb5':b.card===2?'#bc56ff':b.card===9?'#ff7608':color;
    if(b.card===0||b.tower){
@@ -238,11 +267,21 @@ const Arena=(()=>{
    for(let j=4;j>0;j--)oval(x-j*3.1*dx/len,y-j*3.1*dy/len,6-j,6-j,tone+'a2');
    glow(x,y,16,tone);oval(x,y,4.2,4.2,'#fff3bb',tone,2);
  }
+ const sparks=Array.from({length:26},(_,i)=>[Math.cos(2.4*i),Math.sin(2.4*i),.43+.56*(i*17%19)/18]);
  function particles(x,y,r,v,n,c,gravity=0){
-   if(compact||reduce)n=Math.ceil(n*.5);
-   for(let i=0;i<n;i++){
-     let a=2.4*i,rho=r*(.43+.56*(i*17%19)/18),xx=x+Math.cos(a)*rho*v,yy=y+Math.sin(a)*rho*v+gravity*v*v;
-     line(xx,yy,xx+Math.cos(a)*r*.15*(1-v),yy+Math.sin(a)*r*.15*(1-v),i%3?c:'#fff8cb',1+(i%3)*.65);
+   if(compact||reduce)n=Math.ceil(n*.42);
+   else if(touch)n=Math.ceil(n*.75);
+   const length=r*.15*(1-v);
+   y+=gravity*v*v;
+   // Batch sparks of the same colour into one path.
+   for(let j=0;j<2;j++){
+     ctx.beginPath();
+     for(let i=0;i<n;i++){
+       if(+(i%3!==0)!==j)continue;
+       const [dx,dy,k]=sparks[i],rho=r*k*v,xx=x+dx*rho,yy=y+dy*rho;
+       ctx.moveTo(xx,yy);ctx.lineTo(xx+dx*length,yy+dy*length);
+     }
+     ctx.strokeStyle=j?c:'#fff8cb';ctx.lineWidth=j?1.95:1;ctx.stroke();
    }
  }
  function effect(f){
@@ -286,15 +325,17 @@ const Arena=(()=>{
    ctx.restore();
  }
  const units=[],labels=[];
+ let labelCount=0;
+ const ascending=(a,b)=>a.y-b.y,descending=(a,b)=>b.y-a.y;
  function draw(g,side,selection,pointer,now,alpha=1,light=false){
    if(!canvas.width||!canvas.height)return;
-   if(compact!==light){compact=light;size()}
+   if(compact!==light)size(light);
    us=side;phase=now/1000;fraction=alpha;
    displayTick=g.tick+Math.min(.999,alpha);ctx.clearRect(0,0,400,500);
    if(!reduce&&!compact){
      // One batched path for the snow. The lamps are part of the background.
      ctx.beginPath();
-     for(let i=0;i<32;i++){
+     for(let i=0;i<(touch?14:32);i++){
        const x=(i*173+phase*6)%420-10+4*Math.sin(phase+i);
        const y=(i*81+phase*(13+i%5*4))%510-5,r=.7+.32*(i%3);
        ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,tau);
@@ -311,10 +352,11 @@ const Arena=(()=>{
      let x=Vale.BRIDGES[g.gem],y=250+3*Math.sin(phase*4);
      glow(x,y,30,'#db6eff');oval(x,251,16,15,'#cb40ff66','#fff9c1',1.5);sprite(13,x,y+13,17);
    }
-   units.length=labels.length=0;
+   units.length=labelCount=0;
    units.push(...g.towers,...g.units);
-   units.sort(us?(a,b)=>b.y-a.y:(a,b)=>a.y-b.y);
+   units.sort(us?descending:ascending);
    for(let u of units)drawEntity(u,g,labels);
+   labels.length=labelCount;
    for(let b of g.shots)shot(b);
    for(let f of g.fx)effect(f);
    for(const {u,x,y,enemy} of labels)if(!u.tower)bar(u,x,y,enemy);

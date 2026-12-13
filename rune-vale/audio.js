@@ -13,7 +13,13 @@ const Sound=(()=>{
  const file=()=>scene+(fixed?(music<.34?'-quiet':music<.67?'-mid':'-soft'):'')+'.mp3';
  const title=()=>scene==='siege'?'Осада':'Цитадель';
  const active=()=>enabled&&started&&!document.hidden;
- try{web=localStorage.getItem('rune.engine')==='web'}catch{}
+ // Keep streamed music. Short combat sounds share one mixer, with native
+ // playback available if the OS suspends it or the player requests MP3.
+ let nativeOnly=false,raw,warming=false;
+ try{
+   const engine=localStorage.getItem('rune.engine');
+   web=engine==='web';nativeOnly=engine==='native';
+ }catch{}
  function loadBank(){
    if(!bank){
      failed=false;
@@ -21,6 +27,7 @@ const Sound=(()=>{
        if(!r.ok)throw Error('effects');
        return r.arrayBuffer();
      }).then(b=>{
+       raw=b;
        for(const [name,[start,length]] of Object.entries(clips)){
          const blob=new Blob([b.slice(start,start+length)],{type:'audio/mpeg'});
          urls[name]=URL.createObjectURL(blob);
@@ -54,9 +61,24 @@ const Sound=(()=>{
  }
  function decode(name,src){
    if(buffers[name])return Promise.resolve(buffers[name]);
-   if(!loading[name])loading[name]=fetch(src).then(r=>r.arrayBuffer()).then(b=>context.decodeAudioData(b))
-    .then(b=>buffers[name]=b).catch(()=>{problem='Ошибка аудио'}).finally(()=>delete loading[name]);
+   if(!loading[name]){
+     const clip=clips[name];
+     const bytes=clip&&raw?Promise.resolve(raw.slice(clip[0],clip[0]+clip[1])):fetch(src).then(r=>r.arrayBuffer());
+     loading[name]=bytes.then(b=>context.decodeAudioData(b))
+       .then(b=>buffers[name]=b).catch(()=>{if(web)problem='Ошибка аудио'}).finally(()=>delete loading[name]);
+   }
    return loading[name];
+ }
+ async function warmEffects(){
+   if(warming||!context||nativeOnly||!effects)return;
+   warming=true;
+   if(!await loadBank()){warming=false;return}
+   // One small decode at a time. Never start a new decoder per impact.
+   const order=new Set(['tower','arrow','blade','bow','rock','wall','steel','orb','arc',...Object.keys(clips)]);
+   for(const name of order){
+     if(!active()||!effects||nativeOnly){warming=false;return}
+     if(!buffers[name])await decode(name,urls[name]);
+   }
  }
  function stopWeb(){
    version++;webTrack?.stop();webTrack=null;webScene=null;
@@ -77,7 +99,7 @@ const Sound=(()=>{
    if(!enabled||document.hidden)return;
    started=true;
    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
-   if(web){
+   if(web||(!nativeOnly&&effects)){
      try{
        if(!context){
          context=new (window.AudioContext||window.webkitAudioContext)();
@@ -89,7 +111,7 @@ const Sound=(()=>{
    if(!web&&effects)prepare();
    direct();
    if(web)mix();
-   if(effects)loadBank();
+   if(effects){loadBank();warmEffects()}
  }
  function levels(prefs){
    enabled=prefs.audio;music=prefs.music/100;effects=prefs.effects/100;
@@ -98,7 +120,7 @@ const Sound=(()=>{
    if(started){direct();if(web)mix()}
  }
  function toggleOutput(){
-   web=!web;problem='';cooldown.clear();
+   web=!web;nativeOnly=!web;problem='';cooldown.clear();
    if(web){native.pause();pool.forEach(a=>a.pause())}
    else{stopWeb();context?.suspend().catch(()=>{})}
    unlock();
@@ -118,20 +140,23 @@ const Sound=(()=>{
      });
      return;
    }
-   if(web&&context){
-     if(voices>=18)return;
-     decode(name,urls[name]).then(buf=>{
-       if(!buf||!active()||!effects||!web||performance.now()-now>500)return;
-       const src=context.createBufferSource(),g=context.createGain();
-       g.gain.value=effects*amp;src.buffer=buf;src.playbackRate.value=rate;
-       src.connect(g);
-       if(context.createStereoPanner){
-         const pan=context.createStereoPanner();pan.pan.value=Math.max(-.55,Math.min(.55,(x-200)/305));
-         g.connect(pan);pan.connect(context.destination);
-       }else g.connect(context.destination);
+   if(!nativeOnly&&context&&(web||(buffers[name]&&context.state==='running'))){
+     if(voices>=(priority?14:10))return;
+     const play=buf=>{
+       if(!buf||!active()||!effects||nativeOnly||performance.now()-now>500)return;
+       const src=context.createBufferSource(),gain=context.createGain();
+       gain.gain.value=effects*amp;src.buffer=buf;src.playbackRate.value=rate;
+       src.connect(gain);
+       let pan;
+       if(web&&context.createStereoPanner){
+         pan=context.createStereoPanner();pan.pan.value=Math.max(-.55,Math.min(.55,(x-200)/305));
+         gain.connect(pan);pan.connect(context.destination);
+       }else gain.connect(context.destination);
        src.start();voices++;lastSound=performance.now();
-       src.onended=()=>{voices--;src.disconnect();g.disconnect()};
-     });
+       src.onended=()=>{voices--;src.disconnect();gain.disconnect();pan?.disconnect()};
+     };
+     if(buffers[name])play(buffers[name]);
+     else decode(name,urls[name]).then(play);
      return;
    }
    // Coalesce overlapping battle impacts on native players. Deployment
@@ -197,7 +222,9 @@ const Sound=(()=>{
  window.addEventListener('pagehide',sleep);
  window.addEventListener('pageshow',()=>{if(started)unlock()});
  for(const type of ['touchend','click','keydown'])window.addEventListener(type,e=>{
-   if(e.target!==native&&e.target?.id!=='mute'&&e.target?.id!=='output')unlock();
+   if(e.target===native||e.target?.id==='mute'||e.target?.id==='output')return;
+   if(started&&(!music||web||!native.paused)&&(!context||nativeOnly||context.state==='running')&&(!effects||bank))return;
+   unlock();
  },{capture:true,passive:true});
  return {test,toggleOutput,alternate:()=>web,levels,unlock,menu,begin,pause,process,sample,peak,status,fixed};
 })();
