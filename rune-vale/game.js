@@ -3,7 +3,8 @@
 const $=id=>document.getElementById(id);
 const {cards,bots,TIME,HZ}=Vale;
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
-const pic=id=>'<i class="art" style="--x:'+(0.35+(id%4)*33.1)+'%;--y:'+(0.35+Math.floor(id/4)*33.1)+'%"></i>';
+const hues=['#46845c','#8c6955','#3653a1','#b04922','#666987','#996442','#2580ad','#258f8d','#376ab3','#739742','#675596','#b77931','#4569a2','#9d3e35','#6f7257','#845ba2'];
+const pic=id=>'<i class="art" style="--hue:'+hues[id]+';--x:'+(id%4)*100/3+'%;--y:'+Math.floor(id/4)*100/3+'%"></i>';
 function card(id,slot,viewOnly=false){
   let c=cards[id],tag=viewOnly?'div':'button';
   return '<'+tag+' class="card'+(c.spell?' spell':'')+'" data-slot="'+slot+'" aria-label="'+c.name+', '+c.cost+' маны">'+pic(id)+'<span>'+c.name+'</span><b>'+c.cost+'</b></'+tag+'>';
@@ -41,18 +42,40 @@ function mixer(){
   if(local){mode='pause';drag=aim=null;cancelAnimationFrame(frameId)}
   const exit=()=>{if(local)resume();else close()};
   const slider=(key,name)=>'<label class="volume"><span>'+name+'<output id="'+key+'Val"></output></span><input aria-label="'+name+'" type="range" min="0" max="100" step="1" id="'+key+'"></label>';
-  modal('Звук','<div class="song"><i class="art a12"></i><div><small>RUNE VALE</small><h3 id="song"></h3></div><b id="bars" aria-hidden="true"></b></div>'+
-    slider('music','Музыка')+slider('effects','Эффекты')+
+  modal('Звук','<div class="song"><i class="art a12"></i><div><small id="engine">MP3</small><h3 id="song"></h3></div><b id="bars" aria-hidden="true"></b></div>'+
+    '<div id="soundOptions"></div>'+
     '<div class="row">'+action('mute','','')+action('listen','Проверить','green')+'</div>'+
-    '<p>Нет звука? Прибавь громкость мультимедиа и попробуй другой выход.</p>'+action('output','Другой выход','green')+
+    '<p>Нажми «Проверить», чтобы услышать дракона. Если в чате тихо, открой игру в Safari.</p>'+action('output','Переключить на Web Audio','green')+
     action('okSound','Готово'),exit);
   const bars=$('bars'),song=$('song');
+  let kind;
+  function options(){
+    const mobile=Sound.fixed&&!Sound.alternate();
+    if(kind===mobile)return;
+    kind=mobile;
+    $('soundOptions').innerHTML=mobile?
+      '<div class="row">'+action('switchMusic','','green')+action('switchFx','','green')+'</div><p>Громкость меняется кнопками телефона.</p>':
+      slider('music','Музыка')+slider('effects','Эффекты');
+    if(mobile){
+      $('switchMusic').onclick=()=>{prefs.music=prefs.music?0:48;prefs.audio=true;apply();Sound.unlock()};
+      $('switchFx').onclick=()=>{prefs.effects=prefs.effects?0:78;prefs.audio=true;apply();Sound.unlock();Sound.sample('steel')};
+    }else{
+      for(const id of ['music','effects']){
+        $(id).oninput=()=>{prefs[id]=Number($(id).value);if(prefs[id])prefs.audio=true;apply();Sound.unlock()};
+      }
+      $('effects').onchange=()=>Sound.sample('steel',.72);
+    }
+  }
   let last=-200;
   function show(t){
     if(!bars.isConnected)return;
     if(t-last>70){
       const label=Sound.status();
-      const out=Sound.alternate()?'Вернуть основной выход':'Другой выход';
+      const hide=Sound.alternate()||!prefs.audio||!prefs.music;
+      if($('musicPlayer').hidden!==hide)$('musicPlayer').hidden=hide;
+      const engine=Sound.alternate()?'WEB AUDIO':'MP3';
+      if($('engine').textContent!==engine)$('engine').textContent=engine;
+      const out=Sound.alternate()?'Включить MP3-плеер':'Переключить на Web Audio';
       if($('output').textContent!==out)$('output').textContent=out;
       if(song.textContent!==label)song.textContent=label;
       bars.style.setProperty('--level',Math.round(Sound.peak()*100)+'%');
@@ -63,23 +86,24 @@ function mixer(){
   show(performance.now());
   function apply(){
     $('mute').textContent=prefs.audio?'Выключить':'Включить';
-    for(let id of ['music','effects']){
+    options();
+    if(kind){
+      $('switchMusic').textContent='Музыка '+(prefs.music&&prefs.audio?'✓':'—');
+      $('switchFx').textContent='Эффекты '+(prefs.effects&&prefs.audio?'✓':'—');
+    }else for(let id of ['music','effects']){
       $(id).value=prefs[id];$(id+'Val').textContent=prefs[id]+'%';
       $(id).style.setProperty('--value',prefs[id]+'%');
     }
     audioUI();save();
   }
-  for(const id of ['music','effects']){
-    $(id).oninput=()=>{prefs[id]=Number($(id).value);if(prefs[id])prefs.audio=true;apply();Sound.unlock()};
-  }
-  $('effects').onchange=()=>Sound.sample('steel',.72);
   function ensureSound(){
     prefs.audio=true;
     if(!prefs.effects)prefs.effects=72;
+    if(!prefs.music)prefs.music=48;
     apply();Sound.unlock();
   }
   $('listen').onclick=()=>{ensureSound();Sound.test()};
-  $('output').onclick=()=>{ensureSound();Sound.toggleOutput()};
+  $('output').onclick=()=>{ensureSound();Sound.toggleOutput();apply()};
   $('mute').onclick=()=>{prefs.audio=!prefs.audio;if(prefs.audio&&!prefs.music&&!prefs.effects){prefs.music=45;prefs.effects=72}apply();Sound.unlock();Sound.sample('pick')};
   $('okSound').onclick=exit;
   apply();
@@ -90,15 +114,17 @@ function toast(message){
   toastId=setTimeout(()=>$('toast').hidden=true,2000);
 }
 function close(){
-  $('overlay').hidden=true;$('panel').replaceChildren();$('home').inert=false;$('battle').inert=false;
+  $('overlay').hidden=true;$('panelTop').replaceChildren();$('panelBody').replaceChildren();$('musicPlayer').hidden=true;$('home').inert=false;$('battle').inert=false;
   modalClose=null;
 }
 let modalClose=null;
 function modal(title,html,onClose=close){
   $('home').inert=true;$('battle').inert=true;modalClose=onClose;
   $('overlay').hidden=false;
-  $('panel').innerHTML='<div class="header"><h2 id="modalName">'+title+'</h2>'+
-   (onClose?'<button id="close" class="square" aria-label="Закрыть">'+icon('x')+'</button>':'')+'</div>'+html;
+  $('musicPlayer').hidden=true;
+  $('panelTop').innerHTML='<div class="header"><h2 id="modalName">'+title+'</h2>'+
+   (onClose?'<button id="close" class="square" aria-label="Закрыть">'+icon('x')+'</button>':'')+'</div>';
+  $('panelBody').innerHTML=html;
   $('panel').scrollTop=0;
   if($('close'))$('close').onclick=onClose;
 }
@@ -126,12 +152,12 @@ function profile(){
   const u=Vault.user;
   modal('Профиль','<div class="playerTitle">'+pic(12)+'<div><h3 id="nickname"></h3><span id="sync"></span></div></div>'+
     [['Кубки',prefs.cups],['Сыграно боёв',prefs.played],['Победы',prefs.wins],['Лучшая серия',prefs.best]].map(([k,v])=>'<div class="statline">'+k+'<b>'+v+'</b></div>').join('')+
-    (u?'<p id="emailAddress"></p>'+action('syncNow','Сверить прогресс','green')+action('logout','Выйти из аккаунта',''):
+    (u?action('syncNow','Сверить прогресс','green')+action('logout','Выйти из аккаунта',''):
       '<p>Сейчас прогресс хранится на этом устройстве. Войди, чтобы играть на разных телефонах и попасть в рейтинг.</p>'+action('register','Регистрация')+action('login','Войти','green')));
   $('nickname').textContent=u?prefs.alias:'Гость';
   $('sync').textContent=u?Vault.status:'На устройстве';
   if(u){
-    $('emailAddress').textContent=u.email;
+
     $('logout').onclick=async()=>{
       if(u.conflict||u.flight||Vault.status!=='Сохранено'){toast('Сначала синхронизируй прогресс');return}
       try{await Vault.logout();install(guest);toast('Открыт гостевой профиль')}catch{toast('Не удалось выйти')}
@@ -162,32 +188,32 @@ function conflict(){
   };
 }
 function authForm(method='login'){
-  const create=method==='create',nameOnly=method==='resume',reset=method==='reset',alias=create||nameOnly;
-  modal(nameOnly?'Новый профиль':create?'Регистрация':reset?'Сброс пароля':'Вход',
+  const create=method==='create',nameOnly=method==='resume',alias=create||nameOnly;
+  modal(nameOnly?'Новый профиль':create?'Регистрация':'Вход',
     '<form id="authForm">'+
-    (alias?'<label>Псевдоним<input id="nicknameInput" required maxlength="14" minlength="3" placeholder="3–14 символов" autocapitalize="off" autocomplete="nickname" spellcheck="false"></label>':'')+
-    (nameOnly?'':'<label>Почта<input type="email" name="email" id="mail" required autocomplete="username" autocapitalize="off" placeholder="name@example.com" spellcheck="false"></label>'+
-    (reset?'':'<label>Пароль<input type="password" id="pw" required autocomplete="'+(create?'new':'current')+'-password" minlength="'+(create?8:1)+'" placeholder="'+(create?'От 8 символов':'Введи пароль')+'"></label>'))+
-    (alias?'<p class="notice">Всем видны псевдоним, кубки, бои, победы и лучшая серия. Почта и колода закрыты.</p><label class="import"><input type="checkbox" id="import" checked>Перенести колоду и прогресс гостя ('+guest.cups+' кубков)</label>':
-     reset?'<p>Отправим ссылку для смены пароля на почту.</p>':'<p>Используй аккаунт Clickergames. При входе загрузится твоя сохранённая колода.</p>')+
-    '<p role="alert" id="authError"></p>'+action('submitAuth',nameOnly?'Сохранить':create?'Создать аккаунт':reset?'Отправить ссылку':'Войти')+'</form>'+
-    (nameOnly?'':action('switchAuth',create||reset?'Уже есть аккаунт':'Регистрация','green')+(!reset&&!create?'<button id="forgot" class="link">Забыл пароль</button>':'')));
-  if($('switchAuth'))$('switchAuth').onclick=()=>authForm(create||reset?'login':'create');
-  if($('forgot'))$('forgot').onclick=()=>{let m=$('mail').value;authForm('reset');$('mail').value=m};
+    '<label>Ник<input id="nicknameInput" name="username" required maxlength="'+(alias?14:254)+'" minlength="3" placeholder="'+(alias?'3–14 символов':'Твой ник')+'" autocapitalize="off" autocomplete="username" autocorrect="off" spellcheck="false"></label>'+
+    (nameOnly?'':'<label>Пароль<input type="password" id="pw" required autocomplete="'+(create?'new':'current')+'-password" minlength="'+(create?8:1)+'" placeholder="'+(create?'От 8 символов':'Введи пароль')+'"></label>')+
+    (alias?'<p class="notice">В рейтинге видны ник, кубки и результаты боёв. Сохрани пароль в менеджере паролей. Сбросить его по почте нельзя.</p><label class="import"><input type="checkbox" id="import" checked>Перенести колоду и прогресс гостя ('+guest.cups+' кубков)</label>':
+     '<p>После входа загрузятся твоя колода и прогресс. Для старого аккаунта введи прежний логин.</p>')+
+    '<p role="alert" id="authError"></p>'+action('submitAuth',nameOnly?'Сохранить':create?'Создать аккаунт':'Войти')+'</form>'+
+    (nameOnly?'':action('switchAuth',create?'Уже есть аккаунт':'Регистрация','green')));
+  if($('switchAuth'))$('switchAuth').onclick=()=>{
+    const old=$('nicknameInput').value;
+    authForm(create?'login':'create');
+    if(!old.includes('@'))$('nicknameInput').value=old;
+  };
   $('authForm').onsubmit=e=>{
     e.preventDefault();
     let initial;
-    if(alias){
-      const name=$('nicknameInput').value.trim();
-      if(!/^[A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9_-]{3,14}$/.test(name)){
-        $('authError').textContent='Используй от 3 до 14 букв, цифры, дефис или подчёркивание.';return
-      }
-      initial=Vault.pack({...($('import').checked?guest:defaults),alias:name});
+    const name=$('nicknameInput').value.trim().normalize('NFC');
+    if(!Vault.valid(name)&&(alias||!name.includes('@'))){
+      $('authError').textContent='Ник от 3 до 14 символов. Подойдут буквы, цифры, дефис и подчёркивание.';return
     }
-    accountTask(method,$('mail')?.value.trim(),$('pw')?.value,initial);
+    if(alias)initial=Vault.pack({...($('import').checked?guest:defaults),alias:name});
+    accountTask(method,name,$('pw')?.value,initial);
   };
 }
-async function accountTask(method,email,pass,initial){
+async function accountTask(method,name,pass,initial){
   const form=$('authForm');
   if(form){
     modalClose=null;document.activeElement?.blur();
@@ -195,15 +221,15 @@ async function accountTask(method,email,pass,initial){
     $('panel').querySelectorAll('input,button').forEach(el=>el.disabled=true);
   }else modal('Профиль','<p>Загружаем прогресс…</p>',null);
   try{
-    const data=await Vault.open(method,email,pass,initial);
-    if(method==='reset'){authForm();toast('Если аккаунт есть, проверь почту');return}
+    const data=await Vault.open(method,name,pass,initial);
+
     if(data?.needsName){authForm('resume');return}
     if(!data){close();return}
     install(data);
     if(Vault.user.conflict)conflict();
     else if(method!=='resume'||initial)toast('Прогресс сохранён');
   }catch(e){
-    const reason=({'auth/email-already-in-use':'Почта уже занята. Нажми «Войти».','auth/invalid-email':'Проверь адрес почты.','auth/weak-password':'Придумай более сложный пароль.','auth/invalid-credential':'Проверь адрес почты и пароль.','auth/too-many-requests':'Слишком много попыток. Попробуй позже.'})[e.code]||'Не удалось подключиться. Проверь интернет и повтори вход.';
+    const reason=({'auth/email-already-in-use':'Ник занят. Выбери другой или войди.','auth/invalid-email':'Проверь ник.','auth/weak-password':'Придумай более сложный пароль.','auth/invalid-credential':'Проверь ник и пароль.','auth/too-many-requests':'Слишком много попыток. Попробуй позже.'})[e.code]||'Не удалось подключиться. Проверь интернет и повтори вход.';
     if(form){
       modalClose=close;$('authError').textContent=reason;
       $('panel').querySelectorAll('input,button').forEach(el=>el.disabled=false);
@@ -241,7 +267,7 @@ function help(){
   '<b>Выбери карту</b> и коснись своей половины поля. Можно перетащить её пальцем.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
-  '<b>Первый ход.</b> Высади Колосса у моста, а за ним — Следопыта. Меняй соперника стрелками в меню.'
+  '<b>Первый ход.</b> Отправь голема к мосту, а за ним — лучника. Меняй соперника стрелками в меню.'
   ].map(p=>'<p class="left">'+p+'</p>').join('')+action('got','Понятно'));
   $('got').onclick=close;
 }
@@ -295,7 +321,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=4#'+key;
+        let url=location.origin+location.pathname+'?v=5#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};

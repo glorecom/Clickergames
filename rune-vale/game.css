@@ -9,7 +9,7 @@ button:disabled{opacity:.55}
 svg{display:block;width:1.28em;height:1.28em;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media(hover:hover){button:hover{filter:brightness(1.16)}}
 #scene,#scene:after,#home,#battle,#overlay{position:fixed;inset:0}
-#scene{background:#0a0e14 url(forest.webp?v=3) center 42% / cover no-repeat;z-index:-1}
+#scene{background:#0a0e14 url(hall.webp) center 42% / cover no-repeat;z-index:-1}
 #scene:after{content:'';background:linear-gradient(180deg,#090b1259,transparent 29%,transparent 55%,#090c1440 77%,#070b12e6 100%),radial-gradient(ellipse at center,transparent 50%,#07081259)}
 body.playing #scene{filter:blur(8px) brightness(.42);transform:scale(1.05)}
 #home{isolation:isolate;display:flex;flex-direction:column;align-items:center;padding:var(--top) clamp(12px,3vw,45px) var(--bottom);height:100dvh}
@@ -19,8 +19,8 @@ nav,.row,.player,.big,.square,.player b,.choose,#rival,.arrow,#strip,#opponent,#
 nav{gap:9px}
 .player,.choose{background:linear-gradient(#252d39ef,#080d15f7);border:2px solid #947c53;box-shadow:0 3px #011321,0 0 0 2px #001523,inset 0 2px #b7eeff24,0 6px 12px #00111c77;border-radius:9px}
 .player{padding:3px 17px 3px 4px;gap:9px;text-align:left;font-size:15px;line-height:1.2}
-.art,.crystal,.cup{display:inline-block;flex:none;width:45px;aspect-ratio:1;border-radius:6px;background-image:url(deck.webp?v=3);background-size:407% 407%;background-position:var(--x) var(--y);box-shadow:0 0 0 1px #e8c082,0 0 0 2px #100f10}
-.a12{--x:.4%;--y:99.6%}.cup,.crystal{width:22px;border-radius:0;background-image:url(pieces.webp?v=3);background-size:400%;background-position:100% 100%;box-shadow:none}.crystal{background-position:33.33% 100%}
+.art,.crystal,.cup{display:inline-block;flex:none;width:45px;aspect-ratio:1;border-radius:6px;background-image:url(band.webp),radial-gradient(ellipse at 50% 36%,#ffffff70,transparent 58%,#07091c80);background-color:var(--hue,#406295);background-size:400% 400%,cover;background-position:var(--x) var(--y),center;box-shadow:0 0 0 1px #e8c082,0 0 0 2px #100f10}
+.a12{--x:0%;--y:100%}.cup,.crystal{width:22px;border-radius:0;background-image:url(pieces.webp?v=3);background-size:400%;background-position:100% 100%;box-shadow:none}.crystal{background-position:33.33% 100%}
 .player b{justify-content:flex-start;gap:6px;color:var(--gold)}em{font-style:normal}
 .square,.big{color:#ffebc8;border:1.5px solid #b3996b;background:linear-gradient(165deg,#3b4755,#242d3b 52%,#16202e);box-shadow:inset 0 2px #ffffff29,inset 0 -3px #10141d80,0 3px #060b13,0 0 0 2px #070d15,0 6px 18px #0008;border-radius:8px;text-shadow:0 2px 1px #000}
 .square{width:46px;height:46px;font-size:26px;-webkit-text-stroke:.6px}
@@ -146,7 +146,7 @@ h2,h3,p{margin:0}h2{font-size:6.1cqw;color:#ffedb5;line-height:1.15;text-shadow:
 .song{display:flex;gap:14px;align-items:center;text-align:left;background:#090e17a1;padding:13px;border:1px solid #d5bb7838;border-radius:8px}
 .song small{font-size:10px;color:#a6afbd;letter-spacing:.2em}
 .song h3{margin-top:3px;font-size:4.15cqw;line-height:1.08}
-.song .art{background-position:0 66.3%}
+.song .art{--y:66.6667%}
 #bars{flex:none;margin-left:auto;width:24%;height:19px;background:linear-gradient(90deg,#eac680 var(--level,0%),#3a4253 var(--level,0%));mask:repeating-linear-gradient(to right,#0000 0 3px,#000 3px 7px);-webkit-mask:repeating-linear-gradient(to right,#0000 0 3px,#000 3px 7px)}
 .volume{display:block;text-align:left;margin:18px 2px 7px}
 .volume span{display:flex;justify-content:space-between;font-size:16px}
@@ -189,7 +189,7 @@ h2,h3,p{margin:0}h2{font-size:6.1cqw;color:#ffedb5;line-height:1.15;text-shadow:
 #panel .notice{text-align:left;font-size:14px}
 #panel form button.big{margin-top:10px}
 #panel .link{margin:8px auto 0;color:#ffdc95;padding:12px}
-#panel #emailAddress{overflow-wrap:anywhere}
+
 .playerTitle{display:flex;align-items:center;justify-content:center;text-align:left;gap:15px;margin-bottom:20px;overflow-wrap:anywhere}
 #sync{font-size:14px;color:#a6d8d0}
 .tier{gap:9px}.tier b{margin-left:auto;font-size:.86em}.tier.current,.mine{background:#284058;outline:1px solid #e8ba6e}
@@ -218,3 +218,24 @@ h2,h3,p{margin:0}h2{font-size:6.1cqw;color:#ffedb5;line-height:1.15;text-shadow:
  #rival{font-size:3.9dvh}#bounty{font-size:3.7dvh}
  #fight{height:13dvh}#rival .art{width:7.5dvh}
 }
+
+#musicPlayer{width:100%;height:43px;display:block;margin:4px 0 12px}
+#panel #output{font-size:clamp(14px,4.6cqw,18px)}
+#panel .volume{margin:10px 0 0}
+#scene{background-color:#0a1a33}
+#scene:after{background:linear-gradient(#07172d99,transparent 28%,transparent 51%,#07111d99 100%)}
+@media(min-aspect-ratio:11/10) and (min-height:501px){
+ .brand{top:12dvh;font-size:min(6.6vw,7.1dvh)}
+ #scene{background-size:cover;background-position:50% 34%}
+}
+@media(max-aspect-ratio:11/10){
+ #scene{background-size:auto 78%;background-position:center 87%}
+ #scene:after{background:linear-gradient(#081525 0%,#0a1a33 19.2%,#0a1a3388 25%,transparent 34%,transparent 55%,#05132096 73%,#080e19 97%)}
+ .brand{top:calc(var(--top) + clamp(58px,8.5dvh,91px));font-size:min(13.45vw,7.45dvh)}
+}
+@media(max-height:670px) and (orientation:portrait){
+ #scene{background-size:auto 73%;background-position:center 72%}
+ #scene:after{background:linear-gradient(#081525,#0a1a33 19.5%,transparent 32%,transparent 47%,#05132096 67%,#080e19 92%)}
+}
+#panel .grid .card span{font-size:2.9cqw}
+.card span{font-size:2.72cqw}

@@ -6,6 +6,10 @@ const Arena=(()=>{
   [0,253,246,245],[254,259,245,233],[506,251,244,249],[755,264,245,231],
   [0,506,248,237],[253,502,240,244],[499,501,233,245],[744,500,256,242],
   [0,759,247,233],[302,760,140,231],[496,759,255,231],[755,765,239,227]];
+ const band=new Image();band.src='band.webp';
+ // The illustrated deck and the units use the same silhouettes.
+ const cells=[0,1,2,4,5,7,8,9,10];
+ for(const [i,n] of cells.entries())crop[i+4]=[n%4*256,Math.floor(n/4)*256,256,256];
  const colors=['#46ceff','#ff5555'];
  let us=0,phase=0,sx=1,sy=1,displayTick=0;
  const Y=y=>Vale.orient(y,us);
@@ -17,10 +21,11 @@ const Arena=(()=>{
    sx=canvas.width/400;sy=canvas.height/500;ctx.setTransform(sx,0,0,sy,0,0);
  }
  function sprite(n,x,y,w,flip=false,lean=0){
-   if(!atlas.naturalWidth)return;
+   const sheet=n>=4&&n<=12?band:atlas;
+   if(!sheet.naturalWidth)return;
    let [l,t,a,b]=crop[n],h=w*b/a*sx/sy;
    ctx.save();ctx.translate(x,y);ctx.rotate(lean);if(flip)ctx.scale(-1,1);
-   ctx.drawImage(atlas,l,t,a,b,-w/2,-h,w,h);ctx.restore();
+   ctx.drawImage(sheet,l,t,a,b,-w/2,-h,w,h);ctx.restore();
  }
  function oval(x,y,w,h,fill,line=null,thick=1.5){
    ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,tau);
@@ -64,7 +69,7 @@ const Arena=(()=>{
  }
  function drawEntity(u,g,labels){
    let x=u.x,y=Y(u.y),enemy=+(u.s!==us),color=colors[enemy],tower=u.tower;
-   const body=tower?(u.main?91:48):Vale.cards[u.card].size*1.08;
+   const body=tower?(u.main?91:48):Vale.cards[u.card].size*1.15;
    let id=tower?(enemy*2+(u.main?0:1)):Vale.cards[u.card].art;
    if(tower&&u.hp<=0){
      oval(x,y,34,13,'#261e19a8');sprite(14,x,y+12,57);return;

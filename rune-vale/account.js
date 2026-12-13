@@ -35,9 +35,17 @@ const Vault=(()=>{
    return d.update(d.ref(db),{[own]:{...pack(data),rev},[rank]:stats(data)});
  }
  const equal=(a,b)=>a&&b&&JSON.stringify(pack(a))===JSON.stringify(pack(b));
- async function open(method,email,pass,initial){
+ // Firebase password auth needs an identifier. No mailbox or lookup table is needed.
+ const valid=name=>/^[A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9_-]{3,14}$/.test(name);
+ function address(name){
+   const nick=name.trim().normalize('NFC').toLowerCase();
+   if(!valid(nick))throw Error('nickname');
+   return 'rv-'+Array.from(new TextEncoder().encode(nick),n=>n.toString(16).padStart(2,'0')).join('')+'@rune-vale.invalid';
+ }
+ async function open(method,name,pass,initial){
    const api=await connect(),{b,auth}=api;
-   if(method==='reset'){await b.sendPasswordResetEmail(auth,email);return}
+   // Older profiles retain their original login and UID across games.
+   const email=method==='resume'?null:method==='login'&&name.includes('@')?name:address(name);
    if(method==='create')await b.createUserWithEmailAndPassword(auth,email,pass);
    if(method==='login')await b.signInWithEmailAndPassword(auth,email,pass);
    const user=auth.currentUser;
@@ -53,7 +61,7 @@ const Vault=(()=>{
      remote={...first,rev:1};
    }
    if(auth.currentUser?.uid!==uid)throw Error('session');
-   const s=session={uid,api,rev:remote.rev,saved:pack(remote),data:pack(remote),email:user.email};
+   const s=session={uid,api,rev:remote.rev,saved:pack(remote),data:pack(remote)};
    if(pending&&!equal(pending.data,remote)){
      s.data=pending.data;
      // Recognize a write acknowledged by the server while this tab was closing.
@@ -115,5 +123,5 @@ const Vault=(()=>{
  window.addEventListener('pagehide',flush);
  window.addEventListener('offline',()=>{if(session?.flight)message('Ждём сеть')});
  window.addEventListener('online',()=>{if(session?.flight)message('Сохраняем…')});
- return {open,queue,logout,leaders,resolve,flush,pack,watch:fn=>notify=fn,remembered:()=>read(marker),get user(){return session},get status(){return status}};
+ return {valid,open,queue,logout,leaders,resolve,flush,pack,watch:fn=>notify=fn,remembered:()=>read(marker),get user(){return session},get status(){return status}};
 })();

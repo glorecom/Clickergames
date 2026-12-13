@@ -7,15 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Rune Vale — Осада цитадели</title>
 <link rel="icon" href="gem.svg?v=3" type="image/svg+xml">
-<link rel="preload" as="image" href="forest.webp?v=3">
-<link rel="stylesheet" href="game.css?v=4">
-<script defer src="battle.js?v=4"></script>
-<script defer src="view.js?v=3.1"></script>
-<script defer src="audio.js?v=4"></script>
+<link rel="preload" as="image" href="hall.webp">
+<link rel="stylesheet" href="game.css?v=5">
+<script defer src="battle.js?v=5"></script>
+<script defer src="view.js?v=5"></script>
+<script defer src="audio.js?v=5"></script>
 <script defer src="config.js"></script>
 <script defer src="duel.js"></script>
-<script defer src="account.js?v=4"></script>
-<script defer src="game.js?v=4"></script>
+<script defer src="account.js?v=5"></script>
+<script defer src="game.js?v=5"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -68,6 +68,6 @@
     </section>
   </div>
 </main>
-<div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="modalName"></section></div>
+<div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="modalName"><div id="panelTop"></div><audio id="musicPlayer" preload="metadata" playsinline controls hidden aria-label="Музыка игры"></audio><div id="panelBody"></div></section></div>
 <div role="status" id="toast" hidden></div>
 </body></html>

@@ -1,22 +1,22 @@
 <!doctype html><meta charset="utf-8"><title>Rune Vale · Проверка профиля</title>
 <button>Проверить с временным аккаунтом и удалить его</button><pre></pre>
-<script src="../config.js"></script><script src="../account.js?v=4"></script>
+<script src="../config.js"></script><script src="../account.js?v=5"></script>
 <script type="module">
 const btn=document.querySelector('button'),log=x=>document.querySelector('pre').textContent+=x+'\n';
-if(!['localhost','127.0.0.1'].includes(location.hostname)){btn.hidden=true;log('Для теста запусти локальный сервер.')}
-else btn.onclick=async()=>{
+btn.onclick=async()=>{
  btn.disabled=true;
  const [a,b,d]=await Promise.all(['app','auth','database'].map(m=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-'+m+'.js')));
  const app=a.initializeApp(RUNE_FIREBASE,'rune-profile'),auth=b.initializeAuth(app,{persistence:b.inMemoryPersistence}),db=d.getDatabase(app);
- const email='vale-test-'+crypto.randomUUID()+'@example.com',pass=crypto.randomUUID()+'aX!1';
+ const nick='Тест'+crypto.randomUUID().slice(0,8),pass=crypto.randomUUID()+'aX!1';
  let uid,own,rank;
  const check=(v,name)=>{if(!v)throw Error(name);log(name+' OK')};
  try{
-  const fresh=(await b.createUserWithEmailAndPassword(auth,email,pass)).user;
+  let initial={alias:nick,played:0,wins:0,best:0,run:0,cups:0,deck:'01234587',level:1};
+  await Vault.open('create',nick,pass,initial);
+  const fresh=auth.currentUser;
   uid=fresh.uid;own='runeValeSaves/'+uid;rank='runeValeRanks/'+uid;
   log('Created');
-  let initial={alias:'Тест_01',played:0,wins:0,best:0,run:0,cups:0,deck:'01234587',level:1};
-  await Vault.open('resume',null,null,initial);log('Saved');
+  log('Saved');
   Vault.watch(s=>log(s));Vault.queue({...initial,level:2,deck:'10234587',played:1});
   for(let i=0;i<80&&Vault.user.flight;i++)await new Promise(r=>setTimeout(r,100));
   check(Vault.user.rev===2,'Update');
@@ -28,14 +28,15 @@ else btn.onclick=async()=>{
   try{await d.get(d.ref(publicDB,own))}catch(e){denied=/permission/i.test(e.message)}
   check(denied,'Private');
   check(Array.isArray(await Vault.leaders()),'Guest leaderboard');
-  const saved=await Vault.open('login',email,pass);
+  const saved=await Vault.open('login',nick.toUpperCase(),pass);
   check(saved.deck==='10234587'&&saved.level===2&&saved.played===1,'Restore');
   let stale=false;try{await d.set(d.ref(db,own),{...initial,rev:2})}catch(e){stale=/permission/i.test(e.message)}
   check(stale,'Stale write blocked');
- }catch(e){log('FAIL '+(e.code||e.message).replace(email,'test'))}
+ }catch(e){log('FAIL '+(e.code||e.message).replace(nick,'test'))}
  finally{
+  if(!uid&&auth.currentUser){uid=auth.currentUser.uid;own='runeValeSaves/'+uid;rank='runeValeRanks/'+uid}
   if(uid){
-   if(!auth.currentUser)await b.signInWithEmailAndPassword(auth,email,pass);
+   if(!auth.currentUser)await Vault.open('login',nick,pass);
    if(auth.currentUser.uid!==uid)throw Error('wrong account');
    await d.update(d.ref(db),{[own]:null,[rank]:null});
    check(!(await d.get(d.ref(db,own))).exists()&&!(await d.get(d.ref(db,rank))).exists(),'Removed records');
