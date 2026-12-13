@@ -16,8 +16,12 @@ const Arena=(()=>{
  const tau=Math.PI*2;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  function size(){
-   const dpi=Math.min(devicePixelRatio||1,2);
-   canvas.width=Math.floor(canvas.clientWidth*dpi);canvas.height=Math.floor(canvas.clientHeight*dpi);
+   const width=canvas.clientWidth,height=canvas.clientHeight;
+   if(!width||!height)return;
+   const dpi=Math.min(devicePixelRatio||1,1.5,Math.sqrt(640000/(width*height)));
+   const w=Math.round(width*dpi),h=Math.round(height*dpi);
+   if(w===canvas.width&&h===canvas.height&&sx===w/400)return;
+   canvas.width=w;canvas.height=h;
    sx=canvas.width/400;sy=canvas.height/500;ctx.setTransform(sx,0,0,sy,0,0);
  }
  function sprite(n,x,y,w,flip=false,lean=0){
@@ -32,9 +36,17 @@ const Arena=(()=>{
    if(fill){ctx.fillStyle=fill;ctx.fill()}
    if(line){ctx.strokeStyle=line;ctx.lineWidth=thick;ctx.stroke()}
  }
+ const lights=new Map();
  function glow(x,y,r,c,a=.84){
-   let grad=ctx.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,c);grad.addColorStop(1,c+'00');
-   ctx.save();ctx.globalAlpha*=a;ctx.fillStyle=grad;ctx.fillRect(x-r,y-r,2*r,2*r);ctx.restore();
+   let tile=lights.get(c);
+   if(!tile){
+     tile=document.createElement('canvas');tile.width=tile.height=80;
+     const brush=tile.getContext('2d'),grad=brush.createRadialGradient(40,40,0,40,40,40);
+     grad.addColorStop(0,c);grad.addColorStop(1,c+'00');
+     brush.fillStyle=grad;brush.fillRect(0,0,80,80);lights.set(c,tile);
+   }
+   const opacity=ctx.globalAlpha;ctx.globalAlpha*=a;
+   ctx.drawImage(tile,x-r,y-r,2*r,2*r);ctx.globalAlpha=opacity;
  }
  function line(x,y,a,b,c,w){
    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();
@@ -42,6 +54,22 @@ const Arena=(()=>{
  function text(s,x,y,size,color='#fff'){
    ctx.font='900 '+size+'px Vale, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.lineJoin='round';ctx.lineWidth=2.8;ctx.strokeStyle='#09131f';ctx.strokeText(s,x,y);ctx.fillStyle=color;ctx.fillText(s,x,y);
+ }
+ const numbers=new Map();
+ document.fonts?.ready.then(()=>numbers.clear());
+ function towerNumber(u,x,y){
+   let tile=numbers.get(u.id);
+   if(!tile){
+     tile=document.createElement('canvas');tile.width=112;tile.height=40;numbers.set(u.id,tile);
+   }
+   if(tile.value!==u.hp){
+     const brush=tile.getContext('2d');
+     brush.clearRect(0,0,112,40);brush.textAlign='center';brush.textBaseline='middle';
+     brush.font='900 25px Vale, sans-serif';brush.strokeStyle='#09131f';brush.fillStyle='#fff';
+     brush.lineWidth=5.6;brush.lineJoin='round';brush.strokeText(u.hp,56,20);brush.fillText(u.hp,56,20);
+     tile.value=u.hp;
+   }
+   ctx.drawImage(tile,x-28,y-10,56,20);
  }
  function bar(u,x,y,enemy){
    const w=u.tower?(u.main?77:56):Math.min(39,Vale.cards[u.card].size*.8),h=u.tower?13:4;
@@ -60,22 +88,24 @@ const Arena=(()=>{
    ctx.fillStyle=colors[enemy];ctx.fillRect(a,y,b,h*.49);
    ctx.fillStyle='#ffffff88';ctx.fillRect(a,y,b,.85);
    if(u.tower){
-     text(u.hp,x,y+h*.54,12.4);
+     towerNumber(u,x,y+h*.54);
      if(elapsed<9&&u.previous>u.hp&&!reduce){
        ctx.save();ctx.globalAlpha=1-elapsed/10;
        text('−'+(u.previous-u.hp),x+(x>210?1:-1)*36,y-14-elapsed*1.6,12,'#ffecaa');ctx.restore();
      }
    }
  }
+ let fraction=1,compact=false;
+ function tween(from,to){return from===undefined?to:from+(to-from)*fraction}
  function drawEntity(u,g,labels){
-   let x=u.x,y=Y(u.y),enemy=+(u.s!==us),color=colors[enemy],tower=u.tower;
+   let x=tween(u.prevX,u.x),y=Y(tween(u.prevY,u.y)),enemy=+(u.s!==us),color=colors[enemy],tower=u.tower;
    const body=tower?(u.main?91:48):Vale.cards[u.card].size*1.15;
    let id=tower?(enemy*2+(u.main?0:1)):Vale.cards[u.card].art;
    if(tower&&u.hp<=0){
      oval(x,y,34,13,'#261e19a8');sprite(14,x,y+12,57);return;
    }
    const aerial=u.card===9||u.card===10;
-   let bob=tower||reduce?0:aerial?Math.sin(phase*6+u.id)*3-6:Math.sin(u.walk*.34)*1.6;
+   let bob=tower||reduce?0:aerial?Math.sin(phase*6+u.id)*3-6:Math.sin(tween(u.prevWalk,u.walk)*.34)*1.6;
    const dt=displayTick-u.attack;
    let kick=dt>=6||reduce?0:Math.sin(Math.PI*(dt+1)/7),punch=u.hit+3>displayTick;
    const ground=y+(tower?(u.main?31:23):12);
@@ -86,7 +116,7 @@ const Arena=(()=>{
    oval(x,ground-3,body*.41,body*.09,'#080a15ae');
    if(!tower){
      oval(x,ground-3,body*.46,body*.16,enemy?'#8f172582':'#056abf8c',color,1.9);
-     if(g.tick-u.born<7)w*=.54+.46*(g.tick-u.born)/7;
+     if(displayTick-u.born<7)w*=.54+.46*(displayTick-u.born)/7;
    }
    let dx=0,dy=0;
    if(kick&&!tower){
@@ -136,6 +166,7 @@ const Arena=(()=>{
    glow(x,y,16,tone);oval(x,y,4.2,4.2,'#fff3bb',tone,2);
  }
  function particles(x,y,r,v,n,c,gravity=0){
+   if(compact||reduce)n=Math.ceil(n*.5);
    for(let i=0;i<n;i++){
      let a=2.4*i,rho=r*(.43+.56*(i*17%19)/18),xx=x+Math.cos(a)*rho*v,yy=y+Math.sin(a)*rho*v+gravity*v*v;
      line(xx,yy,xx+Math.cos(a)*r*.15*(1-v),yy+Math.sin(a)*r*.15*(1-v),i%3?c:'#fff8cb',1+(i%3)*.65);
@@ -181,18 +212,19 @@ const Arena=(()=>{
    }
    ctx.restore();
  }
- function draw(g,side,selection,pointer,now){
+ function draw(g,side,selection,pointer,now,alpha=1,light=false){
    if(!canvas.width||!canvas.height)return;
-   us=side;phase=now/1000;displayTick=g.tick;ctx.clearRect(0,0,400,500);
-   if(!reduce){
-     for(let j=0;j<21;j++){
-       let x=40+(j*89+phase*13)%320;
-       if(Math.abs(x-99)>27&&Math.abs(x-301)>27)oval(x,239+(j*31%23),1.6+Math.sin(j+phase),.76,'#ddffff98');
+   us=side;phase=now/1000;fraction=alpha;compact=light;
+   displayTick=g.tick+Math.min(.999,alpha);ctx.clearRect(0,0,400,500);
+   if(!reduce&&!compact){
+     // One batched path for the snow. The lamps are part of the background.
+     ctx.beginPath();
+     for(let i=0;i<32;i++){
+       const x=(i*173+phase*6)%420-10+4*Math.sin(phase+i);
+       const y=(i*81+phase*(13+i%5*4))%510-5,r=.7+.32*(i%3);
+       ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,tau);
      }
-     for(const x of [12,388])for(const y of [37,130,219,280,369,462]){
-       let q=1.2*Math.sin(x+y*4+phase*10)+.55*Math.cos(phase*24+x*y);
-       glow(x,y,14+q,'#ff8920',.7);oval(x+q*.5,y,1.6,3+q*.6,'#ffe28f');
-     }
+     ctx.fillStyle='#ffffffcc';ctx.fill();
    }
    const card=Vale.cards[selection];
    if(card&&!card.spell){

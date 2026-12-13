@@ -8,7 +8,9 @@ const Sound=(()=>{
  const native=document.getElementById('musicPlayer');
  const pool=[];
  const fixed=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- const file=()=>scene+(fixed&&music<=.65?'-soft':'')+'.mp3';
+ // The iPhone media player uses the hardware volume. Use pre-mixed tracks
+ // so music can be adjusted independently of combat sounds.
+ const file=()=>scene+(fixed?(music<.34?'-quiet':music<.67?'-mid':'-soft'):'')+'.mp3';
  const title=()=>scene==='siege'?'Осада':'Цитадель';
  const active=()=>enabled&&started&&!document.hidden;
  try{web=localStorage.getItem('rune.engine')==='web'}catch{}
@@ -44,7 +46,7 @@ const Sound=(()=>{
    if(!active()||!music||web){native.pause();return}
    const src=file();
    if(native.getAttribute('src')!==src){native.src=src;problem=''}
-   if(!fixed)native.volume=music*(paused?.32:.85);
+   if(!fixed)native.volume=music*(paused?.16:.40);
    native.muted=false;
    if(native.paused)native.play().then(()=>{problem=''}).catch(e=>{
      if(e.name!=='AbortError'&&native.paused&&!web)problem='Нажми ▶ в плеере';
@@ -61,7 +63,7 @@ const Sound=(()=>{
  }
  function mix(){
    if(!active()||!web||!music||!context){stopWeb();return}
-   bus.gain.setTargetAtTime(music*(paused?.26:.74),context.currentTime,.05);
+   bus.gain.setTargetAtTime(music*(paused?.14:.36),context.currentTime,.05);
    if(webScene===scene)return;
    stopWeb();const id=version;webScene=scene;
    decode(scene,scene+'.mp3').then(buf=>{
@@ -132,10 +134,14 @@ const Sound=(()=>{
      });
      return;
    }
-   let a=pool.find(p=>p.paused||p.ended||!p.dataset.tick);
+   // Avoid reloading the same MP3 during repeated hits.
+   let a=pool.find(p=>p.dataset.clip===name&&(p.ended||p.paused))
+     ||pool.find(p=>!p.dataset.tick||p.ended||p.paused);
    if(!a&&priority)a=pool.reduce((a,b)=>+a.dataset.tick<+b.dataset.tick?a:b);
    if(!a)return;
-   a.dataset.tick=now;a.src=urls[name];
+   a.dataset.tick=now;
+   if(a.dataset.clip===name&&!a.error)a.currentTime=0;
+   else{a.src=urls[name];a.dataset.clip=name}
    if(!fixed)a.volume=Math.min(1,amp*effects);
    a.playbackRate=rate;
    a.play().then(()=>{lastSound=performance.now()}).catch(e=>{

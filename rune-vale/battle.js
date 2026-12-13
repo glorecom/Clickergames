@@ -182,6 +182,8 @@ const Vale = (() => {
   }
   function step(g){
     if(g.winner!==null)return;
+    // Visual interpolation only. Simulation and network commands use x/y.
+    for(const u of g.units){u.prevX=u.x;u.prevY=u.y;u.prevWalk=u.walk}
     ++g.tick;
     for(let p of g.players)p.energy=Math.min(10000,p.energy+(g.tick>=TIME-900?48:24));
     if(g.tick%400===160)g.gem=(Math.floor(g.tick/400))%2;

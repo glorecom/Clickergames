@@ -9,9 +9,13 @@ function card(id,slot,viewOnly=false){
   let c=cards[id],tag=viewOnly?'div':'button';
   return '<'+tag+' class="card'+(c.spell?' spell':'')+'" data-slot="'+slot+'" aria-label="'+c.name+', '+c.cost+' маны">'+pic(id)+'<span>'+c.name+'</span><b>'+c.cost+'</b></'+tag+'>';
 }
-const defaults={level:1,deck:Vale.toString(Vale.START),audio:true,music:48,effects:78,played:0,wins:0,run:0,best:0,cups:0};
+const defaults={level:1,deck:Vale.toString(Vale.START),audio:true,music:50,effects:78,played:0,wins:0,run:0,best:0,cups:0};
 let prefs={...defaults,alias:"Гость"};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('rune.vale.v1')))}catch{}
+if(!prefs.winterMix){
+  prefs.music=Math.min(50,prefs.music);
+  prefs.winterMix=true;
+}
 const deck=Vale.parseDeck(prefs.deck);
 if(!bots[prefs.level])prefs.level=1;
 const guest={...prefs};
@@ -54,10 +58,13 @@ function mixer(){
     if(kind===mobile)return;
     kind=mobile;
     $('soundOptions').innerHTML=mobile?
-      '<div class="row">'+action('switchMusic','','green')+action('switchFx','','green')+'</div><p>Громкость меняется кнопками телефона.</p>':
+      '<p id="musicLabel">Музыка</p><div class="mix" role="group" aria-labelledby="musicLabel">'+
+      ['Выкл.','Тихо','Средне','Громко'].map((label,i)=>'<button data-mix="'+[0,25,50,100][i]+'">'+label+'</button>').join('')+'</div>'+action('switchFx','','green'):
       slider('music','Музыка')+slider('effects','Эффекты');
     if(mobile){
-      $('switchMusic').onclick=()=>{prefs.music=prefs.music?0:48;prefs.audio=true;apply();Sound.unlock()};
+      for(const btn of $('soundOptions').querySelectorAll('[data-mix]'))btn.onclick=()=>{
+        prefs.music=Number(btn.dataset.mix);if(prefs.music)prefs.audio=true;apply();Sound.unlock();
+      };
       $('switchFx').onclick=()=>{prefs.effects=prefs.effects?0:78;prefs.audio=true;apply();Sound.unlock();Sound.sample('steel')};
     }else{
       for(const id of ['music','effects']){
@@ -88,7 +95,8 @@ function mixer(){
     $('mute').textContent=prefs.audio?'Выключить':'Включить';
     options();
     if(kind){
-      $('switchMusic').textContent='Музыка '+(prefs.music&&prefs.audio?'✓':'—');
+      const mix=!prefs.audio||!prefs.music?0:prefs.music<34?25:prefs.music<67?50:100;
+      for(const btn of $('soundOptions').querySelectorAll('[data-mix]'))btn.setAttribute('aria-pressed',String(+btn.dataset.mix===mix));
       $('switchFx').textContent='Эффекты '+(prefs.effects&&prefs.audio?'✓':'—');
     }else for(let id of ['music','effects']){
       $(id).value=prefs[id];$(id+'Val').textContent=prefs[id]+'%';
@@ -99,12 +107,12 @@ function mixer(){
   function ensureSound(){
     prefs.audio=true;
     if(!prefs.effects)prefs.effects=72;
-    if(!prefs.music)prefs.music=48;
+    if(!prefs.music)prefs.music=50;
     apply();Sound.unlock();
   }
   $('listen').onclick=()=>{ensureSound();Sound.test()};
   $('output').onclick=()=>{ensureSound();Sound.toggleOutput();apply()};
-  $('mute').onclick=()=>{prefs.audio=!prefs.audio;if(prefs.audio&&!prefs.music&&!prefs.effects){prefs.music=45;prefs.effects=72}apply();Sound.unlock();Sound.sample('pick')};
+  $('mute').onclick=()=>{prefs.audio=!prefs.audio;if(prefs.audio&&!prefs.music&&!prefs.effects){prefs.music=50;prefs.effects=72}apply();Sound.unlock();Sound.sample('pick')};
   $('okSound').onclick=exit;
   apply();
 }
@@ -321,7 +329,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=5#'+key;
+        let url=location.origin+location.pathname+'?v=5.1#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -356,7 +364,7 @@ function start(room=null,s=0){
   cancelAnimationFrame(frameId);close();net=room;side=s;
   g=room?room.engine.at(0):Vale.create(deck,bots[prefs.level].deck);
   mode='play';selected=-1;drag=null;aim=null;lastHand='';endSeen=lostAt=0;
-  last=performance.now();prevPaint=0;acc=room?0:-1400;
+  last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=false;acc=room?0:-1400;
   const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[prefs.level];
   $('opponent').innerHTML=pic(rival.pic)+'<span>'+rival.name+'<small>'+rival.rank+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
@@ -410,7 +418,7 @@ function syncHand(){
   const signature=hash+'|'+selected+'|'+val;
   if($('fill').dataset.energy!==String(p.energy)){
     $('fill').dataset.energy=p.energy;
-    $('fill').style.width=p.energy/100+'%';
+    $('fill').style.transform='scaleX('+p.energy/10000+')';
   }
   if(lastHand===hash&&$('hand').dataset.state===signature)return;
   $('hand').dataset.state=signature;
@@ -426,8 +434,13 @@ function syncHand(){
   });
   if($('mana').dataset.val!==String(val)){$('mana').dataset.val=val;$('mana').innerHTML=val+'<small>/10</small>'}
 }
+let lastHud=-1,hudCard=-1,hudAim=false,hudLost=false,slow=0,light=false;
 function render(now,clock){
-  Arena.draw(g,side,selected,aim,now);
+  const progress=net?(clock-Match.BUFFER)*HZ/1000-g.tick:acc*HZ/1000;
+  Arena.draw(g,side,selected,aim,now,g.winner===null?Vale.clamp(progress,0,1):1,light);
+  // Only refresh controls and audio when the simulation or selection changes.
+  if(clock>=0&&lastHud===g.tick&&hudCard===selected&&hudAim===!!aim&&hudLost===!!lostAt)return;
+  lastHud=clock<0?-1:g.tick;hudCard=selected;hudAim=!!aim;hudLost=!!lostAt;
   let seconds=Math.ceil((TIME-g.tick)/HZ),txt=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   if($('clock').textContent!==txt)$('clock').textContent=txt;
   if($('boost').hidden!==(seconds>45))$('boost').hidden=seconds>45;
@@ -468,8 +481,17 @@ function tick(now){
       Vale.step(g);acc-=50;
     }
   }
-  if(now-prevPaint>=30||g.winner!==null){
-    render(now,clock);prevPaint=now;
+  // Frame pacing is independent of the authoritative 20 Hz simulation.
+  if(delta>0&&delta<160){
+    slow=Math.max(0,Math.min(40,slow+(delta>24?2:-1)));
+    if(slow>=28)light=true;
+    else if(!slow)light=false;
+  }
+  const moving=drag||g.units.length||g.shots.length||g.fx.length;
+  const interval=1000/(moving&&!light?60:30);
+  if(!prevPaint||now-prevPaint>=interval-.6||g.winner!==null){
+    render(now,clock);
+    prevPaint=!prevPaint||now-prevPaint>=2*interval?now:prevPaint+interval;
   }
   if(g.winner!==null){
     endSeen=endSeen||now;
