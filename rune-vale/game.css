@@ -310,3 +310,13 @@ h2,h3,p{margin:0}h2{font-size:6.1cqw;color:#ffedb5;line-height:1.15;text-shadow:
 .looks button:disabled{opacity:1}
 .looks button:disabled .art{filter:grayscale(.45) brightness(.6)}
 .looks span{position:absolute;bottom:0;left:0;right:0;background:#050914cc;color:#ffe1a1;font-size:13px;border-radius:0 0 5px 5px}
+
+/* Contain browser gestures on the play surface. Keep vertical dialog scrolling. */
+html{overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%}
+#gameRoot{position:fixed;inset:0;transform-origin:0 0;isolation:isolate;touch-action:manipulation}
+#home,#battle,#frame,#battle button,#field,#hand{touch-action:none}
+#overlay,#panel{touch-action:pan-y;overscroll-behavior:contain}
+#panel input,#panel audio{touch-action:manipulation}
+#forts{position:absolute;inset:0;pointer-events:none}
+#forts canvas{position:absolute;display:block}
+#forts .fortHP{z-index:1;width:23%;height:4%}

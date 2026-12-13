@@ -36,6 +36,11 @@ async function test(mixer){
    }));
    clock+=200;s.process({tick:5,fx},0);assert.equal(samples,7);
    clock+=200;s.process({tick:6,fx},0);assert.equal(samples,7);
+   const units=Array(18);
+   for(let i=0;i<6;i++){
+     clock+=50;s.process({tick:10+i,units,fx:[{type:'contact',t:10+i,sound:'orb',s:0,cue:'mass'+i,x:10}]},0);
+   }
+   assert.equal(samples,9);
    session.state='suspended';clock+=200;s.sample('arrow');assert(plays>before);
  }else assert(plays>before);
  s.levels({music:50,effects:78,audio:false});assert(music.paused);

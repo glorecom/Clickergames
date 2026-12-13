@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#11151e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Run the Glore</title>
@@ -14,18 +14,20 @@
 <link rel="preload" as="image" href="frostcourt.svg">
 <link rel="preload" as="image" href="posts.webp">
 <link rel="preload" as="image" href="band.webp">
-<link rel="stylesheet" href="game.css?v=6.4.2">
-<script defer src="battle.js?v=6.4"></script>
-<script defer src="batch.js?v=6.4.2"></script>
-<script defer src="view.js?v=6.4"></script>
-<script defer src="audio.js?v=6.4"></script>
+<link rel="stylesheet" href="game.css?v=6.5">
+<script defer src="gestures.js?v=6.5"></script>
+<script defer src="battle.js?v=6.5"></script>
+<script defer src="batch.js?v=6.5"></script>
+<script defer src="view.js?v=6.5"></script>
+<script defer src="audio.js?v=6.5"></script>
 <script defer src="config.js"></script>
 <script defer src="duel.js?v=6"></script>
 <script defer src="account.js?v=5"></script>
-<script defer src="events.js?v=6.4"></script>
-<script defer src="game.js?v=6.4.2"></script>
+<script defer src="events.js?v=6.5"></script>
+<script defer src="game.js?v=6.5"></script>
 </head>
 <body>
+<div id="gameRoot">
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
  <symbol id="prize" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 7-6 7s-6-2-6-7zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 15v5m-5 1h10"/></symbol>
  <symbol id="crest" viewBox="0 0 24 24"><path d="M3 5l9-3 9 3v6q0 7-9 11-9-4-9-11zM8 13l4-5 4 5"/></symbol>
@@ -83,7 +85,7 @@
   <div id="frame">
     <div id="strip"><div id="opponent"></div><div id="clockBox"><span id="blueScore" aria-label="Снесено противнику">0</span><strong id="clock">2:30</strong><span id="redScore" aria-label="Потеряно башен">0</span></div><nav><button id="fps" aria-label="Режим плавности" aria-pressed="false"><b id="rate">–</b><small>FPS</small></button><button class="square audio" aria-label="Звук"></button><button class="square" id="stop" aria-label="Пауза"></button></nav></div>
     <div id="field">
-      <canvas id="fastBoard" hidden aria-hidden="true"></canvas>
+      <div id="forts" hidden aria-hidden="true"></div><canvas id="fastBoard" hidden aria-hidden="true"></canvas>
       <canvas id="board" aria-label="Арена. Твои синие башни внизу, красные башни соперника вверху."></canvas>
       <div id="count" hidden></div>
       <div id="hint" hidden></div>
@@ -97,4 +99,5 @@
 </main>
 <div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="modalName"><div id="panelTop"></div><audio id="musicPlayer" preload="metadata" playsinline controls hidden aria-label="Музыка игры"></audio><div id="panelBody"></div></section></div>
 <div role="status" id="toast" hidden></div>
+</div>
 </body></html>

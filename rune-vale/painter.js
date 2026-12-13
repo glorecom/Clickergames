@@ -1,5 +1,5 @@
 'use strict';
-importScripts('batch.js?v=6.4.2');
+importScripts('batch.js?v=6.5');
 let painter;
 self.onmessage=({data})=>{
   if(data.target){
@@ -7,7 +7,7 @@ self.onmessage=({data})=>{
     const coords=new Map(rects.map((r,i)=>[i,r]));
     const gl=createGloreBatch(target,bitmap,coords);
     painter=gl||blitter(target,bitmap,rects);
-    self.postMessage(painter?{ready:true}:{error:true});
+    self.postMessage(painter?{ready:true,mode:gl?'WebGL · Worker':'2D · Worker'}:{error:true});
     return;
   }
   const {cmd,used,w,h}=data;

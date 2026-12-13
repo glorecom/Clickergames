@@ -372,7 +372,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=6.4.2#'+key;
+        let url=location.origin+location.pathname+'?v=6.5#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -407,7 +407,7 @@ function start(room=null,s=0,event=''){
   cancelAnimationFrame(frameId);close();net=room;side=s;
   g=room?room.engine.at(0):Vale.create(deck,bots[prefs.level].deck,event);
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
-  worstRate=Infinity;longest=0;
+  worstRate=Infinity;longest=peakUnits=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
   const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[prefs.level];
   const eventName=Season.modes.find(m=>m.id===event)?.name;
@@ -444,7 +444,7 @@ function finish(){
 }
 function performanceNote(){
   if(!Number.isFinite(worstRate))return '';
-  return '<p class="localNote">Минимум за секунду · <b>'+worstRate+' FPS</b><br>Самый длинный кадр · '+Math.round(longest)+' мс</p>';
+  return '<p class="localNote">Минимум за секунду · <b>'+worstRate+' FPS</b><br>Самый длинный кадр · '+Math.round(longest)+' мс<br>До '+peakUnits+' бойцов · '+Arena.info()+'</p>';
 }
 function pause(){
   if(mode==='pause'){resume();return}
@@ -502,7 +502,7 @@ try{
   const saved=localStorage.getItem('glore.smooth');
   if(saved==='on'||saved==='off')fast=saved==='on';
 }catch{}
-let meterStart=0,painted=0,boardRect=null,frameAt=0,worstRate=Infinity,longest=0;
+let meterStart=0,painted=0,boardRect=null,frameAt=0,worstRate=Infinity,longest=0,peakUnits=0;
 function resetMeter(){
   meterStart=painted=0;
   $('rate').textContent='–';
@@ -579,17 +579,19 @@ function tick(now){
   // Prefer one paint per display callback, including 80/90 Hz displays.
   // On 120 Hz panels use alternate refreshes to limit power consumption.
   const moving=!!(drag||g.units.length||g.shots.length||g.fx.length||g.gem>=0);
+  if(g.units.length>peakUnits)peakUnits=g.units.length;
   if(delta>0&&delta<200){
     slow=Math.max(0,Math.min(40,slow+(delta>23?4:-1)));
     if(slow>=12)light=true;
-    // Thin cosmetic flashes under load. Keep the same HD buffer until resize.
+    // One lower-cost moving layer for the rest of the fight. Never resize on each wave.
     if(light&&moving&&slow>=20)underLoad=true;
-    if(!moving&&slow===0){light=fast;underLoad=false}
+    if(!underLoad&&!moving&&slow===0)light=fast;
 
   }
   if(!prevPaint||now-prevPaint>=(moving?9.5:30)||g.winner!==null||selected!==hudCard){
     const drawn=render(now,clock);
     if(drawn!==false)measure(now,moving&&clock>=0&&g.winner===null);
+    else if(moving)slow=Math.min(40,slow+6);
     prevPaint=now;
   }
   if(g.winner!==null){
@@ -663,7 +665,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&mode==='play'&&!net)pause();
   if(!document.hidden&&mode==='menu')updateTasks();
 });
-window.addEventListener('resize',()=>{boardRect=null});
+for(const name of ['resize','glorefit'])window.addEventListener(name,()=>{boardRect=null});
 new ResizeObserver(()=>{boardRect=null;if(g){Arena.size(light,underLoad);if(mode!=='play')Arena.draw(g,side,selected,aim,performance.now(),1,light,underLoad)}}).observe($('field'));
 function change(d){prefs.level=(prefs.level+d+3)%3;Sound.sample('pick');save();rival()}
 $('events').onclick=events;$('quests').onclick=quests;

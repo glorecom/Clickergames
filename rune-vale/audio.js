@@ -209,7 +209,10 @@ const Sound=(()=>{
    }
    // One distinct impact per audio window. Never queue a backlog of late hits.
    const now=performance.now();
-   if(strike&&now-lastStrike>=(fixed&&(!context||context.state!=='running'||nativeOnly)?180:95)){
+   const swarm=g.units?.length>=9;
+   const player=fixed&&(!context||context.state!=='running'||nativeOnly);
+   const spacing=player?(swarm?275:180):(swarm?145:95);
+   if(strike&&now-lastStrike>=spacing){
      lastStrike=now;
      sample(strike.sound,(strike.vol??.76)*(strike.s===us?1:.8),strike.x);
    }

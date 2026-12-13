@@ -115,7 +115,7 @@ function createGloreBatch(canvas,sheet,coords){
       points[used++]=red;points[used++]=green;points[used++]=blue;points[used++]=alpha;
     }
   }
-  return {begin,quad,flush};
+  return {begin,quad,flush,mode:'WebGL'};
 }
 
 // Keep input, sound and the game clock on the main thread. The painter receives
@@ -124,14 +124,22 @@ function createGloreRenderer(canvas,images){
   const {sheet,coords}=packGlore(images);
   const local=()=>createGloreBatch(canvas,sheet,coords);
   if(!canvas.transferControlToOffscreen||typeof Worker!=='function'||typeof createImageBitmap!=='function')return local();
+  // On WebKit, avoid ferrying a full set of transforms between two event
+  // loops if we can submit the atlas directly in one GPU draw call.
+  const apple=typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||
+    navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(apple){
+    const direct=local();
+    if(direct)return direct;
+  }
   let worker;
-  try{worker=new Worker('painter.js?v=6.4.2')}catch{return local()}
+  try{worker=new Worker('painter.js?v=6.5')}catch{return local()}
   const keys=new Map(images.map((im,i)=>[im,i]));
   const pool=[new Float32Array(5120),new Float32Array(5120)];
   let ready=false,dead=false,transferred=false,w=0,h=0,used=0,cmd,lastAck=0;
   let backup=null,recovering=false;
   const proxy={
-    waiting:true,
+    waiting:true,mode:"Worker",
     begin(width,height){
       if(backup)return backup.begin(width,height);
       if(!ready||dead)return false;
@@ -174,7 +182,7 @@ function createGloreRenderer(canvas,images){
   worker.onerror=worker.onmessageerror=fail;
   worker.onmessage=({data})=>{
     if(data.error)return fail();
-    if(data.ready){clearTimeout(timer);ready=true;return}
+    if(data.ready){clearTimeout(timer);proxy.mode=data.mode||'Worker';ready=true;return}
     if(data.cmd){
       pool.push(data.cmd);lastAck=performance.now();
       if(!recovering)proxy.waiting=false;

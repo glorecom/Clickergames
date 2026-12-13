@@ -1,6 +1,9 @@
 'use strict';
 const Arena=(()=>{
  const canvas=document.getElementById('board'),ctx=canvas.getContext('2d');
+ const forts=document.getElementById('forts');
+ const fixedLayer=forts?.tagName==='DIV'?forts:null;
+ let crowded=false,aspect=0;
  const atlas=new Image();atlas.src='pieces.webp?v=3';
  const crop=[[0,0,254,249],[305,0,157,246],[501,0,253,248],[805,1,156,246],
   [0,253,246,245],[254,259,245,233],[506,251,244,249],[755,264,245,231],
@@ -24,8 +27,10 @@ const Arena=(()=>{
    compact=lite;
    const width=canvas.clientWidth,height=canvas.clientHeight;
    if(!width||!height)return;
-   // The drawing buffer stays stable even when several troops strike together.
-   const dpi=Math.min(devicePixelRatio||1,2.25,Math.sqrt(1380000/(width*height)));
+   aspect=width/height;
+   // Only the moving layer changes, at most once per match under pressure.
+   // The court, castles, HP numbers and controls stay at native resolution.
+   const dpi=Math.min(devicePixelRatio||1,low?1.65:lite?2:2.25,Math.sqrt((low?850000:1380000)/(width*height)));
    const w=Math.round(width*dpi),h=Math.round(height*dpi);
    if(w===canvas.width&&h===canvas.height&&sx===w/400)return;
    canvas.width=w;canvas.height=h;
@@ -260,8 +265,8 @@ const Arena=(()=>{
    ctx.drawImage(tile,x-tile.width/4,y-3-tile.height/4,tile.width/2,tile.height/2);
  }
  const numbers=new Map();
- document.fonts?.ready.then(()=>numbers.clear());
- function towerNumber(u,x,y,enemy,w,h){
+ document.fonts?.ready.then(()=>{for(const t of numbers.values())t.value=-1});
+ function towerNumber(u,x,y,enemy,w,h,separate=false){
    let tile=numbers.get(u.id);
    if(!tile){
      tile=document.createElement('canvas');tile.width=184;tile.height=40;numbers.set(u.id,tile);
@@ -283,7 +288,67 @@ const Arena=(()=>{
      brush.lineWidth=5.6;brush.lineJoin='round';brush.strokeText(u.hp,92,21);brush.fillText(u.hp,92,21);
      tile.value=u.hp;tile.side=enemy;
    }
+   if(separate)return tile;
    ctx.drawImage(tile,x-46,y+h/2-10,92,20);
+ }
+ // Six small retained castle sprites and their number badges. They are
+ // independent from the moving layer (including when its resolution changes).
+ const postsOnField=[];
+ let fixedTick=-1,fixedGame=null,fixedAspect=0,fixedSide=-1;
+ function syncForts(g){
+   if(!fixedLayer)return false;
+   if(!compact||!atlas.naturalWidth){
+     if(!fixedLayer.hidden)fixedLayer.hidden=true;
+     return false;
+   }
+   if(fixedLayer.hidden)fixedLayer.hidden=false;
+   const changed=fixedGame!==g||fixedAspect!==aspect||us!==fixedSide;
+   if(!changed&&fixedTick===g.tick)return true;
+   fixedGame=g;fixedAspect=aspect;fixedSide=us;fixedTick=g.tick;
+   for(const u of g.towers){
+     let entry=postsOnField[u.id];
+     if(!entry){
+       const art=document.createElement('canvas');
+       art.width=288;art.height=288;art.className='castle';
+       fixedLayer.appendChild(art);
+       entry=postsOnField[u.id]={art};
+     }
+     const enemy=+(u.s!==us),destroyed=u.hp<=0,iced=u.ice>0;
+     const id=destroyed?14:enemy*2+(u.main?0:1);
+     if(changed||id!==entry.id||entry.iced!==iced){
+       entry.id=id;entry.iced=iced;
+       const ground=Y(u.y)+(destroyed?12:u.main?31:23);
+       const ratio=crop[id][3]/crop[id][2]*aspect*1.25;
+       const body=destroyed?57:u.main?91:48;
+       const w=Math.min(body,(ground-6)/ratio);
+       const art=entry.art,p=art.getContext('2d');
+       // 120 logical units wide, ground line 100 units from the top.
+       art.style.cssText='left:'+(u.x-60)/4+'%;top:'+(ground-100*aspect*1.25)/5+'%;width:30%;height:'+(30*aspect)+'%';
+       p.setTransform(2.4,0,0,2.4,144,240);
+       p.clearRect(-60,-100,120,120);
+       const shadow=baseTile(body,0,true);
+       p.drawImage(shadow,-shadow.width/4,-3-shadow.height/4,shadow.width/2,shadow.height/2);
+       const h=w*crop[id][3]/crop[id][2];
+       p.drawImage(cache(id).tiles[0],-w/2,-h,w,h);
+       if(iced&&!destroyed)p.drawImage(frost,-w*.58,-w*1.08,w*1.16,w*1.2);
+       entry.by=enemy&&!u.main?Math.max(3,ground-w*ratio-16):ground-(u.main&&!enemy?0:1);
+       entry.hp=-1;
+     }
+     if(entry.hp!==u.hp||entry.badge?.value===-1){
+       entry.hp=u.hp;
+       if(destroyed){if(entry.badge)entry.badge.hidden=true;continue}
+       const badge=towerNumber(u,0,0,enemy,u.main?77:56,13,true);
+       if(!entry.badge){entry.badge=badge;badge.className='fortHP';fixedLayer.appendChild(badge)}
+       badge.hidden=false;
+       badge.style.left=(u.x-46)/4+'%';badge.style.top=(entry.by-3.5)/5+'%';
+     }
+     if(entry.attack!==u.attack){
+       entry.attack=u.attack;
+       if(!changed&&!crowded&&!reduce&&!destroyed&&u.attack===g.tick)
+         entry.art.animate?.([{transform:'translateY(-2px)'},{transform:'none'}],145);
+     }
+   }
+   return true;
  }
  function bar(u,x,y,enemy){
    const w=u.tower?(u.main?77:56):Math.min(36,Vale.cards[u.card].size*.73),h=u.tower?13:3.3;
@@ -399,6 +464,8 @@ const Arena=(()=>{
    let by=tower?ground-1:top-7+bob;
    if(tower&&enemy&&!u.main)by=top-16;
    if(tower&&u.main&&!enemy)by=Math.min(482,ground);
+   // In a crowd the team ring already identifies an intact unit.
+   if(crowded&&!tower&&!u.building&&!u.inspired&&u.hp===u.max)return;
    const label=labels[labelCount]||(labels[labelCount]={});
    labelCount++;label.u=u;label.x=x;label.y=Math.max(3,by);label.enemy=enemy;
  }
@@ -421,6 +488,11 @@ const Arena=(()=>{
    const len=Math.hypot(dx,dy)||1;
    let tone=b.heal?'#5affb5':b.card===2?'#bc56ff':b.card===9?'#ff7608':color;
    if(compact){
+     if(crowded){
+       if(batch)batch.quad(solid,x,y,4.4,4.4,0,false,.5,b.heal?0x5affb5:b.s===us?0xffef9c:0xff9f64);
+       else{ctx.fillStyle=b.heal?'#5affb5':b.s===us?'#ffef9c':'#ff9f64';ctx.fillRect(x-2.2,y-2.2,4.4,4.4)}
+       return;
+     }
      if(batch){
        if(b.card===0||b.tower)batch.quad(solid,x-7.5*dx/len,y-7.5*dy/len,15,2,Math.atan2(dy,dx),false,.5,0xffde87);
        else glow(x,y,13,tone);
@@ -526,9 +598,12 @@ const Arena=(()=>{
  const ascending=(a,b)=>a.y-b.y,descending=(a,b)=>b.y-a.y;
  function draw(g,side,selection,pointer,now,alpha=1,light=false,low=false){
    if(!canvas.width||!canvas.height)return;
+   if(low!==pressure||compact!==light)size(light,low);
    compact=light;pressure=low;
+   crowded=compact&&(low||g.units.length>=9);
    us=side;phase=now/1000;fraction=alpha;
    displayTick=g.tick+Math.min(.999,alpha);
+   const fixed=syncForts(g);
    batch=compact&&renderer?.begin(canvas.width,canvas.height)?renderer:null;
    if(surface){
      const hide=!batch||batch.waiting===true;
@@ -562,7 +637,7 @@ const Arena=(()=>{
      sprite(13,x,y+13,17);
    }
    units.length=labelCount=0;
-   for(let i=0;i<g.towers.length;i++)units.push(g.towers[i]);
+   if(!fixed)for(let i=0;i<g.towers.length;i++)units.push(g.towers[i]);
    for(let i=0;i<g.units.length;i++)units.push(g.units[i]);
    units.sort(us?descending:ascending);
    for(let i=0;i<units.length;i++)drawEntity(units[i],g,labels);
@@ -570,11 +645,12 @@ const Arena=(()=>{
    for(let b of g.shots)shot(b);
    // Preserve casts, building destruction and damage. Merge only overlapping
    // decorative flashes so a swarm cannot flood the renderer on one tick.
-   let flashes=pressure?3:8;
+   let flashes=crowded?2:6;
    if(compact)zones.fill(0);
    for(let i=g.fx.length-1;i>=0;i--){
      const f=g.fx[i];
-     if(compact&&(f.type==='spark'||f.type==='contact'||f.type==='poof')){
+     if(crowded&&f.type==='spawn'&&displayTick-f.t>4)continue;
+     if(compact&&(f.type==='spawn'||f.type==='spark'||f.type==='contact'||f.type==='poof')){
        const cell=(f.x>>5)+(f.y>>5)*16;
        if(!flashes||zones[cell])continue;
        zones[cell]=1;flashes--;
@@ -605,5 +681,6 @@ const Arena=(()=>{
    if(batch)return batch.flush();
    return true;
  }
- return {draw,size,atlas};
+ function info(){return (batch?.mode||'2D')+' · '+canvas.width+' × '+canvas.height}
+ return {draw,size,atlas,info};
 })();

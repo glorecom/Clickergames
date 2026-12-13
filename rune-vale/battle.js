@@ -175,6 +175,20 @@ const Vale = (() => {
     if(Math.abs(p.x-u.x)>2)u.dx=p.x>u.x?1:-1;
     u.x+=step*(p.x-u.x)/d;u.y+=step*(p.y-u.y)/d;u.walk+=step;
   }
+  // The bridges are 192 units apart. Use opposing rosters in spawn order,
+  // with an overlap at the middle for units that can still reach both lanes.
+  // Scratch data is rebuilt for each step, never saved in a replay.
+  const sides=[[],[]],left=[[],[]],right=[[],[]];
+  const margin=Math.max(...cards.filter(c=>!c.spell).map(c=>c.r+c.speed/HZ));
+  function indexUnit(u){
+    sides[u.s].push(u);
+    if(u.x<=200+margin)left[u.s].push(u);
+    if(u.x>=200-margin)right[u.s].push(u);
+  }
+  function indexUnits(units){
+    for(let i=0;i<2;i++)sides[i].length=left[i].length=right[i].length=0;
+    for(let i=0;i<units.length;i++)if(units[i].hp>0)indexUnit(units[i]);
+  }
   function act(g,u){
     if(u.hp<=0)return;
     if((u.tower||u.building)&&u.cd>0&&!u.ice&&!(u.building&&cards[u.card].recruit!==undefined)){u.cd--;if(u.cd)return}
@@ -188,25 +202,33 @@ const Vale = (() => {
       u.cd=c.delay;
       g.units.push({s:u.s,id:g.serial++,card:c.recruit,lane:u.lane,x,y,hp:recruit.hp,max:recruit.hp,
         r:recruit.r,cd:7,ice:0,hit:-10,attack:-10,born:g.tick,dx:u.dx,walk:0});
+      indexUnit(g.units[g.units.length-1]);
       note(g,'spawn',x,y,u.s,{card:c.recruit,sound:'in4',vol:.48});
       return;
     }
     let best=Infinity,enemy=null;
     const sight=u.tower||u.building?c.reach:Math.max(c.reach+12,69)+u.r;
-    for(let t of g.units){
-      if(t.s===u.s||t.hp<=0||(c.buildings&&!t.building))continue;
+    const opponents=(u.x+sight<=200?left:u.x-sight>=200?right:sides)[1-u.s];
+    for(let i=0;i<opponents.length;i++){
+      const t=opponents[i];
+      if(t.hp<=0||(c.buildings&&!t.building))continue;
       const range=sight+t.r;
       if(Math.abs(t.x-u.x)>range||Math.abs(t.y-u.y)>range)continue;
-      let d=dist(u,t)-t.r;
+      const distance2=(u.x-t.x)**2+(u.y-t.y)**2;
+      if(distance2>range*range+1e-8)continue;
+      let d=Math.sqrt(distance2)-t.r;
       if(d<best&&d<=sight){
         if(c.reach<15&&Math.abs(u.y-250)>33&&Math.abs(t.y-250)>33&&(u.y-250)*(t.y-250)<0&&Math.abs(u.x-t.x)>52)continue;
+        // A unit reloading in range cannot advance or attack this tick.
+        // Any still closer target is also in range.
+        if(u.cd&&dist(u,t)<=u.r+c.reach+t.r)return;
         best=d;enemy=t;
       }
     }
     if(u.tower||u.building){if(enemy&&!u.cd)fire(g,u,enemy,c);return}
     if(c.heal&&!u.cd){
       let nearest=null,min=90;
-      for(const v of g.units)if(v!==u&&!v.building&&v.hp>0&&v.s===u.s&&v.hp<v.max){
+      for(const v of sides[u.s])if(v!==u&&!v.building&&v.hp>0&&v.hp<v.max){
         const d=dist(v,u);if(d<min){nearest=v;min=d}
       }
       if(nearest){fire(g,u,nearest,c,true);return}
@@ -255,7 +277,7 @@ const Vale = (() => {
     if(!active)return;
     for(const lead of units)if(lead.card===14&&lead.hp>0){
       const radius=cards[lead.card].aura;
-      for(const u of units)if(u!==lead&&!u.building&&u.s===lead.s&&
+      for(const u of sides[lead.s])if(u!==lead&&!u.building&&
         (u.x-lead.x)**2+(u.y-lead.y)**2<=radius*radius)u.inspired=true;
     }
   }
@@ -289,6 +311,7 @@ const Vale = (() => {
       retain(g.shots,flying,g.tick);
     }
     const count=g.units.length;
+    indexUnits(g.units);
     rally(g.units);
     for(const u of g.towers)act(g,u);
     // Recruits wait until the next tick, as in the original snapshot.

@@ -31,19 +31,19 @@ setImmediate(()=>{
   assert(board.width>=780&&board.height>=1146);
   const g=Vale.create([14,15,...Vale.START.slice(0,6)]);
   const draw=()=>arena.draw(g,0,g.tick%16,{x:160,y:339},g.tick*50,.5,true,g.tick>=1);
-  function paint(){
+  function paint(w=board.width,h=board.height){
     const data=queue.shift();
-    assert.equal(data.w,board.width);assert.equal(data.h,board.height);
+    assert.equal(data.w,w);assert.equal(data.h,h);
     assert(data.cmd.subarray(0,data.used).every(Number.isFinite));
     local.self.onmessage({data});
   }
   assert(draw());Vale.step(g);assert(draw());assert.equal(draw(),false);
-  assert.equal(queue.length,2);paint();paint();
+  assert.equal(queue.length,2);paint(780,1146);paint();
   assert(Vale.play(g,0,14,104,300));g.players[0].energy=10000;
   assert(Vale.play(g,0,15,114,299));assert(Vale.play(g,1,1,105,200));
   const before=blits;
   for(let i=0;i<100;i++){Vale.step(g);assert(draw());paint()}
-  assert(blits>before);assert(!gpu.hidden);assert.equal(offscreen.width,878);
+  assert(blits>before);assert(!gpu.hidden);assert.equal(offscreen.width,644);
   assert.equal(transfers,1);assert.equal(queue.length,0);
   assert(draw());assert(draw());now+=80;
   const old=blits;assert(draw());assert(gpu.hidden);assert(blits>old);
