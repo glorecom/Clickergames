@@ -260,7 +260,6 @@ h2,h3,p{margin:0}h2{font-size:6.1cqw;color:#ffedb5;line-height:1.15;text-shadow:
 .card.structure{background:linear-gradient(#c9fff4,#4abeb6,#54daa5);box-shadow:0 0 0 1.5px #0e3938,0 .7cqw #22635d,0 1.2cqw #011522}
 .art.outpost{background-image:url(posts.webp),radial-gradient(ellipse at 50% 36%,#ffffff66,transparent 58%,#07091c80);background-color:#2b766f;background-size:200% 100%,cover;background-position:0 50%,center}
 .art.post13{background-position:100% 50%,center;background-color:#995233}
-#panel .grid:last-child .card:nth-last-child(2){grid-column:2}
 
 /* Keep the changing canvas and mana fill separate from the illustrated arena. */
 #field{contain:layout paint;isolation:isolate}

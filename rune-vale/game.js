@@ -372,7 +372,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=6.4#'+key;
+        let url=location.origin+location.pathname+'?v=6.4.1#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -407,6 +407,7 @@ function start(room=null,s=0,event=''){
   cancelAnimationFrame(frameId);close();net=room;side=s;
   g=room?room.engine.at(0):Vale.create(deck,bots[prefs.level].deck,event);
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
+  worstRate=Infinity;longest=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
   const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[prefs.level];
   const eventName=Season.modes.find(m=>m.id===event)?.name;
@@ -441,17 +442,21 @@ function finish(){
   $('exit').onclick=home;
   $('again').onclick=()=>{if(net){home();friends()}else start(null,0,g.event)};
 }
+function performanceNote(){
+  if(!Number.isFinite(worstRate))return '';
+  return '<p class="localNote">Минимум за секунду · <b>'+worstRate+' FPS</b><br>Самый длинный кадр · '+Math.round(longest)+' мс</p>';
+}
 function pause(){
   if(mode==='pause'){resume();return}
   if(mode!=='play')return;
   drag=aim=null;
   if(net){
     if(!$('overlay').hidden)return close();
-    modal('Выйти из дуэли?','<p>Бой продолжается. При выходе результат не засчитается у обоих игроков.</p>'+action('cont','Продолжить')+action('exit','Выйти',''));
+    modal('Выйти из дуэли?','<p>Бой продолжается. При выходе результат не засчитается у обоих игроков.</p>'+performanceNote()+action('cont','Продолжить')+action('exit','Выйти',''));
     $('cont').onclick=close;
   }else{
     mode='pause';Sound.pause(true);cancelAnimationFrame(frameId);
-    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+bots[prefs.level].name+'</p>'+action('cont','Продолжить')+action('exit','В меню',''),resume);
+    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+bots[prefs.level].name+'</p>'+performanceNote()+action('cont','Продолжить')+action('exit','В меню',''),resume);
     $('cont').onclick=resume;
   }
   $('exit').onclick=home;
@@ -497,7 +502,7 @@ try{
   const saved=localStorage.getItem('glore.smooth');
   if(saved==='on'||saved==='off')fast=saved==='on';
 }catch{}
-let meterStart=0,painted=0,boardRect=null;
+let meterStart=0,painted=0,boardRect=null,frameAt=0,worstRate=Infinity,longest=0;
 function resetMeter(){
   meterStart=painted=0;
   $('rate').textContent='–';
@@ -505,11 +510,13 @@ function resetMeter(){
 }
 function measure(now,active){
   if(!active){if(meterStart)resetMeter();return}
-  if(!meterStart){meterStart=now;return}
+  if(!meterStart){meterStart=frameAt=now;return}
+  longest=Math.max(longest,now-frameAt);frameAt=now;
   painted++;
   const span=now-meterStart;
   if(span<1000)return;
   const rate=String(Math.round(painted*1000/span));
+  worstRate=Math.min(worstRate,Number(rate));
   if($('rate').textContent!==rate)$('rate').textContent=rate;
   meterStart=now;painted=0;
 }
@@ -652,6 +659,7 @@ window.addEventListener('keydown',e=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{
+  if(mode==='play')resetMeter();
   if(document.hidden&&mode==='play'&&!net)pause();
   if(!document.hidden&&mode==='menu')updateTasks();
 });
