@@ -141,7 +141,47 @@ function action(id,label,cls='gold'){return '<button class="big '+cls+'" id="'+i
 $('overlay').onclick=e=>{if(e.target===$('overlay'))modalClose?.()};
 const ranks=[['Рекрут',0],['Оруженосец',50],['Рыцарь',150],['Командор',350],['Маршал',700],['Магистр',1200],['Легенда',2000]];
 function rankIndex(c){return ranks.filter(r=>r[1]<=c).length-1}
+const localPlayer=()=>Vault.user?.uid||'';
+function updateTasks(){
+  const data=Season.load(localPlayer());
+  const done=Season.goals.filter((goal,i)=>data.progress[i]>=goal.target).length;
+  $('taskMeter').textContent=done===3?'✓':done+'/3';
+  const face=data.face;
+  $('portrait').style.cssText='--x:'+(face%4)*100/3+'%;--y:'+Math.floor(face/4)*100/3+'%;--hue:'+hues[face];
+}
+function events(){
+  modal('События','<div class="eventHead">Соперник · '+bots[prefs.level].name+' · '+bots[prefs.level].rank+'</div>'+
+    Season.modes.map(m=>'<button class="eventTile '+m.id+'" id="event-'+m.id+'" aria-label="'+m.name+'">'+pic(m.art)+
+      '<span><b>'+m.name+' <em>'+m.time+'</em></b><small>'+m.desc+'</small></span>'+icon('back')+'</button>').join('')+
+    '<p class="localNote">Победа даёт '+10*(prefs.level+1)+' кубков. Твоя колода сохранится.</p>'+action('dailyLink','Задания дня','green'));
+  for(const m of Season.modes)$('event-'+m.id).onclick=()=>start(null,0,m.id);
+  $('dailyLink').onclick=quests;
+}
+function quests(){
+  updateTasks();
+  const data=Season.load(localPlayer());
+  const next=Season.faces.find(f=>f[1]>data.stars);
+  modal('Задания дня','<div class="stars"><strong>★ '+data.stars+'</strong><span>За каждое задание +1 ★<small>Новый день в полночь</small></span></div>'+
+    Season.goals.map(({name,target},i)=>{
+      const v=data.progress[i],done=v===target;
+      return '<div class="questLine'+(done?' complete':'')+'"><b>'+name+'</b><strong>'+(done?'✓ ': '')+v+'/'+target+'</strong>'+
+      '<i><em style="width:'+100*v/target+'%"></em></i></div>';
+    }).join('')+'<h3 class="look">Портреты</h3><div class="looks">'+
+    Season.faces.map(([id,n,title])=>'<button id="look'+id+'" aria-label="'+title+'" aria-pressed="'+(data.face===id)+'" '+(n>data.stars?'disabled':'')+'>'+pic(id)+
+       (n>data.stars?'<span>'+n+' ★</span>':'')+'</button>').join('')+'</div>'+
+    '<p class="localNote">'+(next?'Следующий портрет «'+next[2]+'» за '+next[1]+' ★. ':'Все портреты открыты. ')+
+    'Звёзды и портреты хранятся на этом устройстве.</p>'+action('listEvents','К событиям'));
+  for(const [id,,title] of Season.faces)$('look'+id).onclick=()=>{
+    if(Season.equip(localPlayer(),id)){
+      updateTasks();
+      for(const [n] of Season.faces)$('look'+n).setAttribute('aria-pressed',String(n===id));
+      Sound.sample('gem');toast('Портрет · '+title);
+    }
+  };
+  $('listEvents').onclick=events;
+}
 function refreshHome(){
+  updateTasks();
   const n=rankIndex(prefs.cups),[title,start]=ranks[n],goal=ranks[n+1]?.[1];
   $('cups').textContent=prefs.cups;
   $('alias').textContent=Vault.user?prefs.alias:'Гость';
@@ -159,7 +199,7 @@ function journey(){
 }
 function profile(){
   const u=Vault.user;
-  modal('Профиль','<div class="playerTitle">'+pic(12)+'<div><h3 id="nickname"></h3><span id="sync"></span></div></div>'+
+  modal('Профиль','<div class="playerTitle">'+pic(Season.load(localPlayer()).face)+'<div><h3 id="nickname"></h3><span id="sync"></span></div></div>'+
     [['Кубки',prefs.cups],['Сыграно боёв',prefs.played],['Победы',prefs.wins],['Лучшая серия',prefs.best]].map(([k,v])=>'<div class="statline">'+k+'<b>'+v+'</b></div>').join('')+
     (u?action('syncNow','Сверить прогресс','green')+action('logout','Выйти из аккаунта',''):
       '<p>Сейчас прогресс хранится на этом устройстве. Войди, чтобы играть на разных телефонах и попасть в рейтинг.</p>'+action('register','Регистрация')+action('login','Войти','green')));
@@ -332,7 +372,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=6.2#'+key;
+        let url=location.origin+location.pathname+'?v=6.3#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -363,13 +403,14 @@ function home(){
   cancelAnimationFrame(frameId);mode='menu';Sound.menu();cancelRoom();net=null;g=null;
   $('toast').hidden=true;$('battle').hidden=true;document.body.classList.remove('playing');$('home').hidden=false;rival();save();
 }
-function start(room=null,s=0){
+function start(room=null,s=0,event=''){
   cancelAnimationFrame(frameId);close();net=room;side=s;
-  g=room?room.engine.at(0):Vale.create(deck,bots[prefs.level].deck);
+  g=room?room.engine.at(0):Vale.create(deck,bots[prefs.level].deck,event);
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
-  last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;resetMeter();acc=room?0:-1400;
+  last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
   const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[prefs.level];
-  $('opponent').innerHTML=pic(rival.pic)+'<span>'+rival.name+'<small>'+rival.rank+'</small></span>';
+  const eventName=Season.modes.find(m=>m.id===event)?.name;
+  $('opponent').innerHTML=pic(rival.pic)+'<span>'+rival.name+'<small>'+(eventName||rival.rank)+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
   $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');
   $('count').hidden=true;$('hint').hidden=true;
@@ -381,6 +422,7 @@ function finish(){
   const win=g.winner===side,draw=g.winner===-1,delta=win?(net?20:10*(prefs.level+1)):0;
   prefs.played++;prefs.run=win?prefs.run+1:0;prefs.best=Math.max(prefs.run,prefs.best);
   const priorRank=rankIndex(prefs.cups);
+  const reward=Season.record(localPlayer(),g.event,g.players[side].used,win);
   if(win){prefs.wins++;prefs.cups+=delta}save();
   Sound.menu();Sound.sample(win?'win':draw?'gem':'loss');
   let title=win?'Победа!':draw?'Ничья':'Поражение';
@@ -390,13 +432,14 @@ function finish(){
   const sum=s=>g.towers.filter(t=>t.s===s).reduce((a,t)=>a+t.hp,0);
   modal(title,'<i class="'+(win?'cup':'art')+' hero" style="--x:33.45%;--y:99.6%"></i><h3>'+(win?'+'+delta+' кубков':why)+'</h3>'+
     (win?'<p>'+why+'</p>':'')+
+    (reward.earned?'<div class="gift">Задания дня · +'+reward.earned+' ★'+(reward.unlocked.length?'<small>Новые портреты · '+reward.unlocked.join(', ')+'</small>':'')+'</div>':'')+
     (rankIndex(prefs.cups)>priorRank?'<h3>Новый ранг · '+ranks[rankIndex(prefs.cups)][0]+'</h3>':'')+
     '<div class="statline">Снесено башен<b>'+fallen(side)+' — '+fallen(1-side)+'</b></div>'+
     '<div class="statline">Здоровье построек<b>'+sum(side)+' — '+sum(1-side)+'</b></div>'+
     '<div class="statline">Кристаллы<b>'+g.players[side].bonus+' — '+g.players[1-side].bonus+'</b></div>'+
     action('again',net?'Новая дуэль':'Ещё бой')+action('exit','В меню',''),home);
   $('exit').onclick=home;
-  $('again').onclick=()=>{if(net){home();friends()}else start()};
+  $('again').onclick=()=>{if(net){home();friends()}else start(null,0,g.event)};
 }
 function pause(){
   if(mode==='pause'){resume();return}
@@ -448,7 +491,7 @@ function syncHand(){
   if($('mana').dataset.val!==String(val)){$('mana').dataset.val=val;$('mana').innerHTML=val+'<small>/10</small>'}
 }
 let lastEnergy=-1,lastMana=-1,lastChosen=-1;
-let lastHud=-1,hudCard=-1,hudAim=false,hudLost=false,slow=0,light=false;
+let lastHud=-1,hudCard=-1,hudAim=false,hudLost=false,slow=0,light=false,underLoad=false;
 let fast=!!(window.matchMedia?.('(pointer: coarse), (max-width: 760px)').matches);
 try{
   const saved=localStorage.getItem('glore.smooth');
@@ -471,20 +514,21 @@ function measure(now,active){
   meterStart=now;painted=0;
 }
 $('fps').onclick=()=>{
-  fast=!fast;light=fast;slow=0;
+  fast=!fast;light=fast;slow=0;underLoad=false;
   try{localStorage.setItem('glore.smooth',fast?'on':'off')}catch{}
   resetMeter();
   toast(fast?'Графика · Плавность':'Графика · Детализация');
 };
 function render(now,clock){
   const progress=net?(clock-Match.BUFFER)*HZ/1000-g.tick:acc*HZ/1000;
-  Arena.draw(g,side,selected,aim,now,g.winner===null?Vale.clamp(progress,0,1):1,light);
+  Arena.draw(g,side,selected,aim,now,g.winner===null?Vale.clamp(progress,0,1):1,light,underLoad);
   // Only refresh controls and audio when the simulation or selection changes.
   if(clock>=0&&lastHud===g.tick&&hudCard===selected&&hudAim===!!aim&&hudLost===!!lostAt)return;
   lastHud=clock<0?-1:g.tick;hudCard=selected;hudAim=!!aim;hudLost=!!lostAt;
-  let seconds=Math.ceil((TIME-g.tick)/HZ),txt=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  let seconds=Math.ceil((g.limit-g.tick)/HZ),txt=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   if($('clock').textContent!==txt)$('clock').textContent=txt;
-  if($('boost').hidden!==(seconds>45))$('boost').hidden=seconds>45;
+  const noBoost=g.event!=='rush'&&seconds>45;
+  if($('boost').hidden!==noBoost)$('boost').hidden=noBoost;
   $('clock').classList.toggle('urgent',seconds<=15);
   if($('count').hidden!==(clock>=0))$('count').hidden=clock>=0;
   if(clock<0){
@@ -493,6 +537,8 @@ function render(now,clock){
   }
   const opening=g.players[side].used===0&&g.tick<180;
   let hint=clock<0||aim?'':selected>=0?(cards[selected].spell?'Выбери цель':cards[selected].building?'Поставь здание внизу':'Высади отряд внизу'):opening?'Выбери карту':g.tick>=TIME-900&&g.tick<TIME-860?'Двойная мана!':g.tick>=160&&g.tick<215&&g.gem>=0?'Кристалл даёт +2 маны':'';
+  if(!aim&&selected<0&&clock>=0&&g.event==='flock'&&g.tick>=340&&g.tick%400>=340)
+    hint='Вороны '+(Math.floor(g.tick/400)%2?'справа':'слева')+' · '+Math.ceil((400-g.tick%400)/HZ);
   if(lostAt)hint='Ждём связи…';
   if($('hint').hidden!==!hint)$('hint').hidden=!hint;
   if(hint&&$('hint').textContent!==hint)$('hint').textContent=hint;
@@ -525,10 +571,14 @@ function tick(now){
   // Prefer one paint per display callback, including 80/90 Hz displays.
   // On 120 Hz panels use alternate refreshes to limit power consumption.
   const moving=!!(drag||g.units.length||g.shots.length||g.fx.length||g.gem>=0);
-  if(!fast&&delta>0&&delta<200){
+  if(delta>0&&delta<200){
     slow=Math.max(0,Math.min(40,slow+(delta>23?4:-1)));
-    if(slow>=16)light=true;
-    else if(!moving&&slow===0)light=false;
+    if(slow>=12)light=true;
+    // Once under pressure, retain the cheaper path for this fight. Changing
+    // resolution back and forth during an attack is itself a source of stalls.
+    if(light&&moving&&slow>=20)underLoad=true;
+    if(!moving&&slow===0){light=fast;underLoad=false}
+
   }
   if(!prevPaint||now-prevPaint>=(moving?9.5:30)||g.winner!==null||selected!==hudCard){
     render(now,clock);
@@ -603,10 +653,12 @@ window.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&mode==='play'&&!net)pause();
+  if(!document.hidden&&mode==='menu')updateTasks();
 });
 window.addEventListener('resize',()=>{boardRect=null});
-new ResizeObserver(()=>{boardRect=null;if(g){Arena.size(light);if(mode!=='play')Arena.draw(g,side,selected,aim,performance.now(),1,light)}}).observe($('field'));
+new ResizeObserver(()=>{boardRect=null;if(g){Arena.size(light,underLoad);if(mode!=='play')Arena.draw(g,side,selected,aim,performance.now(),1,light,underLoad)}}).observe($('field'));
 function change(d){prefs.level=(prefs.level+d+3)%3;Sound.sample('pick');save();rival()}
+$('events').onclick=events;$('quests').onclick=quests;
 $('fight').onclick=()=>start();$('friendsBtn').onclick=()=>friends();$('deckBtn').onclick=collection;
 $('profile').onclick=profile;$('prev').onclick=()=>change(-1);$('next').onclick=$('rival').onclick=()=>change(1);
 $('stop').onclick=pause;$('help').onclick=help;

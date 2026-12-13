@@ -141,7 +141,7 @@ const Sound=(()=>{
      return;
    }
    if(!nativeOnly&&context&&(web||(buffers[name]&&context.state==='running'))){
-     if(voices>=(priority?14:10))return;
+     if(voices>=(priority?9:5))return;
      const play=buf=>{
        if(!buf||!active()||!effects||nativeOnly||performance.now()-now>500)return;
        const src=context.createBufferSource(),gain=context.createGain();
@@ -182,19 +182,31 @@ const Sound=(()=>{
  }
  function test(){unlock();cooldown.delete('in9');sample('in9',.85)}
  function setScene(name){
-   scene=name;paused=false;problem='';seen.clear();cooldown.clear();
+   scene=name;paused=false;problem='';seen.clear();cooldown.clear();lastStrike=lastImpact=-Infinity;
    if(started){direct();if(web)mix()}
  }
  function begin(){setScene('siege');sample('start',.78)}
  function menu(){setScene('citadel')}
  function pause(v){paused=v;if(started){direct();if(web)mix()}}
+ let lastStrike=-Infinity;
  function process(g,us){
+   if(!enabled||!effects)return;
+   let strike=null,weight=-1;
    for(const f of g.fx){
      if(!f.sound||f.t<g.tick-5||seen.has(f.cue))continue;
      seen.set(f.cue,g.tick);
-     const own=f.s===us;
-     const rate=f.sound.startsWith('in')?1:1+(.5-Math.random())*.086;
-     sample(f.sound,(f.vol??.76)*(own?1:.8),f.x,rate);
+     if(f.type==='spark'||f.type==='contact'||f.type==='launch'){
+       const score=(f.type==='launch'?0:2)+(f.s===us?1:0)+(f.vol??.76);
+       if(score>weight){weight=score;strike=f}
+       continue;
+     }
+     sample(f.sound,(f.vol??.76)*(f.s===us?1:.8),f.x);
+   }
+   // One distinct impact per audio window. Never queue a backlog of late hits.
+   const now=performance.now();
+   if(strike&&now-lastStrike>=85){
+     lastStrike=now;
+     sample(strike.sound,(strike.vol??.76)*(strike.s===us?1:.8),strike.x);
    }
    if(seen.size>96)for(const [id,t] of seen)if(t<g.tick-50)seen.delete(id);
  }

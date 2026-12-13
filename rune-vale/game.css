@@ -267,3 +267,45 @@ h2,h3,p{margin:0}h2{font-size:6.1cqw;color:#ffedb5;line-height:1.15;text-shadow:
 #board,#fill{will-change:transform;transform:translateZ(0)}
 #hand .card.off .art{filter:none;opacity:.46}
 #hand .card.off{background:#24252c}
+
+#fastBoard{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#fastBoard:not([hidden])+#board{opacity:0}
+
+/* Lobby shortcuts leave the hero and the main battle controls clear. */
+.sideModes{position:absolute;top:39%;transform:translateY(-50%);display:flex;justify-content:space-between;width:min(92vw,650px);pointer-events:none}
+.sideModes button{pointer-events:auto;position:relative;display:grid;place-items:center;width:clamp(62px,17vw,86px);height:clamp(62px,9dvh,84px);isolation:isolate;color:#fff4d1}
+.sideModes button:before{content:"";position:absolute;inset:1% 7% 9%;border:2px solid #e8ba74;border-radius:22%;background:radial-gradient(ellipse at 42% 25%,#4282c4,#183567 65%,#0b1939);box-shadow:0 0 0 2px #121319,inset 0 0 0 2px #071d3877,inset 0 3px 4px #fff8,0 6px 12px #070d18ad;z-index:-1}
+#events:before{background:radial-gradient(ellipse at 45% 23%,#a759df,#522587 63%,#22153a)}
+.sideModes .art,.sideModes svg{position:absolute;top:0;width:79%;height:77%;filter:drop-shadow(0 3px 2px #160f2680)}
+.sideModes .art{--x:100%;--y:66.6667%;background-image:url(band.webp);background-color:transparent;box-shadow:none;background-size:400% 400%;width:auto;aspect-ratio:1}
+.sideModes b{position:absolute;bottom:0;padding:3px 6px;border-radius:4px;font-size:clamp(11px,3vw,14px);background:linear-gradient(#293042,#0c131f);border:1px solid #dfb56f;box-shadow:0 2px 3px #010817be;text-shadow:0 1px 2px black}
+.sideModes em{position:absolute;top:-6px;right:-3px;border:1px solid #ffe4a8;color:white;font-size:11px;padding:2px 5px;border-radius:9px;background:#a82b21;box-shadow:0 2px 3px #101824}
+@media(max-height:670px) and (orientation:portrait){.sideModes{top:36%}}
+@media(max-height:500px) and (orientation:landscape){.sideModes{width:37vw;left:4vw;top:70%;justify-content:space-evenly}.sideModes button{height:18dvh;width:18dvh}}
+.eventHead{font-size:14px;color:#edce9b;margin:6px auto 16px}
+.eventTile{display:flex;align-items:center;text-align:left;width:100%;padding:14px 10px;gap:12px;border:1px solid #927952;background:linear-gradient(112deg,#583079,#242137 67%);border-radius:11px;margin:10px 0;box-shadow:inset 0 2px 1px #ffffff18,0 3px 0 #070e17}
+.eventTile.mirror{background:linear-gradient(112deg,#1d597d,#102338 67%)}
+.eventTile.flock{background:linear-gradient(112deg,#47675c,#142e32 67%)}
+.eventTile .art{width:17cqw;max-width:65px}
+.eventTile>span{display:grid;gap:5px;flex:1}
+.eventTile b{font-size:clamp(16px,5.1cqw,20px);color:#fff1cd}
+.eventTile small{font-size:clamp(12px,3.8cqw,15px);line-height:1.32;color:#e3e7f2}
+.eventTile em{float:right;font-size:.76em;line-height:1.65;color:#ecc78b}
+.eventTile svg{width:14px;transform:rotate(180deg);color:#f5dbad}
+#panel p.localNote{font-size:clamp(12px,3.6cqw,15px);color:#b9c9de}
+.stars,.gift{border:1px solid #85643d;background:linear-gradient(110deg,#58402777,#0c151eb0);padding:10px;border-radius:9px;color:#ffdd8f;margin:10px 0 14px}
+.stars{display:flex;justify-content:space-around;align-items:center;gap:8px;font-size:clamp(13px,3.9cqw,16px)}
+.stars strong{font-size:clamp(20px,7cqw,26px)}
+.stars small,.gift small{display:block;color:#ffefcd;margin-top:3px}
+.questLine{display:grid;grid-template-columns:1fr auto;gap:7px;margin:13px 0;text-align:left;font-size:clamp(13px,4cqw,16px);color:#e2ebf5}
+.questLine strong,.questLine.complete b{color:#7eeed0}
+.questLine i{height:7px;grid-column:span 2;background:#090e17;border-radius:5px;overflow:hidden}
+.questLine em{display:block;height:100%;background:linear-gradient(#83efda,#25878b)}
+#panel .look{margin:18px 0 12px}
+.looks{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.looks button{position:relative;border-radius:6px;display:grid}
+.looks button[aria-pressed=true]{box-shadow:0 0 0 3px #80fadd,0 0 12px #36e9c899}
+.looks .art{width:100%;display:block}
+.looks button:disabled{opacity:1}
+.looks button:disabled .art{filter:grayscale(.45) brightness(.6)}
+.looks span{position:absolute;bottom:0;left:0;right:0;background:#050914cc;color:#ffe1a1;font-size:13px;border-radius:0 0 5px 5px}

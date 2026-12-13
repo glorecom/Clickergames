@@ -3,6 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f));
 async function test(mixer){
  let clock=500,decodes=0,plays=0,samples=0,session;
+ const live=[];
  class Audio{
    constructor(){this.paused=true;this.dataset={}}
    play(){this.paused=false;plays++;return Promise.resolve()}
@@ -13,7 +14,7 @@ async function test(mixer){
  class Context{
    constructor(){session=this;this.state='running'}
    createGain(){return {gain:{},connect(){},disconnect(){}}}
-   createBufferSource(){return {playbackRate:{},connect(){},disconnect(){},start(){samples++}}}
+   createBufferSource(){return {playbackRate:{},connect(){},disconnect(){},start(){samples++;live.push(this)}}}
    decodeAudioData(bytes){assert(bytes.byteLength>0);decodes++;return Promise.resolve({})}
    suspend(){this.state='suspended';return Promise.resolve()}
  }
@@ -27,9 +28,14 @@ async function test(mixer){
  await new Promise(resolve=>setImmediate(resolve));
  s.begin();assert.equal(music.src,'siege-mid.mp3');assert(!music.paused);
  const before=plays,loads=decodes;
- for(let i=0;i<5;i++){clock+=200;s.sample('tower')}
+ for(let i=0;i<5;i++){clock+=200;live.shift()?.onended();s.sample('tower')}
  if(mixer){
    assert(loads>=36);assert.equal(decodes,loads);assert.equal(samples,6);assert.equal(plays,before);
+   const fx=['bow','blade','arrow','ram','tower','wall','orb'].map((sound,i)=>({
+     type:'spark',s:i%2,t:5,cue:'hit'+i,sound,x:100
+   }));
+   clock+=200;s.process({tick:5,fx},0);assert.equal(samples,7);
+   clock+=200;s.process({tick:6,fx},0);assert.equal(samples,7);
    session.state='suspended';clock+=200;s.sample('arrow');assert(plays>before);
  }else assert(plays>before);
  s.levels({music:50,effects:78,audio:false});assert(music.paused);

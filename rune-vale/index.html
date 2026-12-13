@@ -13,14 +13,16 @@
 <link rel="preload" as="image" href="hall.webp">
 <link rel="preload" as="image" href="winter.webp">
 <link rel="preload" as="image" href="posts.webp">
-<link rel="stylesheet" href="game.css?v=6.2">
-<script defer src="battle.js?v=6.2"></script>
-<script defer src="view.js?v=6.2"></script>
-<script defer src="audio.js?v=6.1"></script>
+<link rel="stylesheet" href="game.css?v=6.3">
+<script defer src="battle.js?v=6.3"></script>
+<script defer src="batch.js?v=6.3"></script>
+<script defer src="view.js?v=6.3"></script>
+<script defer src="audio.js?v=6.3"></script>
 <script defer src="config.js"></script>
 <script defer src="duel.js?v=6"></script>
 <script defer src="account.js?v=5"></script>
-<script defer src="game.js?v=6.2"></script>
+<script defer src="events.js?v=6.3"></script>
+<script defer src="game.js?v=6.3"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -39,7 +41,7 @@
 <div id="scene"></div>
 <main id="home">
   <header>
-    <button class="player" id="profile" aria-label="Статистика"><i class="art a12"></i><span><strong id="alias">Гость</strong><b><i class="cup"></i><em id="cups">0</em></b></span></button>
+    <button class="player" id="profile" aria-label="Статистика"><i id="portrait" class="art a12"></i><span><strong id="alias">Гость</strong><b><i class="cup"></i><em id="cups">0</em></b></span></button>
     <nav><button id="account" class="square">Войти</button><button class="square audio" aria-label="Звук"></button><button class="square" id="help" aria-label="Как играть">?</button></nav>
   </header>
   <div class="brand">
@@ -47,6 +49,24 @@
     <div class="credit">by Glorecom</div>
   </div>
   <div id="sparks"></div>
+  <div class="sideModes">
+    <button id="events" aria-label="События"><i class="art a11"></i><b>События</b></button>
+    <button id="quests" aria-label="Задания">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="paper" x2="0.85" y2="1"><stop stop-color="#fff5c3"/><stop offset="1" stop-color="#c7802f"/></linearGradient></defs>
+        <g transform="rotate(10 32 32)" stroke="#542d19" stroke-width="2.5" stroke-linejoin="round">
+          <path fill="url(#paper)" d="M13 8h38q10 0 7 11h-8v27q0 11-8 11H10l4-16V17Z"/>
+          <path fill="#cb8232" d="M50 19h8Q60 8 51 9Z"/>
+          <path fill="url(#paper)" d="M6 45h34q-3 9 4 12H13Q4 57 6 45"/>
+          <path stroke="#905324" stroke-width="3" d="M21 19h21M21 26h16M21 33h11"/>
+        </g>
+        <path fill="#d63522" stroke="#63242a" d="m41 43-5 18 10-5 8 5-2-19"/>
+        <circle cx="46" cy="41" r="11" fill="#b82313" stroke="#ffe597" stroke-width="3"/>
+        <path stroke="#fff4b1" stroke-width="3.3" d="m41 41 4 4 7-9"/>
+      </svg>
+      <b>Задания</b><em id="taskMeter">0/3</em>
+    </button>
+  </div>
   <section class="actions">
     <button id="journey"><svg><use href="#crest"/></svg><span><b id="rankTitle"></b><small id="rankGoal"></small><i><em id="rankFill"></em></i></span><svg><use href="#back"/></svg></button>
     <div class="choose">
@@ -62,6 +82,7 @@
   <div id="frame">
     <div id="strip"><div id="opponent"></div><div id="clockBox"><span id="blueScore" aria-label="Снесено противнику">0</span><strong id="clock">2:30</strong><span id="redScore" aria-label="Потеряно башен">0</span></div><nav><button id="fps" aria-label="Режим плавности" aria-pressed="false"><b id="rate">–</b><small>FPS</small></button><button class="square audio" aria-label="Звук"></button><button class="square" id="stop" aria-label="Пауза"></button></nav></div>
     <div id="field">
+      <canvas id="fastBoard" hidden aria-hidden="true"></canvas>
       <canvas id="board" aria-label="Арена. Твои синие башни внизу, красные башни соперника вверху."></canvas>
       <div id="count" hidden></div>
       <div id="hint" hidden></div>

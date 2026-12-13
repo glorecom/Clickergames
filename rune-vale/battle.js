@@ -39,8 +39,21 @@ const Vale = (() => {
   const dist=(a,b)=>Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2);
   const orient=(y,s)=>s?500-y:y;
   const lane=x=>x<200?0:1;
-  function create(d0=START,d1=START){
-    let st={tick:0,players:[d0,d1].map(d=>({cards:d.slice(),energy:6000,bonus:0,used:0})),
+  function mirrorDeck(random){
+    const shuffle=list=>{
+      for(let i=list.length-1;i>0;i--){
+        const j=Math.floor(random()*(i+1));[list[i],list[j]]=[list[j],list[i]];
+      }
+      return list;
+    };
+    const pool=shuffle(cards.map((_,i)=>i));
+    const fighters=pool.filter(i=>!cards[i].spell&&!cards[i].building).slice(0,5);
+    return shuffle(fighters.concat(pool.filter(i=>!fighters.includes(i)).slice(0,3)));
+  }
+  function create(d0=START,d1=START,event='',random=Math.random){
+    if(event==='mirror')d0=d1=mirrorDeck(random);
+
+    let st={tick:0,event,limit:event==='rush'?60*HZ:TIME,players:[d0,d1].map(d=>({cards:d.slice(),energy:event==='rush'?10000:6000,bonus:0,used:0})),
       towers:[],units:[],shots:[],fx:[],serial:10,winner:null,gem:-1,aiAt:42};
     for(let s=0;s<2;s++) for(let i=0;i<3;i++){
       let main=i===2,hp=main?2300:1500;
@@ -86,13 +99,18 @@ const Vale = (() => {
       note(g,'spawn',x,y,s,{card:id,sound:c.sound,cue:'drop-'+s+'-'+p.used});
       return true;
     }
+    deploy(g,s,id,x,y,'drop-'+s+'-'+p.used);
+    return true;
+  }
+  function deploy(g,s,id,x,y,cue){
+    const c=cards[id];
     x=clamp(x,51,349);y=clamp(y,24,476);
     for(let j=0;j<c.n;j++){
       const u={s,id:g.serial++,card:id,lane:lane(x),x:x+((j-(c.n-1)/2)*21),y:y+(j===1&&c.n===3?13:0)*(s?-1:1),
         hp:c.hp,max:c.hp,r:c.r,cd:7,ice:0,hit:-10,attack:-10,born:g.tick,dx:x>200?-1:1,walk:0};
       for(const b of g.towers)if(b.hp>0 && dist(u,b)<u.r+b.r+1)u.y=b.y+(s?1:-1)*(u.r+b.r+2);
       u.y=orient(clamp(orient(u.y,s),282,476),s);
-      g.units.push(u);note(g,'spawn',u.x,u.y,s,{card:id,sound:j?null:'in'+id,cue:'drop-'+s+'-'+p.used});
+      g.units.push(u);note(g,'spawn',u.x,u.y,s,{card:id,sound:j?null:'in'+id,cue});
     }
     return true;
   }
@@ -209,7 +227,7 @@ const Vale = (() => {
   function result(g){
     let a=g.towers[2].hp,b=g.towers[5].hp;
     if(!a||!b){g.winner=a===b?-1:a?0:1;return}
-    if(g.tick>=TIME){
+    if(g.tick>=g.limit){
       let diff=score(g,0)-score(g,1)||g.towers.reduce((n,t)=>n+(t.s?-t.hp:t.hp),0);
       g.winner=diff===0?-1:diff>0?0:1;
     }
@@ -220,7 +238,12 @@ const Vale = (() => {
     for(const u of g.units){u.prevX=u.x;u.prevY=u.y;u.prevWalk=u.walk}
     ++g.tick;
     for(const u of g.units)if(u.building&&u.expires<=g.tick)hit(g,u,u.hp);
-    for(let p of g.players)p.energy=Math.min(10000,p.energy+(g.tick>=TIME-900?48:24));
+    if(g.event==='flock'&&g.tick%(20*HZ)===0){
+      const x=BRIDGES[(g.tick/(20*HZ)-1)%2];
+      for(let s=0;s<2;s++)deploy(g,s,10,x,orient(321,s),'flock-'+s+'-'+g.tick);
+    }
+    const refill=g.event==='rush'||g.tick>=TIME-900?48:24;
+    for(let p of g.players)p.energy=Math.min(10000,p.energy+refill);
     if(g.tick%400===160)g.gem=(Math.floor(g.tick/400))%2;
     if(g.gem>=0){
       const gem={x:BRIDGES[g.gem],y:250};
