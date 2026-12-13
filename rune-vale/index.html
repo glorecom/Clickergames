@@ -14,7 +14,7 @@
 <link rel="preload" as="image" href="frostcourt.svg">
 <link rel="preload" as="image" href="posts.webp">
 <link rel="preload" as="image" href="band.webp">
-<link rel="stylesheet" href="game.css?v=6.5">
+<link rel="stylesheet" href="game.css?v=6.6">
 <script defer src="gestures.js?v=6.5"></script>
 <script defer src="battle.js?v=6.5"></script>
 <script defer src="batch.js?v=6.5"></script>
@@ -23,12 +23,37 @@
 <script defer src="config.js"></script>
 <script defer src="duel.js?v=6"></script>
 <script defer src="account.js?v=5"></script>
-<script defer src="events.js?v=6.5"></script>
-<script defer src="game.js?v=6.5"></script>
+<script defer src="events.js?v=6.6"></script>
+<script defer src="game.js?v=6.6"></script>
 </head>
 <body>
 <div id="gameRoot">
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <defs>
+   <linearGradient id="brass" x2="0.12" y2="1">
+     <stop stop-color="#fffdd5"/><stop offset=".26" stop-color="#ffce4d"/><stop offset=".58" stop-color="#d16b17"/><stop offset=".83" stop-color="#ffcb46"/><stop offset="1" stop-color="#a54113"/>
+   </linearGradient>
+   <linearGradient id="lapis" x2="0" y2="1">
+     <stop stop-color="#95edff"/><stop offset=".36" stop-color="#2a83ef"/><stop offset=".68" stop-color="#263bb2"/><stop offset="1" stop-color="#170e53"/>
+   </linearGradient>
+ </defs>
+ <symbol id="reliquary" viewBox="0 0 80 80">
+   <g stroke="#50200f" stroke-width="2.4" fill="url(#brass)">
+     <path d="M7 39V26Q7 12 23 12H57Q73 12 73 26V39Z"/>
+     <path fill="url(#lapis)" d="M14 35V26Q14 17 24 17H56Q66 17 66 26V35Z"/>
+     <path d="M8 39H72L69 66Q68 70 63 70H17Q12 70 11 66Z"/>
+     <path fill="url(#lapis)" d="M15 42H65L63 63H17Z"/>
+     <path d="M19 35V24Q19 11 28 11H33Q26 14 26 25V35ZM61 35V24Q61 11 52 11H47Q54 14 54 25V35Z"/>
+     <path d="M19 44H26L27 64H20ZM54 44H61L60 64H53Z"/>
+     <rect x="5" y="34" width="70" height="10" rx="3"/>
+     <path d="M40 23L55 37L52 50L40 58L28 50L25 37Z"/>
+     <path fill="#f32342" stroke="#8f2111" d="M40 30L49 39L40 51L31 39Z"/>
+     <path fill="#930d41" stroke="none" d="M40 51L49 39H40Z"/>
+     <path fill="#ffefdf" stroke="none" d="M40 31L40 39H32Z"/>
+     <path d="M10 36H24M55 36H70M31 13H49" stroke="#fffacc"/>
+   </g>
+   <path fill="#fffac4" stroke="none" d="M13 3L15 13L24 15L15 17L13 26L11 17L2 15L11 13ZM65 49L67 56L74 58L67 60L65 67L63 60L56 58L63 56Z"/>
+ </symbol>
  <symbol id="prize" viewBox="0 0 24 24"><path d="M6 3h12v5c0 5-3 7-6 7s-6-2-6-7zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 15v5m-5 1h10"/></symbol>
  <symbol id="crest" viewBox="0 0 24 24"><path d="M3 5l9-3 9 3v6q0 7-9 11-9-4-9-11zM8 13l4-5 4 5"/></symbol>
  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
@@ -69,8 +94,33 @@
       </svg>
       <b>Задания</b><em id="taskMeter">0/3</em>
     </button>
+    <button id="chest" aria-label="Сундук">
+      <svg aria-hidden="true"><use href="#reliquary"/></svg>
+      <b>Сундук</b><em id="chestMeter">+1 ★</em>
+    </button>
+    <button id="trip" aria-label="Поход">
+      <svg viewBox="0 0 80 80" aria-hidden="true">
+        <g transform="rotate(-9 38 40)" stroke="#612f16" stroke-width="3">
+          <path fill="url(#paper)" d="M6 17L28 9L50 17L72 10V63L50 70L28 62L6 69Z"/>
+          <path fill="#b06428" opacity=".45" stroke="none" d="M28 10L50 18V69L28 62Z"/>
+          <path d="M29 12V60M51 18V67" stroke="#ffe6aa"/>
+          <path d="M17 53Q35 59 37 44T59 31" fill="none" stroke="#b12519" stroke-width="4" stroke-dasharray="4 7"/>
+          <path d="M53 24L65 35M65 23L53 36" stroke="#c72f1a" stroke-width="5"/>
+          <path d="M11 33L17 20L20 26L25 18L32 33Z" fill="#46634d" stroke-width="2"/>
+        </g>
+        <circle cx="56" cy="55" r="19" fill="url(#brass)" stroke="#56270f" stroke-width="3"/>
+        <circle cx="56" cy="55" r="14" fill="#122849" stroke="#ffedaa"/>
+        <path d="M66 42L61 59L51 51Z" fill="#ff4940" stroke="none"/>
+        <path d="M46 68L51 51L61 59Z" fill="#fff8d5" stroke="none"/>
+      </svg>
+      <b>Поход</b><em id="tripMeter">0/3</em>
+    </button>
   </div>
   <section class="actions">
+    <button id="sky" aria-label="Сменить фон">
+      <svg viewBox="0 0 28 24" aria-hidden="true"><circle cx="19" cy="6" r="3" fill="currentColor" stroke="none"/><path d="M1 21L10 6L17 17L21 12L27 21Z"/></svg>
+      <span id="skyName">Долина</span><svg aria-hidden="true"><use href="#back"/></svg>
+    </button>
     <button id="journey"><svg><use href="#crest"/></svg><span><b id="rankTitle"></b><small id="rankGoal"></small><i><em id="rankFill"></em></i></span><svg><use href="#back"/></svg></button>
     <div class="choose">
       <button class="arrow" id="prev" aria-label="Предыдущий соперник"><svg><use href="#back"/></svg></button>

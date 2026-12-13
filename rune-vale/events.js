@@ -29,19 +29,40 @@ const Season=(()=>{
       const v=raw.day===day&&raw.progress?.[i];
       return Number.isInteger(v)?Math.max(0,Math.min(target,v)):0;
     });
-    return {day,stars,face,progress};
+    const claimed=raw.day===day&&raw.claimed===true;
+    const stage=raw.day===day&&Number.isInteger(raw.stage)&&raw.stage>=0&&raw.stage<=3?raw.stage:0;
+    return {day,stars,face,progress,claimed,stage};
   }
   function save(uid,data){
     memory.set(key(uid),data);
     try{localStorage.setItem(key(uid),JSON.stringify(data))}catch{}
   }
-  function record(uid,event,used,win){
+  function claim(uid){
+    const data=load(uid);
+    if(data.claimed)return null;
+    data.claimed=true;
+    data.stars++;
+    return award(uid,data,data.stars-1);
+  }
+  function route(day){
+    const [y,m,d]=day.split('-').map(Number);
+    const offset=Date.UTC(y,m-1,d)/86400000;
+    return modes.map((_,i)=>modes[(i+offset)%modes.length]);
+  }
+  function record(uid,event,used,win,trip){
     const data=load(uid),added=[+!!event,used,+win],prior=data.stars;
     data.progress=data.progress.map((v,i)=>{
       const next=Math.min(goals[i].target,v+added[i]);
       if(next>v&&next===goals[i].target)data.stars++;
       return next;
     });
+    if(win&&trip&&trip.uid===uid&&trip.day===data.day&&trip.stage===data.stage&&
+       data.stage<3&&route(data.day)[data.stage].id===event){
+      if(++data.stage===3)data.stars+=2;
+    }
+    return award(uid,data,prior);
+  }
+  function award(uid,data,prior){
     save(uid,data);
     return {earned:data.stars-prior,unlocked:faces.filter(([,n])=>n>prior&&n<=data.stars).map(f=>f[2])};
   }
@@ -50,6 +71,6 @@ const Season=(()=>{
     if(!faces.some(([f,n])=>f===id&&n<=data.stars))return false;
     data.face=id;save(uid,data);return true;
   }
-  return {modes,goals,faces,load,record,equip};
+  return {modes,goals,faces,load,record,equip,claim,route};
 })();
 if(typeof module!=='undefined')module.exports=Season;

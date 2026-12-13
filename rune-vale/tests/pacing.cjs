@@ -44,3 +44,26 @@ nodes.fps.onclick();
 assert.equal(storage.get('glore.smooth'),'on');
 cycle(3,[1000/60]);assert(lite);
 console.log('Pacing OK. 120 uneven callbacks → 120 frames, 90 Hz → 90 FPS, 120 Hz → 60 FPS. Mode switch OK.');
+
+// Exercise lobby callbacks and end-of-battle navigation with controlled outcomes.
+for(const id of ['collect','toFaces','depart','again','exit','close'])nodes[id]=node();
+nodes.sky.onclick();assert.equal(nodes.skyName.textContent,'Сияние');
+nodes.chest.onclick();nodes.collect.onclick();
+assert.equal(nodes.chestMeter.textContent,'✓');
+nodes.close.onclick();
+const selectedBot=nodes.rival.innerHTML;
+nodes.trip.onclick();
+for(const [stage,winner] of [[0,1],[0,0],[1,0],[2,0]]){
+  assert.match(nodes.panelBody.innerHTML,new RegExp('В бой · этап '+(stage+1)));
+  nodes.depart.onclick();
+  assert(nodes.opponent.innerHTML.includes(V.bots[stage].name));
+  world.winner=winner;cycle(5,[160]);
+  assert.match(nodes.panelBody.innerHTML,/К карте похода/);
+  nodes.again.onclick();
+  assert.equal(nodes.rival.innerHTML,selectedBot);
+}
+assert.match(nodes.panelBody.innerHTML,/Поход завершён/);
+assert.equal(nodes.tripMeter.textContent,'✓');
+nodes.close.onclick();nodes.fight.onclick();
+assert.equal(world.event,'');assert(!nodes.opponent.innerHTML.includes('Поход'));
+console.log('Home, campaign and normal match navigation OK.');

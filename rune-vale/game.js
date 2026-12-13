@@ -146,8 +146,65 @@ function updateTasks(){
   const data=Season.load(localPlayer());
   const done=Season.goals.filter((goal,i)=>data.progress[i]>=goal.target).length;
   $('taskMeter').textContent=done===3?'✓':done+'/3';
+  $('chestMeter').textContent=data.claimed?'✓':'+1 ★';
+  $('chest').dataset.taken=data.claimed;
+  $('tripMeter').textContent=data.stage===3?'✓':data.stage+'/3';
   const face=data.face;
   $('portrait').style.cssText='--x:'+(face%4)*100/3+'%;--y:'+Math.floor(face/4)*100/3+'%;--hue:'+hues[face];
+}
+const themes=['Долина','Сияние','Цитадель'];
+let theme=0;
+try{theme=Number(localStorage.getItem('glore.sky'))||0}catch{}
+function paintTheme(){
+  if(!Number.isInteger(theme)||!themes[theme])theme=0;
+  $('scene').dataset.sky=theme;
+  $('skyName').textContent=themes[theme];
+  $('sky').setAttribute('aria-label','Сменить фон. Сейчас — '+themes[theme]);
+}
+$('sky').onclick=()=>{
+  theme=(theme+1)%themes.length;
+  try{localStorage.setItem('glore.sky',theme)}catch{}
+  paintTheme();Sound.sample('pick');
+};
+paintTheme();
+
+function treasure(reward){
+  updateTasks();
+  const data=Season.load(localPlayer());
+  const message=reward?.unlocked.length?'Открыт портрет «'+reward.unlocked[0]+'»':
+    data.claimed?'Новый сундук появится в полночь.':'Собирай звёзды и открывай портреты для профиля.';
+  modal('Сундук дня','<div class="vaultArt'+(data.claimed?' claimed':'')+(reward?' shine':'')+'">'+
+    '<svg viewBox="0 0 80 80" aria-hidden="true"><use href="#reliquary"/></svg><strong>★</strong></div>'+
+    '<h3 aria-live="polite">'+(reward?'Получено +1 ★':data.claimed?'Награда получена':'Внутри 1 ★')+'</h3>'+
+    '<p>'+message+'</p><div class="statline">Твои звёзды<b>'+data.stars+' ★</b></div>'+
+    (data.claimed?action('toFaces','Выбрать портрет'):action('collect','Открыть сундук')));
+  if(data.claimed)$('toFaces').onclick=quests;
+  else $('collect').onclick=()=>{
+    const result=Season.claim(localPlayer());
+    if(result)Sound.sample('gem');
+    treasure(result);
+  };
+}
+function campaign(){
+  updateTasks();
+  const uid=localPlayer(),data=Season.load(uid),route=Season.route(data.day),step=data.stage;
+  const nodes=route.map((m,i)=>{
+    const done=i<step,active=i===step;
+    return '<div class="stop '+(active?'active':done?'cleared':'')+'"><i>'+(done?'✓':i+1)+'</i>'+
+      pic(bots[i].pic)+'<span>'+bots[i].name+'<small>'+m.name+' · '+bots[i].rank+'</small></span><b>'+
+      (done?'Пройдено':'+'+10*(i+1)+icon('prize'))+'</b></div>';
+  }).join('');
+  modal('Поход дня','<div class="mapHead"><span>'+(step===3?'Поход завершён':'Победы · '+step+' / 3')+
+    '</span><b>'+(step===3?'Получено':'За финал')+' +2 ★</b></div><div class="route">'+nodes+'</div>'+
+    (step===3?'<p>Все три соперника побеждены! Новый маршрут откроется в полночь.</p>'+action('toFaces','Выбрать портрет'):
+    '<p><b>'+route[step].name+' · '+route[step].time+'</b><br>'+route[step].desc+'</p>'+
+    action('depart','В бой · этап '+(step+1))+'<p class="localNote">Поражение не сбрасывает этап. Новый поход в полночь.</p>'));
+  if(step===3)$('toFaces').onclick=quests;
+  else $('depart').onclick=()=>{
+    const latest=Season.load(localPlayer());
+    if(uid!==localPlayer()||latest.day!==data.day||latest.stage!==step)return campaign();
+    start(null,0,route[step].id,{uid,day:data.day,stage:step});
+  };
 }
 function events(){
   modal('События','<div class="eventHead">Соперник · '+bots[prefs.level].name+' · '+bots[prefs.level].rank+'</div>'+
@@ -372,7 +429,7 @@ async function link(code){
     await Online.join(code,deck,{
       wait(key){
         if(turn!==attempt)return;
-        let url=location.origin+location.pathname+'?v=6.5#'+key;
+        let url=location.origin+location.pathname+'?v=6.6#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -403,14 +460,17 @@ function home(){
   cancelAnimationFrame(frameId);mode='menu';Sound.menu();cancelRoom();net=null;g=null;
   $('toast').hidden=true;$('battle').hidden=true;document.body.classList.remove('playing');$('home').hidden=false;rival();save();
 }
-function start(room=null,s=0,event=''){
+let trip=null,battleLevel;
+function start(room=null,s=0,event='',journey=null){
+  trip=journey;
+  battleLevel=trip?.stage??prefs.level;
   cancelAnimationFrame(frameId);close();net=room;side=s;
-  g=room?room.engine.at(0):Vale.create(deck,bots[prefs.level].deck,event);
+  g=room?room.engine.at(0):Vale.create(deck,bots[battleLevel].deck,event);
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
   worstRate=Infinity;longest=peakUnits=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
-  const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[prefs.level];
-  const eventName=Season.modes.find(m=>m.id===event)?.name;
+  const rival=room?{name:'Друг',rank:'Дуэль 1 на 1',pic:13}:bots[battleLevel];
+  const eventName=trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
   $('opponent').innerHTML=pic(rival.pic)+'<span>'+rival.name+'<small>'+(eventName||rival.rank)+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
   $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');
@@ -420,10 +480,11 @@ function start(room=null,s=0,event=''){
 function finish(){
   if(mode==='done')return;
   mode='done';cancelAnimationFrame(frameId);
-  const win=g.winner===side,draw=g.winner===-1,delta=win?(net?20:10*(prefs.level+1)):0;
+  const win=g.winner===side,draw=g.winner===-1,delta=win?(net?20:10*(battleLevel+1)):0;
   prefs.played++;prefs.run=win?prefs.run+1:0;prefs.best=Math.max(prefs.run,prefs.best);
   const priorRank=rankIndex(prefs.cups);
-  const reward=Season.record(localPlayer(),g.event,g.players[side].used,win);
+  const reward=Season.record(localPlayer(),g.event,g.players[side].used,win,trip);
+  const advanced=trip&&win&&trip.uid===localPlayer()&&trip.day===Season.load(localPlayer()).day;
   if(win){prefs.wins++;prefs.cups+=delta}save();
   Sound.menu();Sound.sample(win?'win':draw?'gem':'loss');
   let title=win?'Победа!':draw?'Ничья':'Поражение';
@@ -433,14 +494,15 @@ function finish(){
   const sum=s=>g.towers.filter(t=>t.s===s).reduce((a,t)=>a+t.hp,0);
   modal(title,'<i class="'+(win?'cup':'art')+' hero" style="--x:33.45%;--y:99.6%"></i><h3>'+(win?'+'+delta+' кубков':why)+'</h3>'+
     (win?'<p>'+why+'</p>':'')+
-    (reward.earned?'<div class="gift">Задания дня · +'+reward.earned+' ★'+(reward.unlocked.length?'<small>Новые портреты · '+reward.unlocked.join(', ')+'</small>':'')+'</div>':'')+
+    (advanced?'<h3>'+(trip.stage===2?'Поход завершён!':'Пройден этап '+(trip.stage+1)+' из 3')+'</h3>':'')+
+    (reward.earned?'<div class="gift">Награда · +'+reward.earned+' ★'+(reward.unlocked.length?'<small>Новые портреты · '+reward.unlocked.join(', ')+'</small>':'')+'</div>':'')+
     (rankIndex(prefs.cups)>priorRank?'<h3>Новый ранг · '+ranks[rankIndex(prefs.cups)][0]+'</h3>':'')+
     '<div class="statline">Снесено башен<b>'+fallen(side)+' — '+fallen(1-side)+'</b></div>'+
     '<div class="statline">Здоровье построек<b>'+sum(side)+' — '+sum(1-side)+'</b></div>'+
     '<div class="statline">Кристаллы<b>'+g.players[side].bonus+' — '+g.players[1-side].bonus+'</b></div>'+
-    action('again',net?'Новая дуэль':'Ещё бой')+action('exit','В меню',''),home);
+    action('again',net?'Новая дуэль':trip?'К карте похода':'Ещё бой')+action('exit','В меню',''),home);
   $('exit').onclick=home;
-  $('again').onclick=()=>{if(net){home();friends()}else start(null,0,g.event)};
+  $('again').onclick=()=>{if(net){home();friends()}else if(trip){home();campaign()}else start(null,0,g.event)};
 }
 function performanceNote(){
   if(!Number.isFinite(worstRate))return '';
@@ -456,7 +518,7 @@ function pause(){
     $('cont').onclick=close;
   }else{
     mode='pause';Sound.pause(true);cancelAnimationFrame(frameId);
-    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+bots[prefs.level].name+'</p>'+performanceNote()+action('cont','Продолжить')+action('exit','В меню',''),resume);
+    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+bots[battleLevel].name+'</p>'+performanceNote()+action('cont','Продолжить')+action('exit','В меню',''),resume);
     $('cont').onclick=resume;
   }
   $('exit').onclick=home;
@@ -572,7 +634,7 @@ function tick(now){
   }else{
     acc+=delta;clock=acc;
     while(acc>=50&&g.winner===null){
-      if(g.tick>=g.aiAt)g.aiAt=g.tick+Vale.think(g,prefs.level);
+      if(g.tick>=g.aiAt)g.aiAt=g.tick+Vale.think(g,battleLevel);
       Vale.step(g);acc-=50;
     }
   }
@@ -668,6 +730,7 @@ document.addEventListener('visibilitychange',()=>{
 for(const name of ['resize','glorefit'])window.addEventListener(name,()=>{boardRect=null});
 new ResizeObserver(()=>{boardRect=null;if(g){Arena.size(light,underLoad);if(mode!=='play')Arena.draw(g,side,selected,aim,performance.now(),1,light,underLoad)}}).observe($('field'));
 function change(d){prefs.level=(prefs.level+d+3)%3;Sound.sample('pick');save();rival()}
+$('chest').onclick=()=>treasure();$('trip').onclick=campaign;
 $('events').onclick=events;$('quests').onclick=quests;
 $('fight').onclick=()=>start();$('friendsBtn').onclick=()=>friends();$('deckBtn').onclick=collection;
 $('profile').onclick=profile;$('prev').onclick=()=>change(-1);$('next').onclick=$('rival').onclick=()=>change(1);

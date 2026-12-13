@@ -35,3 +35,29 @@ for(const {id} of S.modes)for(let i=0;i<12;i++){
  }
 }
 console.log('Events OK: 36 matches, rush, mirrored decks, flocks, progress, reward limits and reset.');
+
+assert.deepEqual(S.claim('traveler'),{earned:1,unlocked:['Лучник']});
+assert.equal(S.claim('traveler'),null);
+assert(S.equip('traveler',0));
+const day=S.load('traveler').day,route=S.route(day);
+assert.equal(new Set(route.map(m=>m.id)).size,3);
+assert.notDeepEqual(S.route('2026-12-31'),S.route('2027-1-1'));
+const trip={uid:'traveler',day,stage:0};
+const match=(win,attempt)=>S.record('traveler',route[attempt.stage].id,0,win,attempt);
+match(false,trip);
+match(true,{...trip,day:'yesterday'});
+match(true,{...trip,stage:1});
+match(true,{...trip,uid:'someone'});
+assert.equal(S.load('traveler').stage,0);
+for(let stage=0;stage<3;stage++){
+  const result=match(true,{...trip,stage});
+  assert.equal(result.earned,stage===2?2:0);
+  assert.equal(match(true,{...trip,stage}).earned,0);
+  assert.equal(S.load('traveler').stage,stage+1);
+}
+assert.equal(S.claim('traveler'),null);
+const tomorrow=S.load('traveler','tomorrow');
+assert.equal(tomorrow.stage,0);assert(!tomorrow.claimed);
+assert.equal(tomorrow.face,0);assert.equal(tomorrow.stars,S.load('traveler').stars);
+assert(!S.load('someone').claimed);
+console.log('Daily route, chest, retry and progress isolation OK.');
