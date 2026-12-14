@@ -468,3 +468,27 @@ body:not(.playing) #scene[data-sky="3"]:before{content:"";position:absolute;inse
 #bossHp i{display:block;height:7px;border-radius:4px;box-shadow:0 1px 2px #230e19;border:1px solid #ffc96e;background:#301223;overflow:hidden;margin-top:3px}
 #bossFill{display:block;height:100%;background:linear-gradient(#ffab4c,#ff3134)}
 @media(max-height:500px) and (orientation:landscape){#bossHp{top:26%;font-size:2.7dvh}}
+
+/* Training and rewards */
+.resources{display:flex;justify-content:center;align-items:center;gap:10px}
+.coin{display:inline-block;width:1.15em;height:1.15em;border-radius:50%;vertical-align:-.2em;background:radial-gradient(circle at 34% 26%,#fff9a4,#ffbb24 50%,#cf6c04);border:1.5px solid #fff3a2;box-shadow:inset 0 0 0 2px #c47409,0 2px #863e03;position:relative}
+.coin:after{content:'';position:absolute;inset:26% 32%;background:#c77905;transform:rotate(45deg);border-right:1px solid #ffee93}
+#wallet,#forgeBtn,.treasury,.payout{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;color:#ffe399;background:linear-gradient(#493123,#201715);border-radius:18px;border:1px solid #daad62;box-shadow:inset 0 1px #fff3,0 2px 6px #0006}
+#wallet{height:clamp(29px,4.2dvh,39px);padding:0 10px;font-size:clamp(13px,1.8dvh,16px)}
+#wallet span{color:#9dfba3}
+#forgeBtn,.treasury,.payout{padding:8px;width:100%;margin:7px 0 10px;font-size:15px;border-radius:10px}
+.treasury{position:sticky;top:0;z-index:3}
+.smith{display:grid;grid-template-columns:15% 1fr 24%;align-items:center;gap:7px;padding:9px 0;border-top:1px solid #e8c89744;text-align:left;font-size:clamp(13px,3.8vw,16px);color:#ffe8b8}
+.smith .art{width:100%;border-radius:8px;aspect-ratio:1}
+.smith small{display:block;color:#cad5e6;line-height:1.4;margin-top:3px}
+.smith button{background:linear-gradient(#ffecac,#e8a23d);color:#322116;border:1px solid #ffdc80;border-radius:9px;min-height:51px;font-size:13px;font-weight:bold;line-height:1.65;text-shadow:none}
+.smith button:disabled{background:#1b2435;color:#c5c6ce;border-color:#485064}
+.smith .coin{font-size:10px}
+.card .lv{display:grid;place-items:center;position:absolute;right:-4%;top:-5%;width:30%;aspect-ratio:1;border:1.5px solid #ffdf86;border-radius:50%;background:#103d71;font:900 3.5cqw Vale,sans-serif;color:white;box-shadow:0 1px 3px #000b}
+.nextCard .lv{font-size:2cqw}
+@media(max-height:500px) and (orientation:landscape){
+ .resources{position:absolute;bottom:5dvh;left:24vw;transform:translateX(-50%);gap:5px}
+ .resources #sky{position:static;translate:none;padding:0 5px}
+ #wallet{padding:0 6px}
+ .card .lv{font-size:2.1cqw}
+}

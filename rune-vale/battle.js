@@ -184,12 +184,20 @@ const Vale = (() => {
     deploy(g,s,id,x,y,'drop-'+s+'-'+p.used);
     return true;
   }
+  // Solo levels are captured when a match starts. Network replicas stay at level one.
+  function scaled(value,level=1){return Math.round(value*(100+5*(level-1))/100)}
+  function train(g,u){
+    const level=u.s?1:g.training?.[u.card]||1;
+    u.level=level;
+    u.hp=u.max=scaled(u.max,level);
+  }
   function deploy(g,s,id,x,y,cue){
     const c=cards[id];
     x=clamp(x,51,349);y=clamp(y,24,476);
     for(let j=0;j<c.n;j++){
       const u={s,id:g.serial++,card:id,lane:lane(x),x:x+((j-(c.n-1)/2)*21),y:y+(j===1&&c.n===3?13:0)*(s?-1:1),
         hp:c.hp,max:c.hp,r:c.r,cd:7,ice:0,hit:-10,attack:-10,born:g.tick,dx:x>200?-1:1,walk:0};
+      train(g,u);
       if(g.raid&&!s)u.hp=u.max=Math.round(u.hp*(1+.2*g.raid.buffs[1]));
       for(const b of g.towers)if(b.hp>0 && dist(u,b)<u.r+b.r+1)u.y=b.y+(s?1:-1)*(u.r+b.r+2);
       u.y=orient(clamp(orient(u.y,s),282,476),s);
@@ -199,7 +207,7 @@ const Vale = (() => {
   }
   function hit(g,t,dmg,ice=0){
     if(t.hp<=0)return;
-    if(dmg<0){t.hp=Math.min(t.max,t.hp-dmg);note(g,'heal',t.x,t.y,t.s,{sound:'heal',vol:.53});return}
+    if(dmg<0){t.hp=Math.min(t.max,t.hp-dmg);note(g,'heal',t.x,t.y,t.s,{amount:-dmg,sound:'heal',vol:.53});return}
     t.previous=t.hp;t.hp=Math.max(0,t.hp-dmg);t.hit=g.tick;t.ice=Math.max(t.ice,ice);
     if(!t.hp){
       if(g.raid&&t.s){g.raid.remaining--;g.raid.defeated++}
@@ -227,7 +235,8 @@ const Vale = (() => {
   function fire(g,u,t,c,heal=false){
     u.cd=c.delay;u.attack=g.tick;u.dx=t.x>u.x?1:-1;
     u.strikeX=t.x-u.x;u.strikeY=t.y-u.y;
-    let damage=u.inspired?Math.round(c.damage*1.2):c.damage;
+    let damage=scaled(c.damage,u.level);
+    if(u.inspired)damage=Math.round(damage*1.2);
     if(g.raid&&!u.tower)damage=Math.round(damage*(u.s?(1+.075*(g.raid.wave-1))*(u.boss?1.55:1):1+.15*g.raid.buffs[0]));
     if(c.reach<15){
       hit(g,t,damage);
@@ -249,7 +258,7 @@ const Vale = (() => {
     const d=dist(u,t);
     note(g,'launch',u.x,u.y,u.s,{life:5,card:u.card,sound:u.tower||u.building?'tower':attacks[u.card],vol:(u.tower||u.building) ? .37 : .55});
     g.shots.push({s:u.s,x:u.x,y:u.y,target:t,from:g.tick,at:g.tick+Math.max(3,Math.round(d/17)),
-      damage:heal?-c.heal:damage,heal,splash:c.splash,card:u.card,tower:u.tower||u.building});
+      damage:heal?-scaled(c.heal,u.level):damage,heal,splash:c.splash,card:u.card,tower:u.tower||u.building});
   }
   function approach(u,target){
     // Crossing the water always requires entering the nearest end of the lane's bridge.
@@ -292,6 +301,7 @@ const Vale = (() => {
       u.cd=c.delay;
       g.units.push({s:u.s,id:g.serial++,card:c.recruit,lane:u.lane,x,y,hp:recruit.hp,max:recruit.hp,
         r:recruit.r,cd:7,ice:0,hit:-10,attack:-10,born:g.tick,dx:u.dx,walk:0});
+      train(g,g.units[g.units.length-1]);
       indexUnit(g.units[g.units.length-1]);
       note(g,'spawn',x,y,u.s,{card:c.recruit,sound:'in4',vol:.48});
       return;
@@ -460,6 +470,6 @@ const Vale = (() => {
     play(g,s,id,x,y);
     return Math.round([123,64,21][level]+rand()*[74,46,12][level]);
   }
-  return {siege,offers,relics,meteor,HZ,TIME,BRIDGES,START,cards,bots,toString,parseDeck,clamp,orient,create,play,valid,step,score,think};
+  return {scaled,siege,offers,relics,meteor,HZ,TIME,BRIDGES,START,cards,bots,toString,parseDeck,clamp,orient,create,play,valid,step,score,think};
 })();
 if(typeof module!=='undefined')module.exports=Vale;

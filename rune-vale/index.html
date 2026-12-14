@@ -15,17 +15,17 @@
 <link rel="preload" as="image" href="frostcourt.svg">
 <link rel="preload" as="image" href="posts.webp">
 <link rel="preload" as="image" href="band.webp">
-<link rel="stylesheet" href="game.css?v=7.0">
+<link rel="stylesheet" href="game.css?v=7.1">
 <script defer src="gestures.js?v=6.5"></script>
-<script defer src="battle.js?v=7.0"></script>
+<script defer src="battle.js?v=7.1"></script>
 <script defer src="batch.js?v=6.8"></script>
-<script defer src="view.js?v=7.0"></script>
+<script defer src="view.js?v=7.1"></script>
 <script defer src="audio.js?v=6.5"></script>
 <script defer src="config.js"></script>
 <script defer src="duel.js?v=6.7"></script>
 <script defer src="account.js?v=5"></script>
-<script defer src="events.js?v=7.0"></script>
-<script defer src="game.js?v=7.0"></script>
+<script defer src="events.js?v=7.1"></script>
+<script defer src="game.js?v=7.1"></script>
 </head>
 <body>
 <div id="gameRoot">
@@ -128,10 +128,11 @@
     </button>
   </div>
   <section class="actions">
+    <div class="resources"><button id="wallet" aria-label="Золото и прокачка"><i class="coin"></i><strong id="goldCount">150</strong> <span>↑</span></button>
     <button id="sky" aria-label="Сменить фон">
       <svg viewBox="0 0 28 24" aria-hidden="true"><circle cx="19" cy="6" r="3" fill="currentColor" stroke="none"/><path d="M1 21L10 6L17 17L21 12L27 21Z"/></svg>
       <span id="skyName">Долина</span><svg aria-hidden="true"><use href="#back"/></svg>
-    </button>
+    </button></div>
     <button id="journey"><svg><use href="#crest"/></svg><span><b id="rankTitle"></b><small id="rankGoal"></small><i><em id="rankFill"></em></i></span><svg><use href="#back"/></svg></button>
     <div class="choose">
       <button class="arrow" id="prev" aria-label="Предыдущий соперник"><svg><use href="#back"/></svg></button>

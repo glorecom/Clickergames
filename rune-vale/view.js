@@ -178,7 +178,16 @@ const Arena=(()=>{
    p.lineTo(90,0);p.lineTo(80,16);p.lineTo(-80,16);p.closePath();
    p.fillStyle='#0a0c13';p.fill();p.lineWidth=2;p.strokeStyle='#c9ad7b';p.stroke();
  });
- const glyphs=new Map();
+ const glyphs=new Map(),badges=new Map();
+ function badge(level,enemy){
+   const key=level+(enemy?10:0);
+   if(!badges.has(key))badges.set(key,paint(44,44,p=>{
+     disc(p,20,enemy?'#721e2d':'#103d71',enemy?'#ff9792':'#ffdb83',3);
+     p.fillStyle='#fff';p.font='bold 31px sans-serif';p.textAlign='center';p.textBaseline='middle';
+     p.fillText(String(level),0,1);
+   }));
+   return badges.get(key);
+ }
  function makeGlyphs(){
    for(const c of '0123456789+'){
      glyphs.set(c,paint(32,42,p=>{
@@ -192,11 +201,12 @@ const Arena=(()=>{
    if(!surface||typeof createGloreBatch!=='function')return;
    try{
      makeGlyphs();
+     for(let i=1;i<=9;i++){badge(i,false);badge(i,true)}
      for(const card of Vale.cards)if(!card.spell){
        baseTile(card.size*1.15,0,false);baseTile(card.size*1.15,1,false);
      }
      baseTile(48,0,true);baseTile(91,0,true);
-     const art=[...bases.values(),...glyphs.values(),...waves.values(),frost,bolt,fireball,solid,aura,ring,under];
+     const art=[...bases.values(),...glyphs.values(),...badges.values(),...waves.values(),frost,bolt,fireball,solid,aura,ring,under];
      for(const pose of poses.values())art.push(...pose.tiles);
      const samples=[];
      for(const [id,pose] of poses)if(sourceFor(id)===band){
@@ -408,6 +418,12 @@ const Arena=(()=>{
  function bar(u,x,y,enemy){
    const w=u.tower?(u.main?77:56):u.boss?57:Math.min(36,Vale.cards[u.card].size*.73),h=u.tower?13:u.boss?6:3.3;
    const a=x-w/2,b=Math.min(1,u.hp/u.max)*w;
+   if(!u.tower&&!u.building){
+     const bx=Math.max(9,a-6),by=Math.max(9,y+h/2);
+     if(safe||failed)text(String(u.level||1),bx,by,12,enemy?'#ffafa9':'#ffdf89');
+     else tileAt(badge(u.level||1,enemy),bx,by,17,17*sx/sy);
+     if(crowded&&!u.inspired&&!u.boss&&u.hp===u.max)return;
+   }
    if(u.inspired||u.boss){
      if(batch)rect(a,y-2,w,1.6,0xffd365);
      else{ctx.fillStyle='#ffcf54';ctx.fillRect(a,y-2,w,1.6)}
@@ -491,7 +507,7 @@ const Arena=(()=>{
    let w=body*(u.boss?1.37:1)*(1+kick*.03),h=crop[id][3]/crop[id][2]*sx/sy;
    if(tower)w=Math.min(w,(ground-6)/h);
    const top=ground-w*h;
-   base(body,enemy,tower,x,ground);
+   if(!crowded||tower||u.building||u.boss)base(body,enemy,tower,x,ground);
    if(!tower){
      if(displayTick-u.born<7)w*=.54+.46*(displayTick-u.born)/7;
    }
@@ -519,8 +535,7 @@ const Arena=(()=>{
    let by=tower?ground-1:top-7+bob;
    if(tower&&enemy&&!u.main)by=top-16;
    if(tower&&u.main&&!enemy)by=Math.min(482,ground);
-   // In a crowd the team ring already identifies an intact unit.
-   if(crowded&&!tower&&!u.building&&!u.inspired&&!u.boss&&u.hp===u.max)return;
+   // Intact troops keep their level badge even when crowd bars are hidden.
    const label=labels[labelCount]||(labels[labelCount]={});
    labelCount++;label.u=u;label.x=x;label.y=Math.max(3,by);label.enemy=enemy;
  }
@@ -606,7 +621,7 @@ const Arena=(()=>{
      if(batch){
        if(f.type==='heal'||f.type==='gem'){
          const heal=f.type==='heal';
-         digits(heal?'+72':'+2',x,y-13-v*28,heal?0xb3ffb3:0xf8baff);
+         digits(heal?'+'+(f.amount||72):'+2',x,y-13-v*28,heal?0xb3ffb3:0xf8baff);
        }
        return;
      }
@@ -630,7 +645,7 @@ const Arena=(()=>{
        if(f.card===6)for(let k=0;k<8;k++)line(x,y,x+radius*Math.cos(k*tau/8),y+radius*Math.sin(k*tau/8),'#efffff',2);
        break;
      }
-     case 'heal':glow(x,y-10,23,'#45ffc1');text('+72',x,y-13-v*28,14,'#b3ffb3');break;
+     case 'heal':glow(x,y-10,23,'#45ffc1');text('+'+(f.amount||72),x,y-13-v*28,14,'#b3ffb3');break;
      case 'gem':text('+2',x,y-v*37,23,'#f8baff');break;
      case 'spawn':glow(x,y,25,c);oval(x,y+5,16+v*15,8+v*9,'#ffffff28',c,2);particles(x,y,26,v,9,c,-25);break;
      case 'spark':

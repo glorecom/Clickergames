@@ -5,10 +5,10 @@ const {cards,bots,TIME,HZ}=Vale;
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const hues=['#46845c','#8c6955','#3653a1','#b04922','#666987','#996442','#2580ad','#258f8d','#376ab3','#739742','#675596','#b77931','#4569a2','#9d3e35','#6f7257','#845ba2'];
 const pic=id=>'<i class="art" style="--hue:'+hues[id]+';--x:'+(id%4)*100/3+'%;--y:'+Math.floor(id/4)*100/3+'%"></i>';
-function card(id,slot,viewOnly=false){
+function card(id,slot,viewOnly=false,levels=g?.training){
   let c=cards[id],tag=viewOnly?'div':'button';
   const face=c.building?'<i class="art outpost post'+id+'"></i>':pic(c.portrait??id);
-  return '<'+tag+' class="card'+(c.spell?' spell':c.building?' structure':'')+'" data-slot="'+slot+'" aria-label="'+c.name+', '+c.cost+' маны">'+face+'<span>'+c.name+'</span><b>'+c.cost+'</b></'+tag+'>';
+  return '<'+tag+' class="card'+(c.spell?' spell':c.building?' structure':'')+'" data-slot="'+slot+'" aria-label="'+c.name+', '+c.cost+' маны">'+face+(fighter(c)?'<em class="lv">'+(levels?.[id]||1)+'</em>':'')+'<span>'+c.name+'</span><b>'+c.cost+'</b></'+tag+'>';
 }
 const defaults={level:1,deck:Vale.toString(Vale.START),audio:true,music:50,effects:78,played:0,wins:0,run:0,best:0,cups:0};
 let prefs={...defaults,alias:"Гость"};
@@ -142,7 +142,69 @@ $('overlay').onclick=e=>{if(e.target===$('overlay'))modalClose?.()};
 const ranks=[['Рекрут',0],['Оруженосец',50],['Рыцарь',150],['Командор',350],['Маршал',700],['Магистр',1200],['Легенда',2000]];
 function rankIndex(c){return ranks.filter(r=>r[1]<=c).length-1}
 const localPlayer=()=>Vault.user?.uid||'';
+const prices=[50,90,150,230,340,480,650,850];
+const fighter=c=>!c.spell&&!c.building;
+let battleOwner='',walletKey='',wallet;
+function purse(){
+  const key='glore.training.1.'+(localPlayer()||'guest');
+  if(key===walletKey)return wallet;
+  walletKey=key;
+  let data;
+  try{data=JSON.parse(localStorage.getItem(key))}catch{}
+  wallet={gold:Number.isSafeInteger(data?.gold)&&data.gold>=0?data.gold:150,
+    levels:cards.map((c,i)=>{
+      const n=data?.levels?.[i];
+      return fighter(c)&&Number.isInteger(n)&&n>=1&&n<=9?n:1;
+    })};
+  return wallet;
+}
+function balance(){
+  $('goldCount').textContent=purse().gold.toLocaleString('ru-RU');
+}
+function storeGold(){
+  try{localStorage.setItem(walletKey,JSON.stringify(wallet))}
+  catch{toast('Золото доступно только до закрытия страницы')}
+  balance();
+}
+function pay(amount){
+  if(!amount||battleOwner!==localPlayer())return '';
+  purse().gold+=amount;storeGold();
+  return '<div class="payout"><i class="coin"></i> +'+amount+' золота</div>';
+}
+function forge(back=close){
+  const owner=localPlayer();
+  function show(){
+    const {gold,levels}=purse();
+    const order=[...deck,...cards.map((_,i)=>i).filter(i=>!deck.includes(i))].filter(i=>fighter(cards[i]));
+    const rows=order.map(i=>{
+      const c=cards[i],n=levels[i],cost=prices[n-1];
+      const stat=v=>Vale.scaled(v,n)+(cost?' → '+Vale.scaled(v,n+1):'');
+      return '<div class="smith">'+pic(c.portrait??i)+'<div><b>'+c.name+' · '+n+' ур.</b><small>Здоровье '+stat(c.hp)+'<br>Урон '+stat(c.damage)+(c.heal?'<br>Лечение '+stat(c.heal):'')+'</small></div>'+
+        '<button id="raise'+i+'" '+(!cost||gold<cost?'disabled':'')+' aria-label="Улучшить — '+c.name+'">'+(cost?'↑ '+(n+1)+' ур.<br><i class="coin"></i> '+cost:'Макс.')+'</button></div>';
+    }).join('');
+    const scroll=$('panel').scrollTop;
+    modal('Прокачка','<div class="treasury"><i class="coin"></i> '+gold+' золота</div><p>+5% к базовому здоровью, урону и лечению за уровень. В дуэлях у всех 1-й уровень.</p>'+rows+
+      '<p>Победа приносит 40–80 золота, ничья — 25, поражение — 15. Волна Разлома — 15, волна с боссом — 45. Золото и уровни хранятся в этом браузере.</p>'+action('smithDone','Готово'),back);
+    $('smithDone').onclick=back;
+    for(const i of order)$('raise'+i).onclick=()=>{
+      if(owner!==localPlayer())return close();
+      const p=purse(),cost=prices[p.levels[i]-1];
+      if(!cost||p.gold<cost)return;
+      p.gold-=cost;p.levels[i]++;storeGold();Sound.sample('gem');show();
+      toast(cards[i].name+' · уровень '+p.levels[i]);
+    };
+    $('panel').scrollTop=scroll;
+  }
+  $('panel').scrollTop=0;show();
+}
+window.addEventListener('storage',e=>{
+  if(e.key!==walletKey)return;
+  walletKey='';balance();
+  if(mode==='menu'&&$('smithDone'))forge();
+});
+$('wallet').onclick=()=>forge();
 function updateTasks(){
+  balance();
   const data=Season.load(localPlayer());
   const done=Season.goals.filter((goal,i)=>data.progress[i]>=goal.target).length;
   $('riftBest').textContent=data.bestWave?'Рекорд · '+data.bestWave:'Выживание';
@@ -387,7 +449,8 @@ function help(){
 }
 function collection(){
   let selected=-1;
-  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
+  modal('Колода','<button id="forgeBtn"><i class="coin"></i> '+purse().gold+' · Прокачка бойцов ↑</button><div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
+  $('forgeBtn').onclick=()=>forge(collection);
   $('done').onclick=close;
   // Only the active deck syncs to the profile. Stash it before switching.
   const key='glore.hands.1.'+(localPlayer()||'guest');
@@ -414,7 +477,7 @@ function collection(){
   function refresh(){
     for(let i=0;i<3;i++)$('kit'+i).setAttribute('aria-pressed',String(i===kit.slot));
     let all=deck.concat([14,15,12,13,...Array.from({length:12},(_,i)=>i)].filter(i=>!deck.includes(i)));
-    function grid(from,to){return '<div class="grid">'+all.slice(from,to).map((id,i)=>card(id,i+from)).join('')+'</div>'}
+    function grid(from,to){return '<div class="grid">'+all.slice(from,to).map((id,i)=>card(id,i+from,false,purse().levels)).join('')+'</div>'}
     let avg=deck.reduce((a,i)=>a+cards[i].cost,0)/8;
     $('book').innerHTML='<div class="deckHead"><b>В бою · 8/8</b><span>В среднем '+avg.toFixed(1).replace('.',',')+' маны</span></div>'+grid(0,8)+
       '<div class="deckHead"><b>В запасе</b><span>'+ (cards.length-8) +' карт</span></div>'+grid(8,all.length);
@@ -428,6 +491,11 @@ function collection(){
       selected=i;Sound.sample(cards[all[i]].sound||'in'+all[i],.8);
       $('book').querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b===el));
       let c=cards[all[i]];
+      if(fighter(c)){
+        const n=purse().levels[all[i]],scale=v=>Vale.scaled(v,n);
+        c={...c,name:c.name+' · '+n+' ур.',hp:scale(c.hp),damage:scale(c.damage),
+          desc:c.heal?c.desc.replace('72',scale(c.heal)):c.shock?c.desc.replace('54',Math.round(scale(c.damage)*c.ratio)):c.desc};
+      }
       $('detail').innerHTML='<h3>'+c.name+' · '+(c.spell?'Заклинание':(c.building?'Здание · ':'')+c.hp+' ОЗ'+(c.n>1?' × '+c.n:''))+(c.damage?' · Урон '+c.damage:'')+'</h3><p>'+((c.shock||c.splash||c.sweep)?'<b>По площади · радиус '+(c.shock||c.splash||c.sweep)+'</b><br>':'')+c.desc+'</p><p><b>Коснись '+(i<8?'другой карты':'карты в боевой колоде')+' для замены.</b></p>';
     });
   }
@@ -573,7 +641,7 @@ async function link(code,target=null,accepting=false){
           $('retract').onclick=()=>{cancelRoom();contacts()};
           return;
         }
-        let url=location.origin+location.pathname+'?v=7.0#'+key;
+        let url=location.origin+location.pathname+'?v=7.1#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};
@@ -631,7 +699,7 @@ function riftEnd(){
   const reward=Season.rift(localPlayer(),cleared,r.defeated,win);
   updateTasks();
   Sound.sample(win?'win':'loss');
-  const stats='<div class="riftStats"><div>Пройдено волн<b>'+cleared+'</b></div><div>Побеждено<b>'+r.defeated+'</b></div><div>Замок<b>'+g.towers[2].hp+'</b></div></div>';
+  const stats=pay(win?(r.boss?45:15):0)+'<div class="riftStats"><div>Пройдено волн<b>'+cleared+'</b></div><div>Побеждено<b>'+r.defeated+'</b></div><div>Замок<b>'+g.towers[2].hp+'</b></div></div>';
   if(!win){
     Sound.menu();
     modal('Оборона окончена','<div class="riftPoster">'+icon('eclipse')+'<strong>Волна '+r.wave+'</strong><small>'+(g.towers[2].hp?'Время вышло':'Замок пал')+'</small></div>'+
@@ -676,6 +744,8 @@ function start(room=null,s=0,event='',journey=null,wave=null){
   battleLevel=trip?.stage??prefs.level;
   cancelAnimationFrame(frameId);close();net=room;side=s;
   g=room?room.engine.at(0):event==='rift'?(wave||Vale.siege(deck)):Vale.create(deck,bots[battleLevel].deck,event);
+  if(!room)g.training=purse().levels.slice();
+  battleOwner=localPlayer();
   $('bossHp').hidden=true;
   $('battle').classList.toggle('riftMode',!!g.raid);
   $('meteor').hidden=$('threat').hidden=!g.raid;
@@ -709,7 +779,7 @@ function finish(){
   const peer=net&&duelRival(net.peer);
   const hero=peer?'<div class="playerTitle">'+pic(peer.pic)+'<span>Соперник<h3>'+peer.name+'</h3></span></div>':
     '<i class="'+(win?'cup':'art')+' hero" style="--x:33.45%;--y:99.6%"></i>';
-  modal(title,hero+'<h3>'+(win?'+'+delta+' кубков':why)+'</h3>'+
+  modal(title,hero+pay(win?(net?60:40+battleLevel*20):draw?25:15)+'<h3>'+(win?'+'+delta+' кубков':why)+'</h3>'+
     (win?'<p>'+why+'</p>':'')+
     (advanced?'<h3>'+(trip.stage===2?'Поход завершён!':'Пройден этап '+(trip.stage+1)+' из 3')+'</h3>':'')+
     (reward.earned?'<div class="gift">Награда · +'+reward.earned+' ★'+(reward.unlocked.length?'<small>Новые портреты · '+reward.unlocked.join(', ')+'</small>':'')+'</div>':'')+

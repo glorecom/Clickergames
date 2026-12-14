@@ -68,7 +68,7 @@ nodes.close.onclick();nodes.fight.onclick();
 assert.equal(world.event,'');assert(!nodes.opponent.innerHTML.includes('Поход'));
 console.log('Home, campaign and normal match navigation OK.');
 
-for(const id of ['defend','relic0','relic1','relic2','restartRift','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
+for(const id of ['defend','relic0','relic1','relic2','restartRift','forgeBtn','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
 nodes.book.querySelectorAll=()=>[];
 nodes.deckBtn.onclick();nodes.kit1.onclick();
 assert(nodes.book.innerHTML.includes('Вышка'));
@@ -85,3 +85,34 @@ nodes.deckBtn.onclick();nodes.kit0.onclick();nodes.done.onclick();nodes.fight.on
 assert.equal(world.players[0].cards[0],V.START[0]);assert.equal(world.towers.length,6);
 assert(nodes.meteor.hidden);assert(nodes.threat.hidden);
 console.log('Rift HUD, intermission, slot switching and exit OK');
+
+// Economy uses separate storage and captures the roster once per battle.
+const purseKey='glore.training.1.guest';
+const gold=()=>JSON.parse(storage.get(purseKey)).gold;
+const initial=gold();
+world.winner=0;cycle(9,[160]);
+assert.equal(gold(),initial+60);
+nodes.exit.onclick();
+nodes.smithDone=node();
+V.cards.forEach((c,i)=>{if(!c.spell&&!c.building)nodes['raise'+i]=node()});
+nodes.wallet.onclick();
+assert(!nodes.panelBody.innerHTML.includes('Улучшить — Вышка'));
+nodes.raise0.onclick();assert.equal(gold(),initial+10);
+nodes.smithDone.onclick();nodes.fight.onclick();
+assert.equal(world.training[0],2);
+assert(V.play(world,0,0,104,350));
+assert.equal(world.units[0].level,2);
+assert.equal(world.units[0].max,247);
+assert.equal(V.cards[0].hp,235);
+world.winner=1;cycle(9,[160]);nodes.exit.onclick();
+assert.equal(gold(),initial+25);
+nodes.wallet.onclick();
+for(let i=0;i<10;i++)nodes.raise0.onclick();
+assert(gold()>=0);
+assert(gold()<150);
+const after=gold();nodes.raise0.onclick();assert.equal(after,gold());
+nodes.smithDone.onclick();
+nodes.rift.onclick();nodes.defend.onclick();
+assert(world.training[0]>=2);
+world.winner=0;cycle(9,[160]);assert.equal(gold(),after+15);
+console.log('Gold payouts, purchase, deployed HP and insufficient gold OK');
