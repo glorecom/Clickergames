@@ -162,7 +162,7 @@ function balance(){
   $('wallet').classList.toggle('longGold',purse().gold>=100000);
   $('goldCount').textContent=purse().gold.toLocaleString('ru-RU');
 }
-const ownerUid='weZtToUE1fRLBJ5CVMjBS9AmpdT2';
+const ownerUid='3sZSFcDlVlcyr88nHqeJnvsbS4A3';
 const isOwner=()=>localPlayer()===ownerUid;
 const trainingPath='runeValeTraining';
 function trainingRef(u){

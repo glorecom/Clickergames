@@ -1,10 +1,10 @@
 {
   "runeValeTraining": {
-    ".read": "auth != null && auth.uid === 'weZtToUE1fRLBJ5CVMjBS9AmpdT2' && auth.token.firebase.sign_in_provider === 'password' && auth.token.auth_time * 1000 > now - 300000",
+    ".read": "auth != null && auth.uid === '3sZSFcDlVlcyr88nHqeJnvsbS4A3' && auth.token.firebase.sign_in_provider === 'password' && auth.token.auth_time * 1000 > now - 300000",
     "$uid": {
       ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
       ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && newData.exists()",
-      ".validate": "newData.hasChildren(['alias','levels','gold','rev']) && newData.child('alias').val() === root.child('runeValeRanks').child($uid).child('alias').val() && ((!data.exists() && newData.child('rev').val() === 1 && newData.child('gold').val() <= 1000000) || (data.exists() && newData.child('rev').val() === data.child('rev').val() + 1 && (newData.child('gold').val() <= data.child('gold').val() + 80 || (auth != null && auth.uid === 'weZtToUE1fRLBJ5CVMjBS9AmpdT2' && auth.token.firebase.sign_in_provider === 'password' && auth.token.auth_time * 1000 > now - 300000))))",
+      ".validate": "newData.hasChildren(['alias','levels','gold','rev']) && newData.child('alias').val() === root.child('runeValeRanks').child($uid).child('alias').val() && ((!data.exists() && newData.child('rev').val() === 1 && newData.child('gold').val() <= 1000000) || (data.exists() && newData.child('rev').val() === data.child('rev').val() + 1 && (newData.child('gold').val() <= data.child('gold').val() + 80 || (auth != null && auth.uid === '3sZSFcDlVlcyr88nHqeJnvsbS4A3' && auth.token.firebase.sign_in_provider === 'password' && auth.token.auth_time * 1000 > now - 300000))))",
       "alias": {
         ".validate": "newData.isString()"
       },
