@@ -194,10 +194,29 @@ async function syncGold(u){
     toast('Прокачка не синхронизирована. Открой профиль и сверь прогресс.');
   }finally{u.writing=false}
 }
+let guestReady=false,guestTag='',guestTimer;
+function reportGuest(){
+  if(!guestReady||Vault.user)return;
+  clearTimeout(guestTimer);
+  guestTimer=setTimeout(async()=>{
+    if(Vault.user)return;
+    const {gold,levels}=purse(),{played,wins,cups}=prefs;
+    const tag=await Vault.guestReport({gold,levels:levels.join(''),played,wins,cups});
+    if(Vault.user||!tag)return;
+    guestTag=tag;
+    if($('guestTag'))$('guestTag').textContent='Гость · '+tag;
+  },350);
+}
+function startGuest(){
+  if(Vault.user)return;
+  guestReady=true;
+  toast('Администратор видит гостевую статистику, золото и уровни под анонимным кодом.');
+  reportGuest();
+}
 function storeGold(){
   const u=Vault.user;
   cacheGold();
-  if(!u)return;
+  if(!u){reportGuest();return}
   if(!u.trainingRev){toast('Сверь прогресс в профиле');return}
   u.changes.push(encodeGold(u,++u.trainingRev));
   persistQueue(u);syncGold(u);
@@ -407,53 +426,105 @@ function adminLogin(){
       await b.reauthenticateWithCredential(user,cred);
       await user.getIdToken(true);
       const until=Date.now()+290000;
-      const snapshot=await d.get(d.ref(db,trainingPath));
-      if(form.isConnected&&u===Vault.user)adminPanel(u,snapshot.val()||{},until);
+      const snapshot=await readRoster(u.api);
+      if(form.isConnected&&u===Vault.user)adminPanel(u,snapshot,until);
     }catch{
       if(form.isConnected){$('adminNote').textContent='Проверь пароль и подключение.';$('unlock').disabled=false}
     }
   };
 }
-function adminPanel(u,rows,until){
+function rosterData(ranks,training,guests){
+  const profiles=Object.entries({...ranks,...training}).map(([uid])=>({
+    ...ranks[uid],...training[uid],guest:false
+  }));
+  return profiles.concat(Object.entries(guests).map(([uid,g])=>({
+    ...g,alias:'Гость · '+uid.slice(-8),guest:true
+  }))).sort((a,b)=>(b.gold??-1)-(a.gold??-1)||a.alias.localeCompare(b.alias));
+}
+async function readRoster(api){
+  const {d,db}=api;
+  return Promise.all(['runeValeRanks',trainingPath,'runeValeGuests'].map(async path=>
+    (await d.get(d.ref(db,path))).val()||{}));
+}
+function adminPanel(u,[ranks,rows,guests],until){
   if(!isOwner()||Vault.user!==u||Date.now()>=until)return close();
   const lock=()=>{clearTimeout(lockTimer);close()};
-  modal('Управление','<div class="treasury" id="funds"></div><form id="grantForm"><input type="number" inputmode="numeric" min="1" max="1000000" required placeholder="Сумма от 1 до 1 000 000">'+action('grant','Начислить себе')+'</form><p id="grantNote" role="status"></p><h3>Игроки · '+Object.keys(rows).length+'</h3><input id="findPlayer" placeholder="Поиск по нику"><div id="roster"></div><p>Показаны профили, которые синхронизировали прокачку. Данные на момент входа.</p>'+action('lockPanel','Закрыть панель','green'),lock);
-  const form=$('grantForm'),list=$('roster');
+  modal('Управление','<div class="treasury" id="funds"></div>'+
+    '<form id="grantForm"><input type="number" inputmode="numeric" min="1" max="1000000" required placeholder="Сумма от 1 до 1 000 000">'+
+    '<div class="ownerActions">'+action('grant','+ Начислить')+action('subtract','− Списать','')+'</div></form>'+
+    '<p id="grantNote" role="status">Изменяется только твой баланс.</p>'+
+    '<div class="statline"><b>Игроки</b><button id="refreshRoster">Обновить</button></div>'+
+    '<div class="kitBar" id="playerFilter"></div><input id="findPlayer" placeholder="Поиск по нику или коду гостя">'+
+    '<div id="roster"></div><p>Гости учитываются по браузерам. Указаны последние полученные данные. Для старых профилей без синхронизации золото и уровни неизвестны.</p>'+
+    action('lockPanel','Закрыть панель','green'),lock);
+  const form=$('grantForm'),list=$('roster'),note=$('grantNote');
   clearTimeout(lockTimer);lockTimer=setTimeout(()=>{if(form.isConnected)lock()},until-Date.now());
   $('lockPanel').onclick=lock;
+  let filter=0,all=[],busy=false;
   function show(){
-    $('funds').textContent='Мой баланс · '+purse().gold;
     const query=$('findPlayer').value.toLowerCase().trim();
     list.replaceChildren();
-    for(const row of Object.values(rows).filter(r=>r.alias.toLowerCase().includes(query)).sort((a,b)=>b.gold-a.gold)){
+    for(const row of all){
+      if((filter===1&&row.guest)||(filter===2&&!row.guest)||!row.alias.toLowerCase().includes(query))continue;
       const item=document.createElement('details'),head=document.createElement('summary');
-      head.textContent=row.alias+' · '+row.gold+' золота';item.append(head);
-      cards.forEach((c,i)=>{
-        if(!fighter(c))return;
-        const line=document.createElement('div');line.className='statline';
-        line.textContent=c.name+' · '+row.levels[i]+' ур.';item.append(line);
-      });
+      head.textContent=row.alias+' · '+(row.gold==null?'нет данных о золоте':row.gold+' золота');item.append(head);
+      function line(text){
+        const div=document.createElement('div');div.className='statline';div.textContent=text;item.append(div);
+      }
+      line(row.guest?'Гостевой профиль':'Зарегистрирован');
+      if(row.played!=null)line('Кубки '+row.cups+' · Бои '+row.played+' · Победы '+row.wins);
+      if(row.levels)cards.forEach((c,i)=>{if(fighter(c))line(c.name+' · '+row.levels[i]+' ур.')});
+      else line('Уровни пока не синхронизированы');
       list.append(item);
     }
     if(!list.children.length)list.textContent='Нет совпадений';
   }
-  $('findPlayer').oninput=show;show();
-  form.onsubmit=async e=>{
+  function render(){
+    $('funds').textContent='Мой баланс · '+purse().gold;
+    all=rosterData(ranks,rows,guests);
+    const n=Object.keys(guests).length;
+    $('playerFilter').innerHTML=['Все '+all.length,'Аккаунты '+(all.length-n),'Гости '+n].map((s,i)=>'<button aria-pressed="'+(i===filter)+'">'+s+'</button>').join('');
+    $('playerFilter').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{filter=i;render()});
+    show();
+  }
+  $('findPlayer').oninput=show;render();
+  const valid=()=>form.isConnected&&isOwner()&&Vault.user===u&&Date.now()<until;
+  function pending(value){
+    busy=value;
+    for(const id of ['grant','subtract','refreshRoster'])$(id).disabled=value;
+  }
+  $('refreshRoster').onclick=async()=>{
+    if(!valid()||busy)return;
+    pending(true);
+    try{
+      const data=await readRoster(u.api);
+      if(!valid())return;
+      [ranks,rows,guests]=data;render();note.textContent='Список обновлён';
+    }catch{note.textContent='Не удалось обновить список. Проверь подключение.'}
+    finally{if(valid())pending(false)}
+  };
+  form.onsubmit=e=>e.preventDefault();
+  $('grant').onclick=e=>adjust(e,false);
+  $('subtract').onclick=e=>adjust(e,true);
+  async function adjust(e,debit){
     e.preventDefault();
-    if(!isOwner()||Vault.user!==u||Date.now()>=until)return lock();
+    if(!valid()||busy||!form.reportValidity())return;
     const amount=form.querySelector('input').valueAsNumber;
-    if(!Number.isInteger(amount)||amount<1||amount>1000000||$('grant').disabled)return;
-    if(u.writing||u.changes?.length||!u.trainingRev){$('grantNote').textContent='Сначала сверь прогресс в профиле.';return}
-    const data=encodeGold(u,u.trainingRev+1);data.gold+=amount;
-    if(data.gold>99999999){$('grantNote').textContent='Лимит баланса — 99 999 999';return}
-    $('grant').disabled=true;$('lockPanel').disabled=true;$('close').disabled=true;modalClose=null;
+    if(!Number.isInteger(amount)||amount<1||amount>1000000)return;
+
+    if(u.writing||u.changes?.length||!u.trainingRev){note.textContent='Сначала сверь прогресс в профиле.';return}
+    const data=encodeGold(u,u.trainingRev+1);
+    data.gold+=debit?-amount:amount;
+    if(data.gold<0){note.textContent='Недостаточно золота. На счёте '+purse().gold;return}
+    if(data.gold>99999999){note.textContent='Лимит баланса — 99 999 999';return}
+    pending(true);$('lockPanel').disabled=true;$('close').disabled=true;modalClose=null;
     try{
       await u.api.d.set(trainingRef(u),data);
       if(Vault.user!==u)return;
       u.trainingRev=data.rev;loadGold(data);rows[u.uid]=data;
-      if(form.isConnected){show();form.reset();$('grantNote').textContent='Начислено +'+amount}
-    }catch{if(form.isConnected)$('grantNote').textContent='Сверь прогресс и заново открой панель.'}
-    finally{if(form.isConnected){$('grant').disabled=false;$('lockPanel').disabled=false;$('close').disabled=false;modalClose=lock}}
+      if(valid()){render();form.reset();note.textContent=(debit?'Списано −':'Начислено +')+amount}
+    }catch{if(valid())note.textContent='Сверь прогресс и заново открой панель.'}
+    finally{if(form.isConnected){pending(false);$('lockPanel').disabled=false;$('close').disabled=false;modalClose=lock}}
   };
 }
 function profile(){
@@ -461,7 +532,7 @@ function profile(){
   modal('Профиль','<div class="playerTitle">'+pic(Season.load(localPlayer()).face)+'<div><h3 id="nickname"></h3><span id="sync"></span></div></div>'+
     [['Кубки',prefs.cups],['Сыграно боёв',prefs.played],['Победы',prefs.wins],['Лучшая серия',prefs.best]].map(([k,v])=>'<div class="statline">'+k+'<b>'+v+'</b></div>').join('')+
     (u?(isOwner()?action('ownerAccess','Управление',''):'')+action('syncNow','Сверить прогресс','green')+action('logout','Выйти из аккаунта',''):
-      '<p>Сейчас прогресс хранится на этом устройстве. Войди, чтобы играть на разных телефонах и попасть в рейтинг.</p>'+action('register','Регистрация')+action('login','Войти','green')));
+      '<p><b id="guestTag">Гость'+(guestTag?' · '+guestTag:'')+'</b><br>Администратор видит код гостя, золото, уровни, кубки, бои и победы. Прогресс хранится на этом устройстве. Войди, чтобы играть на разных телефонах и попасть в рейтинг.</p>'+action('register','Регистрация')+action('login','Войти','green')));
   $('nickname').textContent=u?prefs.alias:'Гость';
   $('sync').textContent=u?Vault.status:'На устройстве';
   if(u){
@@ -469,7 +540,7 @@ function profile(){
     if(isOwner())$('ownerAccess').onclick=adminLogin;
     $('logout').onclick=async()=>{
       if(u.writing||u.changes?.length||u.conflict||u.flight||Vault.status!=='Сохранено'){toast('Сначала синхронизируй прогресс');return}
-      try{await Vault.logout();install(guest);toast('Открыт гостевой профиль')}catch{toast('Не удалось выйти')}
+      try{await Vault.logout();install(guest);startGuest()}catch{toast('Не удалось выйти')}
     };
     $('syncNow').onclick=async()=>{
       if(u.flight||u.writing){toast('Ждём подтверждения от сервера');return}
@@ -1199,8 +1270,10 @@ document.addEventListener('click',e=>{
   if(e.target.closest('.square,.big,#profile')&&!e.target.closest('#fight,#listen,#mute,#output'))Sound.sample('pick',.42);
 });
 const invite=Online.parse(location.hash);
+window.addEventListener('online',reportGuest);
 async function launch(){
   if(Vault.remembered())await accountTask('resume');
+  if(!Vault.user&&!Vault.remembered())startGuest();
   if(invite.length===10&&$('overlay').hidden)friends(invite);
 }
 launch();

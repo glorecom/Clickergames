@@ -123,5 +123,29 @@ const Vault=(()=>{
  window.addEventListener('pagehide',flush);
  window.addEventListener('offline',()=>{if(session?.flight)message('Ждём сеть')});
  window.addEventListener('online',()=>{if(session?.flight)message('Сохраняем…')});
- return {valid,open,queue,logout,leaders,resolve,flush,pack,watch:fn=>notify=fn,remembered:()=>read(marker),get user(){return session},get status(){return status}};
+ // This anonymous identity persists separately from both ranked login and duel rooms.
+ let anonymous;
+ async function guestSession(){
+   const base='https://www.gstatic.com/firebasejs/11.10.0/';
+   const [a,b,d]=await Promise.all(['app','auth','database'].map(m=>import(base+'firebase-'+m+'.js')));
+   const name='glore-guest-stats';
+   const app=a.getApps().find(x=>x.name===name)||a.initializeApp(window.RUNE_FIREBASE,name);
+   const auth=b.getAuth(app);
+   await auth.authStateReady();
+   if(session)return null;
+   const user=auth.currentUser||(await b.signInAnonymously(auth)).user;
+   if(!user.isAnonymous)throw Error('guest');
+   return {d,ref:d.ref(d.getDatabase(app),'runeValeGuests/'+user.uid),tag:user.uid.slice(-8)};
+ }
+ async function guestReport(data){
+   if(session)return;
+   try{
+     const guest=await (anonymous??=guestSession());
+     if(!guest){anonymous=null;return}
+     if(session)return;
+     await guest.d.set(guest.ref,data);
+     return guest.tag;
+   }catch{anonymous=null;return null}
+ }
+ return {guestReport,valid,open,queue,logout,leaders,resolve,flush,pack,watch:fn=>notify=fn,remembered:()=>read(marker),get user(){return session},get status(){return status}};
 })();

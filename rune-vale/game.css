@@ -526,3 +526,10 @@ body:not(.playing) #scene[data-sky="3"]:before{content:"";position:absolute;inse
  #home header #wallet{flex-shrink:0;height:clamp(33px,10vw,41px);padding:0 1.5vw;gap:1vw;font-size:clamp(12px,3.55vw,16px)}
  #home header #wallet.longGold{font-size:3vw;padding:0 1vw}
 }
+
+.ownerActions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.ownerActions .big{font-size:clamp(14px,4vw,17px);min-height:44px}
+#subtract{background:linear-gradient(#9c4040,#581e2a);border:1px solid #ee9b87;color:#fff4ea}
+#refreshRoster{padding:10px 12px;color:#ffdd93;border:1px solid #967c53;border-radius:8px}
+#playerFilter button{font-size:clamp(12px,3.3vw,15px)}
+#roster summary{min-height:44px}

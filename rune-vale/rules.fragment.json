@@ -1,4 +1,29 @@
 {
+  "runeValeGuests": {
+    ".read": "auth != null && auth.uid === '3sZSFcDlVlcyr88nHqeJnvsbS4A3' && auth.token.firebase.sign_in_provider === 'password' && auth.token.auth_time * 1000 > now - 300000",
+    "$uid": {
+      ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'anonymous'",
+      ".validate": "newData.hasChildren(['gold','levels','cups','played','wins']) && newData.child('wins').val() <= newData.child('played').val()",
+      "gold": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
+      },
+      "levels": {
+        ".validate": "newData.isString() && newData.val().matches(/^[1-9]{3}1[1-9]{2}1[1-9]{4}111[1-9]{2}$/)"
+      },
+      "cups": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000000 && newData.val() % 1 === 0"
+      },
+      "played": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000000 && newData.val() % 1 === 0"
+      },
+      "wins": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000000 && newData.val() % 1 === 0"
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  },
   "runeValeTraining": {
     ".read": "auth != null && auth.uid === '3sZSFcDlVlcyr88nHqeJnvsbS4A3' && auth.token.firebase.sign_in_provider === 'password' && auth.token.auth_time * 1000 > now - 300000",
     "$uid": {
