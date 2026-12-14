@@ -15,17 +15,17 @@
 <link rel="preload" as="image" href="frostcourt.svg">
 <link rel="preload" as="image" href="posts.webp">
 <link rel="preload" as="image" href="band.webp">
-<link rel="stylesheet" href="game.css?v=7.1">
+<link rel="stylesheet" href="game.css?v=7.2">
 <script defer src="gestures.js?v=6.5"></script>
-<script defer src="battle.js?v=7.1"></script>
+<script defer src="battle.js?v=7.2"></script>
 <script defer src="batch.js?v=6.8"></script>
-<script defer src="view.js?v=7.1"></script>
+<script defer src="view.js?v=7.2"></script>
 <script defer src="audio.js?v=6.5"></script>
 <script defer src="config.js"></script>
 <script defer src="duel.js?v=6.7"></script>
 <script defer src="account.js?v=5"></script>
-<script defer src="events.js?v=7.1"></script>
-<script defer src="game.js?v=7.1"></script>
+<script defer src="events.js?v=7.2"></script>
+<script defer src="game.js?v=7.2"></script>
 </head>
 <body>
 <div id="gameRoot">
@@ -81,6 +81,7 @@
 <main id="home">
   <header>
     <button class="player" id="profile" aria-label="Статистика"><i id="portrait" class="art a12"></i><span><strong id="alias">Гость</strong><b><i class="cup"></i><em id="cups">0</em></b></span></button>
+    <button id="wallet" aria-label="Золото и прокачка"><i class="coin"></i><strong id="goldCount">150</strong> <span>↑</span></button>
     <nav><button id="account" class="square">Войти</button><button class="square audio" aria-label="Звук"></button><button class="square" id="help" aria-label="Как играть">?</button></nav>
   </header>
   <div class="brand">
@@ -128,7 +129,7 @@
     </button>
   </div>
   <section class="actions">
-    <div class="resources"><button id="wallet" aria-label="Золото и прокачка"><i class="coin"></i><strong id="goldCount">150</strong> <span>↑</span></button>
+    <div class="resources">
     <button id="sky" aria-label="Сменить фон">
       <svg viewBox="0 0 28 24" aria-hidden="true"><circle cx="19" cy="6" r="3" fill="currentColor" stroke="none"/><path d="M1 21L10 6L17 17L21 12L27 21Z"/></svg>
       <span id="skyName">Долина</span><svg aria-hidden="true"><use href="#back"/></svg>

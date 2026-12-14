@@ -159,16 +159,89 @@ function purse(){
   return wallet;
 }
 function balance(){
+  $('wallet').classList.toggle('longGold',purse().gold>=100000);
   $('goldCount').textContent=purse().gold.toLocaleString('ru-RU');
 }
+const ownerUid='weZtToUE1fRLBJ5CVMjBS9AmpdT2';
+const isOwner=()=>localPlayer()===ownerUid;
+const trainingPath='runeValeTraining';
+function trainingRef(u){
+  const {d,db}=u.api;
+  return d.ref(db,trainingPath+'/'+u.uid);
+}
+function encodeGold(u,rev){
+  const p=purse();
+  return {alias:u.saved.alias,levels:p.levels.join(''),gold:p.gold,rev};
+}
+function loadGold(data){
+  wallet={gold:data.gold,levels:Array.from(data.levels,Number)};
+  cacheGold();
+}
+function pendingKey(u){return 'glore.pending.1.'+u.uid}
+function persistQueue(u){
+  try{localStorage.setItem(pendingKey(u),JSON.stringify(u.changes))}catch{}
+}
+async function syncGold(u){
+  if(!u||u!==Vault.user||u.writing||!u.changes?.length||u.stale)return;
+  u.writing=true;
+  try{
+    while(u===Vault.user&&u.changes.length){
+      await u.api.d.set(trainingRef(u),u.changes[0]);
+      u.changes.shift();persistQueue(u);
+    }
+  }catch{
+    u.stale=true;
+    toast('Прокачка не синхронизирована. Открой профиль и сверь прогресс.');
+  }finally{u.writing=false}
+}
 function storeGold(){
+  const u=Vault.user;
+  cacheGold();
+  if(!u)return;
+  if(!u.trainingRev){toast('Сверь прогресс в профиле');return}
+  u.changes.push(encodeGold(u,++u.trainingRev));
+  persistQueue(u);syncGold(u);
+}
+async function openGold(importGuest){
+  const u=Vault.user;
+  if(u.writing)throw Error('pending');
+  const {d}=u.api,ref=trainingRef(u);
+  walletKey='';purse();
+  let remote=(await d.get(ref)).val();
+  if(Vault.user!==u)throw Error('session');
+  if(!remote){
+    if(importGuest)wallet={gold:importGuest.gold,levels:importGuest.levels.slice()};
+    remote=encodeGold(u,1);
+    await d.set(ref,remote);
+  }
+  if(Vault.user!==u)throw Error('session');
+  let pending=[];
+  try{pending=JSON.parse(localStorage.getItem(pendingKey(u)))||[]}catch{}
+  if(!Array.isArray(pending))pending=[];
+  const match=pending.find(p=>p.rev===remote.rev);
+  if(pending.length&&pending[0].rev<=remote.rev&&(!match||match.gold!==remote.gold||match.levels!==remote.levels)){
+    pending=[];toast('Загружена более новая прокачка с другого устройства');
+  }
+  u.changes=pending.filter(p=>p.rev>remote.rev);
+  const latest=u.changes.slice(-1)[0]||remote;
+  u.trainingRev=latest.rev;u.stale=false;
+  loadGold(latest);persistQueue(u);syncGold(u);
+}
+function upgrade(i){
+  const p=purse(),cost=prices[p.levels[i]-1];
+  if(!fighter(cards[i])||!cost||p.gold<cost)return false;
+  p.gold-=cost;p.levels[i]++;storeGold();Sound.sample('gem');
+  toast(cards[i].name+' · уровень '+p.levels[i]);
+  return true;
+}
+function cacheGold(){
   try{localStorage.setItem(walletKey,JSON.stringify(wallet))}
   catch{toast('Золото доступно только до закрытия страницы')}
   balance();
 }
 function pay(amount){
   if(!amount||battleOwner!==localPlayer())return '';
-  purse().gold+=amount;storeGold();
+  amount=Math.min(amount,99999999-purse().gold);purse().gold+=amount;storeGold();
   return '<div class="payout"><i class="coin"></i> +'+amount+' золота</div>';
 }
 function forge(back=close){
@@ -184,14 +257,11 @@ function forge(back=close){
     }).join('');
     const scroll=$('panel').scrollTop;
     modal('Прокачка','<div class="treasury"><i class="coin"></i> '+gold+' золота</div><p>+5% к базовому здоровью, урону и лечению за уровень. В дуэлях у всех 1-й уровень.</p>'+rows+
-      '<p>Победа приносит 40–80 золота, ничья — 25, поражение — 15. Волна Разлома — 15, волна с боссом — 45. Золото и уровни хранятся в этом браузере.</p>'+action('smithDone','Готово'),back);
+      '<p>Победа приносит 40–80 золота, ничья — 25, поражение — 15. Волна Разлома — 15, волна с боссом — 45. '+(owner?'Золото и уровни сохраняются в профиле.':'Гостевой баланс хранится в этом браузере.')+'</p>'+action('smithDone','Готово'),back);
     $('smithDone').onclick=back;
     for(const i of order)$('raise'+i).onclick=()=>{
       if(owner!==localPlayer())return close();
-      const p=purse(),cost=prices[p.levels[i]-1];
-      if(!cost||p.gold<cost)return;
-      p.gold-=cost;p.levels[i]++;storeGold();Sound.sample('gem');show();
-      toast(cards[i].name+' · уровень '+p.levels[i]);
+      if(upgrade(i))show();
     };
     $('panel').scrollTop=scroll;
   }
@@ -201,6 +271,7 @@ window.addEventListener('storage',e=>{
   if(e.key!==walletKey)return;
   walletKey='';balance();
   if(mode==='menu'&&$('smithDone'))forge();
+  if(mode==='menu'&&$('choice'))collection();
 });
 $('wallet').onclick=()=>forge();
 function updateTasks(){
@@ -318,22 +389,90 @@ function journey(){
     ranks.map(([name,score],i)=>'<div class="statline tier '+(i===n?'current':'')+'">'+icon('crest')+name+'<b>'+(i===n?'Твой ранг':i<n?'Открыто':score+' кубков')+'</b></div>').join('')+action('backTier','Готово'));
   $('backTier').onclick=close;
 }
+// Access to the collection and large grants also require a recent login in RTDB rules.
+let lockTimer;
+function adminLogin(){
+  if(!isOwner())return;
+  modal('Управление','<form id="ownerForm"><p>Подтверди пароль игры для доступа на 5 минут.</p><input type="password" id="adminPw" autocomplete="current-password" placeholder="Пароль игры" required><p id="adminNote" role="alert"></p>'+action('unlock','Открыть панель')+'</form>',profile);
+  const form=$('ownerForm'),u=Vault.user;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const {auth,b,d,db}=u.api;
+    const user=auth.currentUser;
+    if(!isOwner()||user?.uid!==ownerUid||$('unlock').disabled)return;
+    $('unlock').disabled=true;
+    const cred=b.EmailAuthProvider.credential(user.email,$('adminPw').value);
+    $('adminPw').value='';
+    try{
+      await b.reauthenticateWithCredential(user,cred);
+      await user.getIdToken(true);
+      const until=Date.now()+290000;
+      const snapshot=await d.get(d.ref(db,trainingPath));
+      if(form.isConnected&&u===Vault.user)adminPanel(u,snapshot.val()||{},until);
+    }catch{
+      if(form.isConnected){$('adminNote').textContent='Проверь пароль и подключение.';$('unlock').disabled=false}
+    }
+  };
+}
+function adminPanel(u,rows,until){
+  if(!isOwner()||Vault.user!==u||Date.now()>=until)return close();
+  const lock=()=>{clearTimeout(lockTimer);close()};
+  modal('Управление','<div class="treasury" id="funds"></div><form id="grantForm"><input type="number" inputmode="numeric" min="1" max="1000000" required placeholder="Сумма от 1 до 1 000 000">'+action('grant','Начислить себе')+'</form><p id="grantNote" role="status"></p><h3>Игроки · '+Object.keys(rows).length+'</h3><input id="findPlayer" placeholder="Поиск по нику"><div id="roster"></div><p>Показаны профили, которые синхронизировали прокачку. Данные на момент входа.</p>'+action('lockPanel','Закрыть панель','green'),lock);
+  const form=$('grantForm'),list=$('roster');
+  clearTimeout(lockTimer);lockTimer=setTimeout(()=>{if(form.isConnected)lock()},until-Date.now());
+  $('lockPanel').onclick=lock;
+  function show(){
+    $('funds').textContent='Мой баланс · '+purse().gold;
+    const query=$('findPlayer').value.toLowerCase().trim();
+    list.replaceChildren();
+    for(const row of Object.values(rows).filter(r=>r.alias.toLowerCase().includes(query)).sort((a,b)=>b.gold-a.gold)){
+      const item=document.createElement('details'),head=document.createElement('summary');
+      head.textContent=row.alias+' · '+row.gold+' золота';item.append(head);
+      cards.forEach((c,i)=>{
+        if(!fighter(c))return;
+        const line=document.createElement('div');line.className='statline';
+        line.textContent=c.name+' · '+row.levels[i]+' ур.';item.append(line);
+      });
+      list.append(item);
+    }
+    if(!list.children.length)list.textContent='Нет совпадений';
+  }
+  $('findPlayer').oninput=show;show();
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(!isOwner()||Vault.user!==u||Date.now()>=until)return lock();
+    const amount=form.querySelector('input').valueAsNumber;
+    if(!Number.isInteger(amount)||amount<1||amount>1000000||$('grant').disabled)return;
+    if(u.writing||u.changes?.length||!u.trainingRev){$('grantNote').textContent='Сначала сверь прогресс в профиле.';return}
+    const data=encodeGold(u,u.trainingRev+1);data.gold+=amount;
+    if(data.gold>99999999){$('grantNote').textContent='Лимит баланса — 99 999 999';return}
+    $('grant').disabled=true;$('lockPanel').disabled=true;$('close').disabled=true;modalClose=null;
+    try{
+      await u.api.d.set(trainingRef(u),data);
+      if(Vault.user!==u)return;
+      u.trainingRev=data.rev;loadGold(data);rows[u.uid]=data;
+      if(form.isConnected){show();form.reset();$('grantNote').textContent='Начислено +'+amount}
+    }catch{if(form.isConnected)$('grantNote').textContent='Сверь прогресс и заново открой панель.'}
+    finally{if(form.isConnected){$('grant').disabled=false;$('lockPanel').disabled=false;$('close').disabled=false;modalClose=lock}}
+  };
+}
 function profile(){
   const u=Vault.user;
   modal('Профиль','<div class="playerTitle">'+pic(Season.load(localPlayer()).face)+'<div><h3 id="nickname"></h3><span id="sync"></span></div></div>'+
     [['Кубки',prefs.cups],['Сыграно боёв',prefs.played],['Победы',prefs.wins],['Лучшая серия',prefs.best]].map(([k,v])=>'<div class="statline">'+k+'<b>'+v+'</b></div>').join('')+
-    (u?action('syncNow','Сверить прогресс','green')+action('logout','Выйти из аккаунта',''):
+    (u?(isOwner()?action('ownerAccess','Управление',''):'')+action('syncNow','Сверить прогресс','green')+action('logout','Выйти из аккаунта',''):
       '<p>Сейчас прогресс хранится на этом устройстве. Войди, чтобы играть на разных телефонах и попасть в рейтинг.</p>'+action('register','Регистрация')+action('login','Войти','green')));
   $('nickname').textContent=u?prefs.alias:'Гость';
   $('sync').textContent=u?Vault.status:'На устройстве';
   if(u){
 
+    if(isOwner())$('ownerAccess').onclick=adminLogin;
     $('logout').onclick=async()=>{
-      if(u.conflict||u.flight||Vault.status!=='Сохранено'){toast('Сначала синхронизируй прогресс');return}
+      if(u.writing||u.changes?.length||u.conflict||u.flight||Vault.status!=='Сохранено'){toast('Сначала синхронизируй прогресс');return}
       try{await Vault.logout();install(guest);toast('Открыт гостевой профиль')}catch{toast('Не удалось выйти')}
     };
     $('syncNow').onclick=async()=>{
-      if(u.flight){toast('Ждём подтверждения от сервера');return}
+      if(u.flight||u.writing){toast('Ждём подтверждения от сервера');return}
       if(u.conflict){conflict();return}
       if(Vault.status!=='Сохранено'){Vault.flush();return}
       await accountTask('resume');
@@ -391,10 +530,16 @@ async function accountTask(method,name,pass,initial){
     $('panel').querySelectorAll('input,button').forEach(el=>el.disabled=true);
   }else modal('Профиль','<p>Загружаем прогресс…</p>',null);
   try{
+    const transfer=initial&&$('import')?.checked?purse():null;
     const data=await Vault.open(method,name,pass,initial);
 
     if(data?.needsName){authForm('resume');return}
     if(!data){close();return}
+    try{await openGold(transfer)}
+    catch(e){
+      if(Vault.user&&!Vault.user.trainingRev)await Vault.logout();
+      throw e;
+    }
     install(data);
     if(Vault.user.conflict)conflict();
     else if(method!=='resume'||initial)toast('Прогресс сохранён');
@@ -448,8 +593,9 @@ function help(){
   $('got').onclick=close;
 }
 function collection(){
+  const owner=localPlayer();
   let selected=-1;
-  modal('Колода','<button id="forgeBtn"><i class="coin"></i> '+purse().gold+' · Прокачка бойцов ↑</button><div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
+  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="quick"><button id="forgeBtn"></button><div id="choice"></div></div><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
   $('forgeBtn').onclick=()=>forge(collection);
   $('done').onclick=close;
   // Only the active deck syncs to the profile. Stash it before switching.
@@ -475,6 +621,8 @@ function collection(){
     stash();save();refresh();Sound.sample('pick');
   };
   function refresh(){
+    $('forgeBtn').innerHTML='<i class="coin"></i> '+purse().gold+' · Все улучшения';
+    $('choice').innerHTML='';
     for(let i=0;i<3;i++)$('kit'+i).setAttribute('aria-pressed',String(i===kit.slot));
     let all=deck.concat([14,15,12,13,...Array.from({length:12},(_,i)=>i)].filter(i=>!deck.includes(i)));
     function grid(from,to){return '<div class="grid">'+all.slice(from,to).map((id,i)=>card(id,i+from,false,purse().levels)).join('')+'</div>'}
@@ -489,15 +637,29 @@ function collection(){
         selected=-1;stash();save();refresh();Sound.sample('gem',.64);return;
       }
       selected=i;Sound.sample(cards[all[i]].sound||'in'+all[i],.8);
+      describe(i,el);
+    });
+    function describe(i,el){
       $('book').querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b===el));
       let c=cards[all[i]];
+      $('choice').innerHTML='';
+      if(fighter(c)){
+        const id=all[i],p=purse(),n=p.levels[id],cost=prices[n-1];
+        const stat=v=>Vale.scaled(v,n)+(cost?' → '+Vale.scaled(v,n+1):'');
+        $('choice').innerHTML='<div class="quickRow"><div><b>'+c.name+' · '+n+' ур.</b><small>ОЗ '+stat(c.hp)+' · Урон '+stat(c.damage)+(c.heal?'<br>Лечение '+stat(c.heal):'')+'</small></div><button id="trainCard" '+(!cost||p.gold<cost?'disabled':'')+'>'+(cost?'Улучшить<br><i class="coin"></i> '+cost:'Макс.')+'</button></div>';
+        $('trainCard').onclick=()=>{
+          if(owner!==localPlayer())return close();
+          if(!upgrade(id))return;
+          refresh();describe(i,$('book').querySelectorAll('button')[i]);
+        };
+      }
       if(fighter(c)){
         const n=purse().levels[all[i]],scale=v=>Vale.scaled(v,n);
         c={...c,name:c.name+' · '+n+' ур.',hp:scale(c.hp),damage:scale(c.damage),
           desc:c.heal?c.desc.replace('72',scale(c.heal)):c.shock?c.desc.replace('54',Math.round(scale(c.damage)*c.ratio)):c.desc};
       }
       $('detail').innerHTML='<h3>'+c.name+' · '+(c.spell?'Заклинание':(c.building?'Здание · ':'')+c.hp+' ОЗ'+(c.n>1?' × '+c.n:''))+(c.damage?' · Урон '+c.damage:'')+'</h3><p>'+((c.shock||c.splash||c.sweep)?'<b>По площади · радиус '+(c.shock||c.splash||c.sweep)+'</b><br>':'')+c.desc+'</p><p><b>Коснись '+(i<8?'другой карты':'карты в боевой колоде')+' для замены.</b></p>';
-    });
+    }
   }
   refresh();
 }
@@ -641,7 +803,7 @@ async function link(code,target=null,accepting=false){
           $('retract').onclick=()=>{cancelRoom();contacts()};
           return;
         }
-        let url=location.origin+location.pathname+'?v=7.1#'+key;
+        let url=location.origin+location.pathname+'?v=7.2#'+key;
         modal('Ждём друга','<p>Отправь другу ссылку или этот код. Когда он войдёт, бой начнётся автоматически.</p><div id="code">'+key+'</div>'+
           action('share','Пригласить друга')+action('copy','Скопировать ссылку','green')+'<p>Оставь окно открытым. Код действует 15 минут.</p>',cancelRoom);
         const copy=async()=>{try{await navigator.clipboard.writeText(url);toast('Ссылка скопирована')}catch{toast('Передай другу код над кнопкой')}};

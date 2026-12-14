@@ -1,4 +1,27 @@
 {
+  "runeValeTraining": {
+    ".read": "auth != null && auth.uid === 'weZtToUE1fRLBJ5CVMjBS9AmpdT2' && auth.token.firebase.sign_in_provider === 'password' && auth.token.auth_time * 1000 > now - 300000",
+    "$uid": {
+      ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+      ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && newData.exists()",
+      ".validate": "newData.hasChildren(['alias','levels','gold','rev']) && newData.child('alias').val() === root.child('runeValeRanks').child($uid).child('alias').val() && ((!data.exists() && newData.child('rev').val() === 1 && newData.child('gold').val() <= 1000000) || (data.exists() && newData.child('rev').val() === data.child('rev').val() + 1 && (newData.child('gold').val() <= data.child('gold').val() + 80 || (auth != null && auth.uid === 'weZtToUE1fRLBJ5CVMjBS9AmpdT2' && auth.token.firebase.sign_in_provider === 'password' && auth.token.auth_time * 1000 > now - 300000))))",
+      "alias": {
+        ".validate": "newData.isString()"
+      },
+      "levels": {
+        ".validate": "newData.isString() && newData.val().matches(/^[1-9]{3}1[1-9]{2}1[1-9]{4}111[1-9]{2}$/)"
+      },
+      "gold": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
+      },
+      "rev": {
+        ".validate": "newData.isNumber()"
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  },
   "runeVale": {
     "$code": {
       ".read": "auth != null && (auth.uid === data.child('a/uid').val() || auth.uid === data.child('b/uid').val())",

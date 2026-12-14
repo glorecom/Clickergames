@@ -68,7 +68,7 @@ nodes.close.onclick();nodes.fight.onclick();
 assert.equal(world.event,'');assert(!nodes.opponent.innerHTML.includes('Поход'));
 console.log('Home, campaign and normal match navigation OK.');
 
-for(const id of ['defend','relic0','relic1','relic2','restartRift','forgeBtn','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
+for(const id of ['defend','relic0','relic1','relic2','restartRift','choice','forgeBtn','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
 nodes.book.querySelectorAll=()=>[];
 nodes.deckBtn.onclick();nodes.kit1.onclick();
 assert(nodes.book.innerHTML.includes('Вышка'));
@@ -116,3 +116,18 @@ nodes.rift.onclick();nodes.defend.onclick();
 assert(world.training[0]>=2);
 world.winner=0;cycle(9,[160]);assert.equal(gold(),after+15);
 console.log('Gold payouts, purchase, deployed HP and insufficient gold OK');
+nodes.exit.onclick();
+const tiles=Array.from({length:16},node);
+nodes.book.querySelectorAll=()=>tiles;nodes.trainCard=node();
+nodes.deckBtn.onclick();
+tiles[1].onclick();
+assert.match(nodes.choice.innerHTML,/Голем/);
+assert.match(nodes.choice.innerHTML,/1190 → 1250/);
+const beforeGold=gold();
+if(beforeGold>=50){
+ nodes.trainCard.onclick();
+ assert.equal(gold(),beforeGold-50);
+ assert.match(nodes.choice.innerHTML,/Голем · 2 ур/);
+}
+tiles[1].onclick();assert.equal(nodes.choice.innerHTML,'');
+console.log('Quick upgrade and selection OK');
