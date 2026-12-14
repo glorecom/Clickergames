@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; style-src 'unsafe-inline'; frame-src https://clicker-8ad8b.firebaseapp.com; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Glorecom · Смена пароля</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e8eef9;background:radial-gradient(ellipse at 50% 0,#223751,#080f1c 70%);font:16px/1.48 system-ui,sans-serif;min-height:100vh;padding: max(30px,env(safe-area-inset-top)) 16px 48px}main{max-width:435px;margin:4vh auto}header{font-weight:750;color:#ffd782;letter-spacing:3px;font-size:13px;margin:0 6px 18px}section,details{padding:21px;background:#111c2c;border:1px solid #35465e;border-radius:20px;box-shadow:0 9px 24px #04091633;margin:14px 0}h1{font-size:26px;margin:0 0 6px;line-height:1.2}p,li{color:#c1cee2;font-size:15px}label{font-size:14px}input,button,textarea{width:100%;padding:13px;border-radius:11px;font:inherit}input,textarea{margin:6px 0 14px;background:#080f1c;color:white;border:1px solid #647c96}button{background:linear-gradient(#ffe8ac,#e9ac52);color:#251808;border:0;font-weight:750;cursor:pointer}button:disabled{opacity:.55}summary,a{cursor:pointer;color:#ffdc94}summary{font-weight:650}ol{padding-left:22px}li{margin:10px 0}textarea{font:12px/1.4 monospace;height:145px}#msg{color:#ffdc94}#msg:empty{display:none}footer{padding:0 6px;font-size:14px;color:#a8bdd9}
+</style>
+<main>
+<header>RUN THE GLORE</header>
+<section>
+<h1>Смена пароля</h1>
+<p>Игровой профиль <b>glorecom</b></p>
+<p id="status" role="status">Проверяем вход в игру…</p>
+<form id="change" hidden autocomplete="off">
+<label>Новый пароль<input id="first" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="От 12 символов"></label>
+<label>Повтори пароль<input id="second" type="password" autocomplete="new-password" required></label>
+<button id="save">Сменить пароль</button>
+</form>
+<p id="msg" role="alert"></p>
+<a id="back" href="../rune-vale/" hidden>Открыть игру</a>
+</section>
+<details id="help">
+<summary>Восстановление для владельца проекта</summary>
+<p>Если Firebase требует повторный вход, пароль можно задать через Google Cloud Shell с правами владельца проекта clicker-8ad8b. Текущий пароль игры для этого не нужен.</p>
+<ol>
+<li>Скопируй команду ниже. Она проверит ID профиля glorecom и запросит новый пароль дважды.</li>
+<li>Открой <a target="_blank" rel="noopener noreferrer" href="https://shell.cloud.google.com/?project=clicker-8ad8b">Google Cloud Shell</a> под аккаунтом владельца Firebase.</li>
+<li>Вставь команду в терминал, нажми Enter и подтверди доступ Google, если появится запрос.</li>
+<li>Вводи пароль только при появлении запроса «Новый пароль». Символы при вводе скрыты. После подтверждения сохрани пароль в менеджере паролей.</li>
+</ol>
+<textarea readonly id="cmd" aria-label="Команда для Google Cloud Shell" spellcheck="false">(
+set -e
+if ! python3 -c 'from google.auth.transport.requests import AuthorizedSession' 2>/dev/null; then
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  python3 -m venv "$work"
+  "$work/bin/python" -m pip install -q google-auth requests
+  export PATH="$work/bin:$PATH"
+fi
+python3 - &lt;&lt;'GLORE_END'
+import getpass, warnings
+import google.auth
+from google.auth.transport.requests import AuthorizedSession
+warnings.simplefilter('error', getpass.GetPassWarning)
+uid = 'weZtToUE1fRLBJ5CVMjBS9AmpdT2'
+url = 'https://identitytoolkit.googleapis.com/v1/projects/clicker-8ad8b/accounts:'
+def change():
+    credentials, _ = google.auth.default(scopes=['https://www.googleapis.com/auth/cloud-platform'])
+    with AuthorizedSession(credentials) as session:
+        result = session.post(url+'lookup', json={'localId':[uid]}, timeout=20, allow_redirects=False)
+        if result.status_code != 200:
+            return 'Проверь права доступа к Firebase.'
+        users = result.json().get('users', [])
+        if len(users) != 1 or users[0].get('localId') != uid or users[0].get('email') != 'rv-676c6f7265636f6d@rune-vale.invalid':
+            return 'Профиль не совпадает. Изменений нет.'
+        password = getpass.getpass('Новый пароль glorecom (12–128 символов): ')
+        if not 12 &lt;= len(password) &lt;= 128 or password != getpass.getpass('Повтори пароль: '):
+            return 'Проверь длину и совпадение паролей. Изменений нет.'
+        result = session.post(url+'update', json={'localId':uid,'password':password}, timeout=20, allow_redirects=False)
+        if result.status_code == 200 and result.json().get('localId') == uid:
+            return 'Пароль glorecom изменён.'
+        return 'Firebase не подтвердил смену. Проверь права и требования к паролю.'
+try:
+    print(change())
+except (Exception, KeyboardInterrupt):
+    print('Смена не подтверждена. Проверь вход в игру.')
+GLORE_END
+)</textarea>
+<button id="copy">Скопировать команду</button>
+</details>
+<footer>Не отправляй пароль в чат. Изменение пароля может потребовать повторного входа на других устройствах.</footer>
+</main>
+<script src="../rune-vale/config.js"></script>
+<script type="module" src="account.mjs"></script>
+</html>
