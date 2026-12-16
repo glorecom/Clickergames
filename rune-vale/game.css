@@ -533,3 +533,8 @@ body:not(.playing) #scene[data-sky="3"]:before{content:"";position:absolute;inse
 #refreshRoster{padding:10px 12px;color:#ffdd93;border:1px solid #967c53;border-radius:8px}
 #playerFilter button{font-size:clamp(12px,3.3vw,15px)}
 #roster summary{min-height:44px}
+.playerGold{border-block:1px solid #856847;padding-bottom:8px;margin:6px 0}
+#panel .playerGold input{font-size:16px;letter-spacing:normal;text-transform:none}
+.playerGold .debit{background:linear-gradient(#9c4040,#581e2a);border:1px solid #ee9b87;color:#fff4ea}
+.playerGold p{color:#ffe0a6;margin:6px 0}
+.playerGold p:empty{display:none}

@@ -61,6 +61,7 @@ const Vault=(()=>{
      remote={...first,rev:1};
    }
    if(auth.currentUser?.uid!==uid)throw Error('session');
+   session?.stopGold?.();
    const s=session={uid,api,rev:remote.rev,saved:pack(remote),data:pack(remote)};
    if(pending&&!equal(pending.data,remote)){
      s.data=pending.data;
@@ -109,7 +110,7 @@ const Vault=(()=>{
  async function logout(){
    if(session?.flight)throw Error('sync');
    const {auth,b}=await connect();
-   await b.signOut(auth);session=null;write(marker,null);message('');
+   await b.signOut(auth);session?.stopGold?.();session=null;write(marker,null);message('');
  }
  async function leaders(cursor){
    const {db,d}=await connect();
@@ -135,17 +136,36 @@ const Vault=(()=>{
    if(session)return null;
    const user=auth.currentUser||(await b.signInAnonymously(auth)).user;
    if(!user.isAnonymous)throw Error('guest');
-   return {d,ref:d.ref(d.getDatabase(app),'runeValeGuests/'+user.uid),tag:user.uid.slice(-8)};
+   return {d,uid:user.uid,ref:d.ref(d.getDatabase(app),'runeValeGuests/'+user.uid),tag:user.uid.slice(-8)};
  }
- async function guestReport(data){
+ async function guestReport(snapshot,apply){
    if(session)return;
    try{
      const guest=await (anonymous??=guestSession());
      if(!guest){anonymous=null;return}
      if(session)return;
-     await guest.d.set(guest.ref,data);
+     const {d,ref,uid}=guest;
+     if(!guest.ready){
+       guest.ready=new Promise((resolve,reject)=>{
+         guest.stop=d.onValue(ref,s=>{
+           guest.offset=s.val()?.offset??null;
+           if(!session)apply(uid,guest.offset);
+           resolve();
+         },reject);
+       });
+     }
+     await guest.ready;
+     if(session)return;
+     apply(uid,guest.offset);
+     const data=snapshot();
+     if(guest.offset!==null)data.offset=guest.offset;
+     await d.set(ref,data);
      return guest.tag;
-   }catch{anonymous=null;return null}
+   }catch{
+     const previous=anonymous;anonymous=null;
+     previous?.then(g=>g?.stop?.(),()=>{});
+     return null;
+   }
  }
  return {guestReport,valid,open,queue,logout,leaders,resolve,flush,pack,watch:fn=>notify=fn,remembered:()=>read(marker),get user(){return session},get status(){return status}};
 })();

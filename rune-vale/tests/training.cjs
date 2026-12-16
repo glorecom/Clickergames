@@ -5,9 +5,9 @@ const rules=JSON.parse(read('rules.fragment.json')).runeValeTraining;
 const code=read('game.js'),memory=new Map(),Vault={user:null};
 const Vale=require('../battle.js');
 const fake={classList:{toggle(){}}};
-const env={Vault,Vale,cards:Vale.cards,$:()=>fake,toast(){},Sound:{sample(){}},localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)}};
+const env={Vault,Vale,cards:Vale.cards,$:id=>['choice','smithDone'].includes(id)?null:fake,toast(){},Sound:{sample(){}},localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)}};
 const game=vm.runInNewContext(code.slice(code.indexOf('const localPlayer='),code.indexOf('function forge('))+
-  '\n;({upgrade,purse,openGold,isOwner,ownerUid,pay,encodeGold})',env);
+  '\n;({upgrade,purse,openGold,isOwner,ownerUid,pay,encodeGold,applyGuestBalance})',env);
 const admin=game.ownerUid;
 const auth=(uid,age=0)=>({uid,token:{firebase:{sign_in_provider:'password'},auth_time:1000-age}});
 const evaluate=(rule,values)=>vm.runInNewContext(rule,{now:1000000,...values});
@@ -17,7 +17,8 @@ function allows(uid,who,next,prev){
   const values={$uid:uid,auth:who,data:wrap(prev),newData:wrap(next),root:{child:()=>({child:()=>wrap({alias:uid})})}};
   return evaluate(rules.$uid['.write'],values)&&evaluate(rules.$uid['.validate'],values);
 }
-const d={ref:(_,key)=>key.split('/')[1],get:async k=>wrap(accounts.get(k)),set:async(k,next)=>{
+let listener;
+const d={onValue:(ref,cb)=>{listener=cb},ref:(_,key)=>key.split('/')[1],get:async k=>wrap(accounts.get(k)),set:async(k,next)=>{
  assert(allows(k,auth(Vault.user.uid),next,accounts.get(k)));
  const pattern=rules.$uid.levels['.validate'].split('/')[1];assert(new RegExp(pattern).test(next.levels));
  accounts.set(k,next);
@@ -40,11 +41,23 @@ async function login(uid){
  assert(!allows('b',auth(admin),{...prev,rev:2},prev));
  assert(!allows('b',auth('b'),{...prev,rev:2,gold:10000},prev));
  assert(!allows('b',auth('b'),prev,prev));
+ const plus={...prev,rev:2,gold:prev.gold+50};
+ assert(allows('b',auth(admin),plus,prev));
+ assert(!allows('b',auth(admin,301),plus,prev));
+ assert(!allows('b',auth(admin),{...plus,levels:'999'},prev));
+ assert(!allows('b',auth(admin),{...plus,rev:1},prev));
+ assert(!allows('b',auth(admin),{...plus,gold:prev.gold+1000001},prev));
+ listener(wrap(plus));assert.equal(game.purse().gold,plus.gold);
+ listener(wrap(prev));assert.equal(game.purse().gold,plus.gold);
  await login(admin);assert(game.isOwner());
  const grant={...game.encodeGold(Vault.user,2),gold:10150};
  assert(!allows(admin,auth(admin,301),grant,accounts.get(admin)));
  await d.set(admin,grant);
  memory.clear();await login(admin);assert.equal(game.purse().gold,10150);
  await login('a');assert.equal(game.purse().levels[0],4);assert(!game.isOwner());
+ Vault.user=null;
+ game.applyGuestBalance('tag',50);assert.equal(game.purse().gold,200);
+ game.applyGuestBalance('tag',50);assert.equal(game.purse().gold,200);
+ game.applyGuestBalance('tag',-30);assert.equal(game.purse().gold,120);
  console.log('Training: migration, switching profiles, storage, revision, owner read/grant & expiry OK');
 })().catch(e=>{console.error(e);process.exitCode=1});
