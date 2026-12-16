@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run the Glore · Проверка отрисовки</title>
+<style>body{background:#121c2c;color:white;font:16px system-ui;margin:0;text-align:center}iframe{display:block;margin:auto;border:0;width:min(100%,390px);height:min(75dvh,780px)}button{margin:4px;padding:8px}output{display:block;white-space:pre-line}</style>
+<iframe title="Игра" src="../?v=7.5"></iframe>
+<button disabled>Сравнить слои в бою</button>
+<output>Загрузка…</output>
+<script>
+const frame=document.querySelector('iframe'),btn=document.querySelector('button'),out=document.querySelector('output');
+frame.onload=()=>{
+ const page=frame.contentDocument,style=page.createElement('style');
+ page.head.append(style);
+ const all=[
+ ['Обычный',''],
+ ['Без анимаций','*{animation:none!important;transition:none!important}'],
+ ['Без рук и панели','#strip,#tray{visibility:hidden!important}'],
+ ['Без декора','#field,#scene,#frame{background:none!important;box-shadow:none!important}'],
+ ['Без арены','#field{visibility:hidden!important}'],
+ ['Без всей сцены','#gameRoot{display:none!important}'],
+ ['Повтор','']
+ ];
+ btn.disabled=false;
+ out.textContent='Нажми «В бой», затем запусти сравнение.';
+ btn.onclick=async()=>{
+   if(page.getElementById('battle').hidden)return;
+   btn.disabled=true;out.textContent='';
+   try{
+     for(const [label,css] of all){
+       style.textContent=css;
+       let n=0,steps=0,then=performance.now();
+       const timer=setInterval(()=>steps++,50);
+       await new Promise(resolve=>requestAnimationFrame(function tick(t){
+         n++;
+         if(t-then>2600)resolve();else requestAnimationFrame(tick);
+       }));
+       clearInterval(timer);
+       const elapsed=performance.now()-then;
+       out.textContent+=label+' · '+Math.round(n*1000/elapsed)+' FPS · таймер '+Math.round(steps*1000/elapsed)+' Гц\n';
+     }
+   }finally{style.textContent='';btn.disabled=false}
+ };
+};
+</script>
