@@ -32,12 +32,12 @@ setImmediate(()=>{
   let max=0;
   for(let i=0;i<350;i++){
     if(i%12===0)for(let s of [0,1]){
-      const id=[4,4,0,8,2,4,6,11,4,3,2,4,13,12,10,9,7,5,14,15][i/12%20|0];
+      const id=[4,4,0,8,2,4,6,11,4,3,2,4,13,12,10,9,7,5,14,15,16,17,18,19][i/12%24|0];
       const p=g.players[s];p.energy=10000;p.cards=[id,...Vale.START.filter(v=>v!==id)].slice(0,8);
       Vale.play(g,s,id,104,[3,6,11].includes(id)?(s?285:215):(s?194:306));
     }
     Vale.step(g);
-    arena.draw(g,0,i%16,{x:160,y:350},i*50,.5,true,i>150);
+    arena.draw(g,0,i%20,{x:160,y:350},i*50,.5,true,i>150);
     assert(!gpu.hidden);assert.equal(draws,i+1);max=Math.max(quads,max);
   }
   assert.equal(uploads,1);assert(max>80);

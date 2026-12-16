@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const {cards,bots,TIME,HZ}=Vale;
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 const hues=['#46845c','#8c6955','#3653a1','#b04922','#666987','#996442','#2580ad','#258f8d','#376ab3','#739742','#675596','#b77931','#4569a2','#9d3e35','#6f7257','#845ba2'];
-const pic=id=>'<i class="art" style="--hue:'+hues[id]+';--x:'+(id%4)*100/3+'%;--y:'+Math.floor(id/4)*100/3+'%"></i>';
+const pic=id=>id>=16?'<i class="art recruit recruit'+id+'" style="--pos:'+((id-16)*100/3)+'%"></i>':'<i class="art" style="--hue:'+hues[id]+';--x:'+(id%4)*100/3+'%;--y:'+Math.floor(id/4)*100/3+'%"></i>';
 function card(id,slot,viewOnly=false,levels=g?.training){
   let c=cards[id],tag=viewOnly?'div':'button';
   const face=c.building?'<i class="art outpost post'+id+'"></i>':pic(c.portrait??id);
@@ -174,7 +174,7 @@ function encodeGold(u,rev){
   return {alias:u.saved.alias,levels:p.levels.join(''),gold:p.gold,rev};
 }
 function loadGold(data){
-  wallet={gold:data.gold,levels:Array.from(data.levels,Number)};
+  wallet={gold:data.gold,levels:cards.map((c,i)=>Number(data.levels[i])||1)};
   cacheGold();
 }
 function pendingKey(u){return 'glore.pending.1.'+u.uid}
@@ -510,7 +510,7 @@ function adminPanel(u,[ranks,rows,guests],until){
       line(row.guest?'Гостевой профиль':'Зарегистрирован');
       if(row.played!=null)line('Кубки '+row.cups+' · Бои '+row.played+' · Победы '+row.wins);
       if(row.uid!==u.uid&&row.gold!=null)playerControls(item,row);
-      if(row.levels)cards.forEach((c,i)=>{if(fighter(c))line(c.name+' · '+row.levels[i]+' ур.')});
+      if(row.levels)cards.forEach((c,i)=>{if(fighter(c))line(c.name+' · '+(row.levels[i]||1)+' ур.')});
       else line('Уровни пока не синхронизированы');
       list.append(item);
     }
@@ -745,7 +745,8 @@ function help(){
 function collection(){
   const owner=localPlayer();
   let selected=-1;
-  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="quick"><button id="forgeBtn"></button><div id="choice"></div></div><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
+  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="quick"><button id="forgeBtn"></button><div id="choice"></div></div><button id="trial" class="trial"><span class="faces">'+Vale.recruits.map(pic).join('')+'</span><span>Испытать четвёрку<small>Бой с ботом · колода сохранится</small></span>'+icon('back')+'</button><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
+  $('trial').onclick=()=>start(null,0,'trial');
   $('forgeBtn').onclick=()=>forge(collection);
   $('done').onclick=close;
   // Only the active deck syncs to the profile. Stash it before switching.
@@ -774,12 +775,12 @@ function collection(){
     $('forgeBtn').innerHTML='<i class="coin"></i> '+purse().gold+' · Все улучшения';
     $('choice').innerHTML='';
     for(let i=0;i<3;i++)$('kit'+i).setAttribute('aria-pressed',String(i===kit.slot));
-    let all=deck.concat([14,15,12,13,...Array.from({length:12},(_,i)=>i)].filter(i=>!deck.includes(i)));
+    let all=deck.concat([...Vale.recruits,14,15,12,13,...Array.from({length:12},(_,i)=>i)].filter(i=>!deck.includes(i)));
     function grid(from,to){return '<div class="grid">'+all.slice(from,to).map((id,i)=>card(id,i+from,false,purse().levels)).join('')+'</div>'}
     let avg=deck.reduce((a,i)=>a+cards[i].cost,0)/8;
     $('book').innerHTML='<div class="deckHead"><b>В бою · 8/8</b><span>В среднем '+avg.toFixed(1).replace('.',',')+' маны</span></div>'+grid(0,8)+
       '<div class="deckHead"><b>В запасе</b><span>'+ (cards.length-8) +' карт</span></div>'+grid(8,all.length);
-    $('detail').innerHTML='<h3>Урон по площади</h3><p>Маг, Дракон, Валькирия, Голем и Рыцарь задевают несколько врагов. Для замены выбери бойца и коснись карты в колоде.</p>';
+    $('detail').innerHTML='<h3>Четыре новых бойца</h3><p>Паладин блокирует удар, Жнец лечится в бою, Криомант замораживает врага, Шаман бьёт по цепочке. Для замены выбери бойца и коснись карты в колоде.</p>';
     $('book').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{
       if(selected===i){selected=-1;refresh();return}
       if(selected>=0&&(i<8||selected<8)){
@@ -797,6 +798,7 @@ function collection(){
         const id=all[i],p=purse(),n=p.levels[id],cost=prices[n-1];
         const stat=v=>Vale.scaled(v,n)+(cost?' → '+Vale.scaled(v,n+1):'');
         $('choice').innerHTML='<div class="quickRow"><div><b>'+c.name+' · '+n+' ур.</b><small>ОЗ '+stat(c.hp)+' · Урон '+stat(c.damage)+(c.heal?'<br>Лечение '+stat(c.heal):'')+'</small></div><button id="trainCard" '+(!cost||p.gold<cost?'disabled':'')+'>'+(cost?'Улучшить<br><i class="coin"></i> '+cost:'Макс.')+'</button></div>';
+        if(Vale.recruits.includes(id))$('choice').innerHTML+='<div class="talent">'+c.desc+'</div>';
         $('trainCard').onclick=()=>{
           if(owner!==localPlayer())return close();
           if(!upgrade(id))return;
@@ -1055,7 +1057,7 @@ function start(room=null,s=0,event='',journey=null,wave=null){
   trip=journey;
   battleLevel=trip?.stage??prefs.level;
   cancelAnimationFrame(frameId);close();net=room;side=s;
-  g=room?room.engine.at(0):event==='rift'?(wave||Vale.siege(deck)):Vale.create(deck,bots[battleLevel].deck,event);
+  g=room?room.engine.at(0):event==='rift'?(wave||Vale.siege(deck)):Vale.create(event==='trial'?Vale.trial:deck,Vale.opponent(battleLevel),event);
   if(!room)g.training=purse().levels.slice();
   battleOwner=localPlayer();
   $('bossHp').hidden=true;
@@ -1065,7 +1067,7 @@ function start(room=null,s=0,event='',journey=null,wave=null){
   worstRate=Infinity;longest=peakUnits=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
   const rival=g.raid?{name:'Волна '+g.raid.wave,rank:g.raid.boss?'Босс':g.raid.name,pic:cards[g.raid.plan[0].id].portrait??g.raid.plan[0].id}:room?duelRival(room.peer):bots[battleLevel];
-  const eventName=trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
+  const eventName=event==='trial'?'Четвёрка':trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
   $('opponent').innerHTML=pic(rival.pic)+'<span><b class="'+(rival.name.length>9?'longNick':'')+'">'+rival.name+'</b><small>'+(eventName||rival.rank)+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
   $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');

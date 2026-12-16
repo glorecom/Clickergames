@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="256" viewBox="0 0 512 128" stroke="#181932" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+ <linearGradient id="gold" x2=".28" y2="1"><stop stop-color="#fff5a8"/><stop offset=".45" stop-color="#ffbf3e"/><stop offset="1" stop-color="#a34916"/></linearGradient>
+ <linearGradient id="steel" x2=".7" y2="1"><stop stop-color="white"/><stop offset=".44" stop-color="#d0e7fc"/><stop offset=".46" stop-color="#7487a9"/><stop offset="1" stop-color="#394468"/></linearGradient>
+ <linearGradient id="violet" x2=".2" y2="1"><stop stop-color="#be7df6"/><stop offset=".44" stop-color="#662ca4"/><stop offset="1" stop-color="#281438"/></linearGradient>
+ <linearGradient id="ice" x2=".65" y2="1"><stop stop-color="#f8ffff"/><stop offset=".32" stop-color="#84faff"/><stop offset=".54" stop-color="#14cce9"/><stop offset="1" stop-color="#2c46bd"/></linearGradient>
+ <linearGradient id="fur" x2=".2" y2="1"><stop stop-color="#fff4cc"/><stop offset=".38" stop-color="#eba946"/><stop offset="1" stop-color="#93341e"/></linearGradient>
+ <linearGradient id="pine" x2=".3" y2="1"><stop stop-color="#4be7c9"/><stop offset="1" stop-color="#03444e"/></linearGradient>
+ <g id="boots"><path d="M43 90L38 116L39 122H60L62 97M70 97L74 122H96L94 114L86 109L85 90" fill="#402734"/><path d="M39 109L60 112L63 97H40ZM70 97L73 111L89 108L86 95Z" fill="#91543b"/></g>
+ <path id="eyes" d="M51 40L62 43V48L53 47ZM72 43L82 40L80 47L72 48Z" stroke="none"/>
+ <path id="hand" d="M21 68L32 65L40 72L37 84L27 87L18 81Z" fill="#764234"/>
+</defs>
+<!-- Sun guard -->
+<use xlink:href="#boots"/>
+<path fill="#a1272b" d="M41 54L16 107L37 104L54 81L90 106L109 110L92 55Z"/>
+<path fill="url(#steel)" d="M40 50H87L92 95L65 107L36 95Z"/>
+<path fill="url(#gold)" d="M33 53L64 68L93 51L85 68L63 84L39 69ZM39 88H90V97H38Z"/>
+<path fill="url(#gold)" d="M40 47Q19 46 16 66L41 71L51 53ZM83 45Q107 44 108 66L88 72L79 52Z"/>
+<path fill="#a92a27" d="M62 22Q48 5 31 16Q40 0 61 4L76 9L72 26Z"/>
+<path fill="url(#steel)" d="M39 31Q39 13 65 12Q91 12 92 32L89 52L68 62L42 52Z"/>
+<path fill="#191f38" d="M40 32L67 37L92 32L88 46L67 50L44 46Z"/>
+<path fill="url(#gold)" d="M48 33L67 30L86 33L72 38L70 60L64 60L61 38ZM60 13L69 9L76 13L69 30L61 30Z"/>
+<path stroke="#fffacc" d="M49 40L57 42M77 42L85 40"/>
+<path stroke="#63371c" stroke-width="7" d="M25 42V97"/>
+<path fill="url(#steel)" d="M6 22L37 18L41 43L9 48Z"/>
+<path fill="url(#gold)" d="M16 20L27 19L31 45L20 47Z"/>
+<use xlink:href="#hand"/>
+<path fill="url(#gold)" d="M68 64L95 52L119 62L115 90L96 110L74 98Z"/>
+<path fill="#12558a" d="M76 68L95 59L112 66L109 86L95 100L81 93Z"/>
+<path fill="#ffdb59" stroke="none" d="M94 61L101 75L110 77L100 82L95 98L90 83L79 78L88 74Z"/>
+<path fill="#fff5cc" stroke="none" d="M94 62V79L79 78L88 74Z"/>
+<!-- Reaper -->
+<g transform="translate(128)">
+<use xlink:href="#boots"/>
+<path fill="#2c183d" d="M47 48L19 110L46 95L56 105L67 96L99 111L89 51Z"/>
+<path fill="url(#violet)" d="M49 50H82L91 94L67 107L39 94Z"/>
+<path fill="#1e1c39" d="M46 66L87 85L85 94L42 74ZM85 62L40 84V95L89 72Z"/>
+<path fill="url(#steel)" d="M42 54L26 47L23 61L34 71L47 67ZM82 52L98 43L101 60L87 69Z"/>
+<path fill="url(#violet)" d="M34 43L43 25L75 11L93 28L96 53L81 65L46 59Z"/>
+<path fill="#150e24" d="M44 47L65 27L86 35L89 52L69 61L45 56Z"/>
+<path fill="#af6cfb" stroke="none" d="M44 47L51 29L75 16L64 27Z"/>
+<use xlink:href="#eyes" fill="#f885ff"/>
+<path fill="#ac2053" d="M38 52L65 57L95 51L87 66L64 72L47 64L14 76L22 64Z"/>
+<path d="M27 109L104 21" stroke="#24132e" stroke-width="9"/><path d="M27 109L104 21" stroke="#925239" stroke-width="5"/>
+<path fill="url(#steel)" d="M64 9Q105 1 116 27L106 39L94 27L102 24Q86 11 64 9Z"/>
+<path fill="url(#violet)" d="M111 24Q136 67 91 103Q114 72 102 40Z"/>
+<path d="M110 32Q125 67 98 95" stroke="#f0caff" fill="none"/>
+<use xlink:href="#hand" x="14" y="6"/><use xlink:href="#hand" x="48" y="-13"/>
+</g>
+<!-- Winter mage -->
+<g transform="translate(256)">
+<use xlink:href="#boots"/>
+<path fill="#183080" d="M42 56L26 104L66 98L102 107L86 56Z"/>
+<path fill="url(#ice)" d="M47 53L38 93L65 102L90 96L82 54Z"/>
+<path fill="#2949ae" d="M55 61L73 64L78 100L65 107L54 97Z"/>
+<path fill="#fff" d="M37 45L17 62L32 70L47 59L65 74L91 56L104 70L111 54L85 43Z"/>
+<path fill="#2f579c" d="M40 34L56 14L83 17L94 41L83 59L48 56Z"/>
+<path fill="#fac39c" d="M46 34H89L85 50L68 59L48 49Z"/>
+<use xlink:href="#eyes" fill="#114573"/>
+<path fill="white" d="M46 41L54 51L68 47L83 51L89 42L85 60L75 59L66 74L53 61L46 62Z"/>
+<path fill="url(#ice)" d="M42 42L30 15L48 24L55 7L66 22L78 3L84 21L99 14L91 40L66 33Z"/>
+<path stroke="white" d="M52 26L56 16M74 24L79 13"/>
+<path fill="#3061af" d="M39 62L20 69L25 84L46 79ZM88 61L101 72L95 86L81 77Z"/>
+<path stroke="#1b336d" stroke-width="7" d="M21 42L27 111"/><path stroke="#94eeff" stroke-width="3" d="M21 42L27 111"/>
+<path fill="url(#ice)" d="M19 11L30 30L21 48L8 30Z"/>
+<path stroke="white" d="M19 18L15 29L21 40" fill="none"/>
+<use xlink:href="#hand" x="-4"/><use xlink:href="#hand" x="68" y="4"/>
+<path fill="url(#ice)" d="M101 43L116 58L104 73L91 57Z"/><circle cx="103" cy="57" r="5" stroke="none" fill="white"/>
+</g>
+<!-- Storm shaman -->
+<g transform="translate(384)">
+<use xlink:href="#boots"/>
+<path fill="url(#pine)" d="M37 57L26 100L48 92L68 108L86 92L99 100L88 51Z"/>
+<path fill="url(#fur)" d="M42 52L15 55L27 64L20 76L44 69L65 84L91 67L109 74L101 54L82 49Z"/>
+<path fill="#0c333a" d="M39 34L54 18H79L93 33L89 56L66 68L42 54Z"/>
+<path fill="url(#fur)" d="M46 39L25 29L15 6L27 16L35 25L37 10L47 22L50 34ZM83 36L87 16L97 9L95 23L108 14L115 3L111 26L90 41Z"/>
+<path fill="url(#pine)" d="M40 30L65 15L94 31L89 46L77 54L70 70L57 67L49 51L41 47Z"/>
+<path fill="#163445" d="M42 34L64 41L90 34L86 49L65 54L46 48Z"/>
+<use xlink:href="#eyes" fill="#fff675"/>
+<path fill="url(#gold)" d="M59 39L67 27L73 40L66 61Z"/>
+<path stroke="#462f36" stroke-width="8" d="M28 34L15 110"/><path stroke="#b48141" stroke-width="4" d="M28 34L15 110"/>
+<path fill="url(#gold)" d="M9 29L26 36L38 29L29 48L17 44Z"/>
+<use xlink:href="#hand" x="-7"/><use xlink:href="#hand" x="66"/>
+<path fill="#fff895" stroke="#ad6508" d="M115 33L91 58L103 58L94 78L123 50L109 51Z"/>
+<path fill="url(#gold)" d="M49 80H84L70 93H57Z"/>
+</g>
+</svg>

@@ -6,7 +6,7 @@ const code=V.toString(deck);
 assert.equal(code,'ef04876c');
 assert.deepEqual(V.parseDeck(code),deck);
 assert.deepEqual(V.parseDeck('ee04876c'),V.START);
-assert.deepEqual(V.parseDeck('gf04876c'),V.START);
+assert.deepEqual(V.parseDeck('kf04876c'),V.START);
 const rules=require('../rules.fragment.json');
 const room=rules.runeVale.$code;
 for(const r of [room.a,room.b,room.moves.$side.$key.v,rules.runeValeSaves.$uid.deck])

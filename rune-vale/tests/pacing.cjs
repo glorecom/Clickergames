@@ -75,7 +75,7 @@ nodes.close.onclick();nodes.fight.onclick();
 assert.equal(world.event,'');assert(!nodes.opponent.innerHTML.includes('Поход'));
 console.log('Home, campaign and normal match navigation OK.');
 
-for(const id of ['defend','relic0','relic1','relic2','restartRift','choice','forgeBtn','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
+for(const id of ['defend','relic0','relic1','relic2','restartRift','choice','forgeBtn','trial','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
 nodes.book.querySelectorAll=()=>[];
 nodes.deckBtn.onclick();nodes.kit1.onclick();
 assert(nodes.book.innerHTML.includes('Вышка'));
@@ -124,7 +124,7 @@ assert(world.training[0]>=2);
 world.winner=0;cycle(9,[160]);assert.equal(gold(),after+15);
 console.log('Gold payouts, purchase, deployed HP and insufficient gold OK');
 nodes.exit.onclick();
-const tiles=Array.from({length:16},node);
+const tiles=Array.from({length:20},node);
 nodes.book.querySelectorAll=()=>tiles;nodes.trainCard=node();
 nodes.deckBtn.onclick();
 tiles[1].onclick();
@@ -138,3 +138,7 @@ if(beforeGold>=50){
 }
 tiles[1].onclick();assert.equal(nodes.choice.innerHTML,'');
 console.log('Quick upgrade and selection OK');
+
+nodes.trial.onclick();assert.deepEqual(Array.from(world.players[0].cards),[16,17,18,19,4,0,7,3]);
+nodes.exit.onclick();nodes.fight.onclick();assert(!world.players[0].cards.includes(16));
+console.log('Trial preserves the equipped deck');

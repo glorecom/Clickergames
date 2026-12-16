@@ -17,6 +17,8 @@ const Arena=(()=>{
  const cells=[0,1,2,4,5,7,8,9,10];
  for(const [i,n] of cells.entries())crop[i+4]=[n%4*256,Math.floor(n/4)*256,256,256];
  crop[18]=[0,768,256,256];crop[19]=[768,768,256,256];
+ const recruits=new Image();recruits.src='recruits.svg';
+ for(let i=0;i<4;i++)crop[20+i]=[256*i,0,256,256];
  const colors=['#46ceff','#ff5555'];
  let us=0,phase=0,sx=1,sy=1,displayTick=0;
  const Y=y=>Vale.orient(y,us);
@@ -42,6 +44,10 @@ const Arena=(()=>{
  const poses=new Map(),frames=12;
  // hip height, left and right hip, leg width, boot, knee, sole, stride
  const rigs={
+   20:[.789,.388,.63,.162,'#5f4144','#a17b65','#25192a',22],
+   21:[.794,.388,.63,.146,'#513346','#93637a','#281832',25],
+   22:[.788,.388,.63,.15,'#395476','#7396bd','#1c273f',21],
+   23:[.78,.388,.63,.15,'#754738','#ae704b','#341d28',22],
    4:[.764,.40,.60,.115,'#643e2a','#996039','#352328',22],
    5:[.724,.34,.65,.216,'#625c61','#999190','#373339',21],
    6:[.873,.38,.61,.112,'#503324','#855e43','#292039',22],
@@ -119,7 +125,7 @@ const Arena=(()=>{
    for(let i=2;i<outline.length;i+=2)p.lineTo(outline[i],outline[i+1]);
    p.closePath();p.clip();p.drawImage(band,l,top,256,256,0,0,256,256);
  }
- const sourceFor=n=>(n>=18||(n>=4&&n<=12))?band:n>=16?posts:atlas;
+ const sourceFor=n=>n>=20?recruits:(n>=18||(n>=4&&n<=12))?band:n>=16?posts:atlas;
  // Some mobile decoders publish naturalWidth while their pixel data is still loading.
  const loaded=img=>img.complete!==false&&img.naturalWidth>0;
  let safe=false,failed=false;
@@ -128,7 +134,7 @@ const Arena=(()=>{
    const img=sourceFor(n);
    if(!loaded(img)||failed)return null;
    const [l,t,w,h]=crop[n],rig=rigs[n],winged=n===11||n===12,count=(rig||winged)&&!reduce?frames+1:1;
-   const size=n<4?(n%2?124:214):n===5?144:n>=16&&n<18?148:n===7||n===12?84:116,high=Math.ceil(size*h/w);
+   const size=n>=20?100:n<4?(n%2?124:214):n===5?144:n>=16&&n<18?148:n===7||n===12?84:116,high=Math.ceil(size*h/w);
    // Separate small frames avoid resampling the entire strip for each fighter.
    const tiles=[];
    for(let k=0;k<count;k++){
@@ -148,7 +154,7 @@ const Arena=(()=>{
    }
    const entry={tiles};poses.set(n,entry);return entry;
  }
- let pending=3;
+ let pending=4;
  function warm(img,ids){
    const warmOne=()=>{
      if(!cache(ids.shift()))return;
@@ -167,7 +173,7 @@ const Arena=(()=>{
    img.addEventListener('error',retry);
    if(img.complete)retry();
  }
- warm(band,[4,5,6,7,8,9,10,11,12,18,19]);warm(atlas,[0,1,2,3,13,14]);warm(posts,[16,17]);
+ warm(band,[4,5,6,7,8,9,10,11,12,18,19]);warm(atlas,[0,1,2,3,13,14]);warm(posts,[16,17]);warm(recruits,[20,21,22,23]);
  // Everything below is rasterised once, including effects triggered on
  // several units at the same tick, e.g. ice and area damage.
  const surface=document.getElementById('fastBoard');
@@ -209,6 +215,21 @@ const Arena=(()=>{
    light.addColorStop(0,'#ffffef');light.addColorStop(.24,color);
    light.addColorStop(1,color+'00');disc(p,r,light);
  }
+ const shield=paint(96,96,p=>{
+   disc(p,43,'#ffd9661c','#ffbe38',5);
+   disc(p,40,null,'#fffac1',2);
+   p.fillStyle='#fff7a4';
+   for(let i=0;i<4;i++){
+     p.rotate(tau/4);p.beginPath();p.moveTo(0,-47);p.lineTo(5,-41);p.lineTo(0,-30);p.lineTo(-5,-41);p.fill();
+   }
+ });
+ const discharge=paint(128,40,p=>{
+   p.beginPath();p.moveTo(-63,0);p.lineTo(-36,6);p.lineTo(-12,-12);
+   p.lineTo(7,12);p.lineTo(28,-6);p.lineTo(63,0);
+   for(const [color,w] of [['#21dbffa1',12],['#6cfdf5',7],['#ffffcc',3]]){
+     p.lineWidth=w;p.strokeStyle=color;p.stroke();
+   }
+ });
  const slash=paint(96,96,p=>{
    halo(p,'#ffb32d',27);
    for(const [width,color] of [[15,'#fe802392'],[8,'#ffda69'],[4,'#ffffef']]){
@@ -309,10 +330,10 @@ const Arena=(()=>{
        baseTile(card.size*1.15,0,false);baseTile(card.size*1.15,1,false);
      }
      baseTile(48,0,true);baseTile(91,0,true);
-     const art=[...bases.values(),...glyphs.values(),...badges.values(),...waves.values(),slash,impact,...gate,...motes,...trails,frost,bolt,fireball,solid,aura,ring,under];
+     const art=[...bases.values(),...glyphs.values(),...badges.values(),...waves.values(),shield,discharge,slash,impact,...gate,...motes,...trails,frost,bolt,fireball,solid,aura,ring,under];
      for(const pose of poses.values())art.push(...pose.tiles);
      const samples=[];
-     for(const [id,pose] of poses)if(sourceFor(id)===band){
+     for(const [id,pose] of poses)if(sourceFor(id)===band||sourceFor(id)===recruits){
        samples.push(pose.tiles[0]);
        if(pose.tiles.length>1)samples.push(pose.tiles[1]);
      }
@@ -654,6 +675,7 @@ const Arena=(()=>{
        oval(px,py-6,3+q*4,4+q*5,'#130e1555');glow(px,py+8,11,'#ff620e');oval(px,py+7,2,4,'#ffde68');
      }
    }
+   if(u.guard)tileAt(shield,x+dx,ground+dy+bob-w*h*.48,w*1.1,w*h*1.16);
    if(u.ice>0&&compact)tileAt(frost,x,ground-body*.48,body*1.16,body*1.2);
    else if(u.ice>0){
      const cy=ground-body*.48;
@@ -685,7 +707,7 @@ const Arena=(()=>{
    const x=b.x+(tx-b.x)*f,y=Y(b.y)+(Y(ty)-Y(b.y))*f-(1-f)*(b.tower?30:18)-Math.sin(Math.PI*f)*17-7;
    const dx=tx-b.x,dy=Y(ty)-Y(b.y)+(b.tower?30:18)-Math.PI*17*Math.cos(Math.PI*f);
    const len=Math.hypot(dx,dy)||1;
-   const index=b.heal?3:b.card===2?1:b.card===9?2:b.card===0||b.tower?0:b.s===us?4:5;
+   const index=b.heal?3:b.card===18?4:b.card===19?3:b.card===2?1:b.card===9?2:b.card===0||b.tower?0:b.s===us?4:5;
    const width=index===0?28:index===2?37:30;
    stamp(trails[index],x-width*.25*dx/len,y-width*.25*dy/len,width,index===0?13:17,Math.atan2(dy,dx));
  }
@@ -708,6 +730,14 @@ const Arena=(()=>{
  }
  function effect(f){
    let v=Math.max(0,Math.min(1,(displayTick-f.t)/f.life)),x=f.x,y=Y(f.y),c=colors[+(f.s!==us)];
+   if(f.type==='guard'){
+     const span=reduce?55:48+v*40;
+     tileAt(shield,x,y-9,span,span*sx/sy,1-v);return;
+   }
+   if(f.type==='arc'){
+     const dx=f.endX-x,dy=Y(f.endY)-y;
+     stamp(discharge,x+dx*.5,y+dy*.5-10,Math.hypot(dx,dy)+2,reduce?6:15,Math.atan2(dy,dx),1-v);return;
+   }
    let magic=f.card===1||f.card===8?'#ffe87b':f.card===6?'#90ebff':f.card===3||f.card===9?'#ff7925':f.card===11||f.card===15?'#ffe87b':'#bf75ff';
    if(!reduce){
      const out=1-(1-v)**2,enemy=+(f.s!==us);

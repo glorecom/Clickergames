@@ -424,7 +424,7 @@ body:not(.playing) #scene[data-sky="3"]:before{content:"";position:absolute;inse
 #rift svg{width:29%;height:auto;aspect-ratio:1;filter:drop-shadow(0 2px 2px #510623)}
 #rift span{display:grid;text-align:left;gap:1px}
 #rift small{font-size:.64em;color:#ffdc94}
-#rift:after{position:absolute;content:"7.5";right:5px;top:-9px;color:#331022;font:900 11px Vale,sans-serif;
+#rift:after{position:absolute;content:"7.6";right:5px;top:-9px;color:#331022;font:900 11px Vale,sans-serif;
  background:linear-gradient(#fff5b4,#f2ab4b);text-shadow:none;border:1px solid #fff0c4;border-radius:4px;padding:1px 5px;box-shadow:0 2px 3px #36182b}
 .riftMode #field{background-image:url(rift.svg);background-color:#392135}
 .riftMode #strip{background:linear-gradient(110deg,#46202c,#0d0e1e 54%,#382337)}
@@ -608,3 +608,15 @@ body:not(.playing) #scene[data-sky="3"]:before{content:"";position:absolute;inse
 body:not(.playing) #scene[data-sky="3"]:before{
  -webkit-mask-image:linear-gradient(black 36%,transparent 44%);
  mask-image:linear-gradient(black 36%,transparent 44%)}
+/* New arrivals */
+.art.recruit,.card .art.recruit:not(.outpost){
+ background-image:url(recruits.svg),radial-gradient(ellipse at 42% 26%,#fff8,transparent 58%,#07091c99);
+ background-position:var(--pos) center,center;background-size:400% 100%,cover;background-repeat:no-repeat}
+.recruit16{background-color:#bb7034}.recruit17{background-color:#842568}.recruit18{background-color:#1266aa}.recruit19{background-color:#196453}
+.trial{min-height:54px;width:100%;display:flex;align-items:center;text-align:left;gap:3cqw;border:1px solid #68ebda80;border-radius:10px;background:linear-gradient(112deg,#226667,#0c283c 65%);padding:8px 2cqw;color:#ffeba5;font-size:4.1cqw}
+.trial small{display:block;color:#d7faff;font:600 3.1cqw/1.35 system-ui;margin-top:3px}
+.trial svg{margin-left:auto;transform:rotate(180deg);width:4cqw}
+.trial .faces{display:flex;padding-left:1cqw}
+.trial .art{width:9cqw;border-radius:50%;margin-left:-1.6cqw}
+.trial .art:first-child{margin-left:0}
+.talent{color:#bdedff;font:600 clamp(11px,3.55cqw,14px)/1.28 system-ui;padding:6px 8px;text-align:left}

@@ -127,10 +127,13 @@ const Sound=(()=>{
    try{localStorage.setItem('rune.engine',web?'web':'native')}catch{}
    test();
  }
+ const variants={in16:['in8',1.18],in17:['in10',.73],in18:['in6',1.27],in19:['in11',.81]};
  let lastSound=0,lastImpact=-100;
  function sample(name,amp=1,x=200,rate=1){
    // Short pitch variants share predecoded buffers with the original sounds.
-   const voice=name==='in14'?'in8':name==='in15'?'in4':name;
+   const variant=variants[name];
+   if(variant)rate*=variant[1];
+   const voice=variant?variant[0]:name==='in14'?'in8':name==='in15'?'in4':name;
    if(name==='in14')rate*=.74;
    if(name==='in15')rate*=1.24;
    if(!active()||!effects||!clips[voice])return;

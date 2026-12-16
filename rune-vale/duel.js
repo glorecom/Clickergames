@@ -10,7 +10,7 @@ const Match=(()=>{
      for(let [key,m] of Object.entries(table)){
        const [card,x,y]=m.v.split(',');
        const tick=Math.max(0,Math.floor((m.ts-value.start-INTRO)/TICK));
-       log.push({s,key,tick,card:parseInt(card,16),x:+x,y:+y});
+       log.push({s,key,tick,card:parseInt(card,36),x:+x,y:+y});
      }
    }
    return log.sort((a,b)=>a.tick-b.tick||a.s-b.s||a.key.localeCompare(b.key));
@@ -164,7 +164,7 @@ function createOnline(){
    const api=user?account(user):await limit(init??=connect().catch(e=>{init=null;throw e}));
    if(!active())return;
    const {id,d,db}=api,root=d.ref(db,'runeVale/'+room),path=k=>d.child(root,k);
-   const person={uid:id,deck:Vale.toString(deck),alias:user?.data.alias||'Гость',face,v:67};
+   const person={uid:id,deck:Vale.toString(deck),alias:user?.data.alias||'Гость',face,v:76};
    const out=host?root:path('gone/b');
    r.erase=()=>host?d.remove(root):d.set(out,true);
    const pending=host?d.set(root,{a:person,born:d.serverTimestamp(),...(target?{target}:{})}):d.set(path('b'),person);
@@ -178,7 +178,7 @@ function createOnline(){
    r.send=async(id,x,y)=>{
      if(!api.connected||!active()||!r.clock||r.seq>=100)throw Error('offline');
      const k='moves/'+key+'/m'+String(r.seq++).padStart(2,'0');
-     await limit(d.set(path(k),{ts:d.serverTimestamp(),v:id.toString(16)+','+Math.round(x)+','+Math.round(y)}),6500);
+     await limit(d.set(path(k),{ts:d.serverTimestamp(),v:id.toString(36)+','+Math.round(x)+','+Math.round(y)}),6500);
    };
    const end=()=>{if(active())cb.disconnect()};
    if(host&&target){

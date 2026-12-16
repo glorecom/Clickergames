@@ -8,7 +8,7 @@
         ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
       },
       "levels": {
-        ".validate": "newData.isString() && newData.val().matches(/^[1-9]{3}1[1-9]{2}1[1-9]{4}111[1-9]{2}$/)"
+        ".validate": "newData.isString() && newData.val().matches(/^[1-9]{3}1[1-9]{2}1[1-9]{4}111[1-9]{2}([1-9]{4})?$/)"
       },
       "cups": {
         ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000000 && newData.val() % 1 === 0"
@@ -38,7 +38,7 @@
         ".validate": "newData.isString()"
       },
       "levels": {
-        ".validate": "newData.isString() && newData.val().matches(/^[1-9]{3}1[1-9]{2}1[1-9]{4}111[1-9]{2}$/)"
+        ".validate": "newData.isString() && newData.val().matches(/^[1-9]{3}1[1-9]{2}1[1-9]{4}111[1-9]{2}([1-9]{4})?$/)"
       },
       "gold": {
         ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
@@ -60,7 +60,7 @@
         ".validate": "newData.isNumber() && newData.val() === now"
       },
       "a": {
-        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9abcdef]{8}$/)",
+        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9abcdefghij]{8}$/)",
         "uid": {
           ".validate": true
         },
@@ -77,12 +77,12 @@
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15 && newData.val() % 1 === 0"
         },
         "v": {
-          ".validate": "newData.val() === 67"
+          ".validate": "(newData.val() === 67 || newData.val() === 76)"
         }
       },
       "b": {
         ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('a').exists() && data.parent().child('a/uid').val() !== auth.uid && data.parent().child('born').val() > now - 900000 && newData.child('v').val() === data.parent().child('a/v').val() && (!data.parent().child('target').exists() || (data.parent().child('target').val() === auth.uid && root.child('runeValeCalls').child(auth.uid).child($code).child('from').val() === data.parent().child('a/uid').val() && root.child('runeValeCalls').child(auth.uid).child($code).child('ts').val() > now - 90000 && root.child('runeValeFriends').child(auth.uid).child(data.parent().child('a/uid').val()).val() === 'friends'))",
-        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9abcdef]{8}$/)",
+        ".validate": "newData.hasChildren(['uid','deck']) && newData.child('uid').isString() && newData.child('uid').val() === auth.uid && newData.child('deck').isString() && newData.child('deck').val().matches(/^[0-9abcdefghij]{8}$/)",
         "uid": {
           ".validate": true
         },
@@ -99,7 +99,7 @@
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 15 && newData.val() % 1 === 0"
         },
         "v": {
-          ".validate": "newData.val() === 67"
+          ".validate": "(newData.val() === 67 || newData.val() === 76)"
         }
       },
       "start": {
@@ -119,7 +119,7 @@
               ".validate": "newData.val() === now"
             },
             "v": {
-              ".validate": "newData.isString() && newData.val().matches(/^[0-9abcdef],[0-9]{1,3},[0-9]{1,3}$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9abcdefghij],[0-9]{1,3},[0-9]{1,3}$/)"
             },
             "$other": {
               ".validate": false
@@ -162,7 +162,7 @@
         ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2 && newData.val() % 1 === 0"
       },
       "deck": {
-        ".validate": "newData.isString() && newData.val().matches(/^[0-9abcdef]{8}$/)"
+        ".validate": "newData.isString() && newData.val().matches(/^[0-9abcdefghij]{8}$/)"
       },
       "rev": {
         ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))"
