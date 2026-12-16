@@ -3,8 +3,8 @@
 const $=id=>document.getElementById(id);
 const {cards,bots,TIME,HZ}=Vale;
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
-const hues=['#46845c','#8c6955','#3653a1','#b04922','#666987','#996442','#2580ad','#258f8d','#376ab3','#739742','#675596','#b77931','#4569a2','#9d3e35','#6f7257','#845ba2'];
-const pic=id=>id>=16?'<i class="art recruit recruit'+id+'" style="--pos:'+((id-16)*100/3)+'%"></i>':'<i class="art" style="--hue:'+hues[id]+';--x:'+(id%4)*100/3+'%;--y:'+Math.floor(id/4)*100/3+'%"></i>';
+const hues=['#46845c','#8c6955','#3653a1','#b04922','#666987','#996442','#2580ad','#258f8d','#376ab3','#739742','#675596','#b77931','#4569a2','#9d3e35','#6f7257','#845ba2','#b16c31','#704179','#3589af','#19645c','#8c4334','#52723c','#99603c','#628e55'];
+const pic=id=>'<i class="art'+(id>=16?' recruit':'')+'" style="--hue:'+hues[id]+';--x:'+(id%4)*100/3+'%;--y:'+(id>=16?(id>=20?100:0):Math.floor(id/4)*100/3)+'%"></i>';
 function card(id,slot,viewOnly=false,levels=g?.training){
   let c=cards[id],tag=viewOnly?'div':'button';
   const face=c.building?'<i class="art outpost post'+id+'"></i>':pic(c.portrait??id);
@@ -745,7 +745,7 @@ function help(){
 function collection(){
   const owner=localPlayer();
   let selected=-1;
-  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="quick"><button id="forgeBtn"></button><div id="choice"></div></div><button id="trial" class="trial"><span class="faces">'+Vale.recruits.map(pic).join('')+'</span><span>Испытать четвёрку<small>Бой с ботом · колода сохранится</small></span>'+icon('back')+'</button><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
+  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="quick"><button id="forgeBtn"></button><div id="choice"></div></div><button id="trial" class="trial"><span class="faces">'+Vale.recruits.slice(0,4).map(pic).join('')+'</span><span>Испытать восьмёрку<small>Бой с ботом · колода сохранится</small></span>'+icon('back')+'</button><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
   $('trial').onclick=()=>start(null,0,'trial');
   $('forgeBtn').onclick=()=>forge(collection);
   $('done').onclick=close;
@@ -780,7 +780,7 @@ function collection(){
     let avg=deck.reduce((a,i)=>a+cards[i].cost,0)/8;
     $('book').innerHTML='<div class="deckHead"><b>В бою · 8/8</b><span>В среднем '+avg.toFixed(1).replace('.',',')+' маны</span></div>'+grid(0,8)+
       '<div class="deckHead"><b>В запасе</b><span>'+ (cards.length-8) +' карт</span></div>'+grid(8,all.length);
-    $('detail').innerHTML='<h3>Четыре новых бойца</h3><p>Паладин блокирует удар, Жнец лечится в бою, Криомант замораживает врага, Шаман бьёт по цепочке. Для замены выбери бойца и коснись карты в колоде.</p>';
+    $('detail').innerHTML='<h3>Четыре новых бойца</h3><p>Берсерк ускоряет атаки, Егерь стреляет по двум целям, Сапёр взрывается при гибели, а Друид лечит отряд при выходе на арену. Для замены выбери бойца и коснись карты в колоде.</p>';
     $('book').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{
       if(selected===i){selected=-1;refresh();return}
       if(selected>=0&&(i<8||selected<8)){
@@ -1067,7 +1067,7 @@ function start(room=null,s=0,event='',journey=null,wave=null){
   worstRate=Infinity;longest=peakUnits=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
   const rival=g.raid?{name:'Волна '+g.raid.wave,rank:g.raid.boss?'Босс':g.raid.name,pic:cards[g.raid.plan[0].id].portrait??g.raid.plan[0].id}:room?duelRival(room.peer):bots[battleLevel];
-  const eventName=event==='trial'?'Четвёрка':trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
+  const eventName=event==='trial'?'Восьмёрка':trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
   $('opponent').innerHTML=pic(rival.pic)+'<span><b class="'+(rival.name.length>9?'longNick':'')+'">'+rival.name+'</b><small>'+(eventName||rival.rank)+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
   $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');

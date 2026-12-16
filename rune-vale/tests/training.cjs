@@ -58,8 +58,11 @@ async function login(uid){
  accounts.set('legacy',{alias:'legacy',gold:150,rev:1,levels:'3'+'1'.repeat(15)});
  await login('legacy');assert.equal(game.purse().levels[0],3);assert.equal(game.purse().levels[19],1);
  assert(game.upgrade(19));await new Promise(setImmediate);
- assert.equal(accounts.get('legacy').levels,'3'+'1'.repeat(18)+'2');
+ assert.equal(accounts.get('legacy').levels,'3'+'1'.repeat(18)+'2'+'1111');
  memory.clear();await login('legacy');assert.equal(game.purse().levels[19],2);
+ accounts.set('prior',{alias:'prior',gold:150,rev:1,levels:'1'.repeat(19)+'4'});
+ await login('prior');assert.equal(game.purse().levels[19],4);assert(game.upgrade(23));
+ await new Promise(setImmediate);assert.equal(accounts.get('prior').levels,'1'.repeat(19)+'41112');
  Vault.user=null;
  game.applyGuestBalance('tag',50);assert.equal(game.purse().gold,200);
  game.applyGuestBalance('tag',50);assert.equal(game.purse().gold,200);

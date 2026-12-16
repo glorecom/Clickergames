@@ -124,7 +124,7 @@ assert(world.training[0]>=2);
 world.winner=0;cycle(9,[160]);assert.equal(gold(),after+15);
 console.log('Gold payouts, purchase, deployed HP and insufficient gold OK');
 nodes.exit.onclick();
-const tiles=Array.from({length:20},node);
+const tiles=Array.from({length:24},node);
 nodes.book.querySelectorAll=()=>tiles;nodes.trainCard=node();
 nodes.deckBtn.onclick();
 tiles[1].onclick();
@@ -139,6 +139,6 @@ if(beforeGold>=50){
 tiles[1].onclick();assert.equal(nodes.choice.innerHTML,'');
 console.log('Quick upgrade and selection OK');
 
-nodes.trial.onclick();assert.deepEqual(Array.from(world.players[0].cards),[16,17,18,19,4,0,7,3]);
+nodes.trial.onclick();assert.deepEqual(Array.from(world.players[0].cards),[20,21,22,23,16,17,18,19]);
 nodes.exit.onclick();nodes.fight.onclick();assert(!world.players[0].cards.includes(16));
 console.log('Trial preserves the equipped deck');

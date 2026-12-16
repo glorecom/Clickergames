@@ -29,26 +29,31 @@ const Vale = (() => {
     troop('Паладин',4,625,78,8,30,22,20,'Золотой щит полностью блокирует первый удар, включая заморозку. Выставляй его перед стрелками.',{size:48,r:14,guard:true}),
     troop('Жнец',4,485,111,10,49,20,21,'Восстанавливает 40% фактического урона по бойцам. От ударов по зданиям не лечится.',{size:46,r:12,drain:.4}),
     troop('Криомант',3,245,58,87,34,27,22,'Каждый выстрел замораживает одного бойца на 0,45 с. На постройки действует только урон.',{size:42,frost:9}),
-    troop('Шаман',5,355,96,79,31,26,23,'Молния перескакивает на двух ближайших бойцов с шагом до 48. Каждый скачок ослабляет разряд на 30%.',{size:46,chain:48})
+    troop('Шаман',5,355,96,79,31,26,23,'Молния перескакивает на двух ближайших бойцов с шагом до 48. Каждый скачок ослабляет разряд на 30%.',{size:46,chain:48}),
+    troop('Берсерк',4,570,88,9,42,20,24,'Когда остаётся половина здоровья или меньше, бьёт вдвое чаще. Лечение выше половины снимает ярость.',{size:46,r:13,rage:true}),
+    troop('Егерь',3,218,59,91,36,19,25,'Стреляет сразу в двух разных врагов. Второй болт поражает ближайшего свободного бойца в радиусе стрельбы.',{size:41,twin:true}),
+    troop('Сапёр',3,345,64,7,44,21,26,'При гибели взрывается и задевает всех врагов поблизости. По постройкам наносит половину урона взрыва.',{size:41,blast:160,area:45}),
+    troop('Друид',4,310,67,76,32,21,27,'При выходе на арену один раз лечит раненых союзников рядом. Затем атакует издалека.',{size:44,bloom:135,area:70})
   ];
   const bots=[
     {name:'Страж',rank:'Легко',pic:14,deck:[4,0,8,6,7,2,1,10]},
     {name:'Вожак',rank:'Средне',pic:13,deck:[8,0,5,12,15,3,7,1]},
     {name:'Капитан',rank:'Сложно',pic:15,deck:[1,9,10,0,11,14,13,6]}
   ];
-  const recruits=[16,17,18,19];
-  const trial=[...recruits,4,0,7,3];
+  const recruits=[20,21,22,23,16,17,18,19];
+  const trial=recruits.slice();
   function opponent(level,random=Math.random){
     const d=bots[level].deck.slice();
     if(random()<.5){
-      const picks=[[16,18],[17,19],[16,19],[17,18]][Math.floor(random()*4)];
+      const pairs=[[16,18],[17,19],[20,21],[16,23],[22,19],[20,18],[22,21],[17,23]];
+      const picks=pairs[Math.floor(random()*pairs.length)];
       d[0]=picks[0];d[1]=picks[1];
     }
     return d;
   }
   const toString=d=>d.map(i=>i.toString(36)).join('');
   function parseDeck(s){
-    if(typeof s!=='string'||!/^[0-9abcdefghij]{8}$/.test(s)||new Set(s).size!==8)return [...START];
+    if(typeof s!=='string'||!/^[0-9abcdefghijklmn]{8}$/.test(s)||new Set(s).size!==8)return [...START];
     return Array.from(s,c=>parseInt(c,36));
   }
   const clamp=(n,l,h)=>Math.max(l,Math.min(h,n));
@@ -95,9 +100,9 @@ const Vale = (() => {
     ['Налёт',10,5,4,0,8,2],
     ['Каменный страж',1,4,0,8,10,2],
     ['Огненный дождь',2,9,10,17,0,5],
-    ['Авангард',8,14,4,7,5,15],
+    ['Авангард',8,14,21,7,22,15],
     ['Крылатый ужас',9,10,18,4,5,0],
-    ['Натиск',5,1,7,10,4,2],
+    ['Натиск',5,1,23,10,20,2],
     ['Стальная гвардия',15,16,14,4,0,19],
     ['Алый маршал',14,8,15,7,2,9]
   ];
@@ -159,9 +164,9 @@ const Vale = (() => {
   }
   const attacks=['bow','rock','arc',null,'blade','ram',null,'light','steel','flame','wing'];
   attacks[14]='steel';attacks[15]='blade';
-  attacks.push('steel','blade','light','arc');
+  attacks.push('steel','blade','light','arc','blade','bow','rock','light');
   const impacts=['arrow',null,'orb','meteor',null,null,'ice','light',null,'burn',null,'thunder'];
-  impacts[18]='ice';impacts[19]='orb';
+  impacts[18]='ice';impacts[19]='orb';impacts[21]='arrow';impacts[23]='light';
   function note(g,type,x,y,s,extra={}){
     // Stable keys suppress duplicate sounds after network replay.
     if(extra.sound&&!extra.cue)extra.cue=type+'-'+s+'-'+g.tick+'-'+Math.round(x)+'-'+Math.round(y);
@@ -219,6 +224,12 @@ const Vale = (() => {
       for(const b of g.towers)if(b.hp>0 && dist(u,b)<u.r+b.r+1)u.y=b.y+(s?1:-1)*(u.r+b.r+2);
       u.y=orient(clamp(orient(u.y,s),282,476),s);
       g.units.push(u);note(g,'spawn',u.x,u.y,s,{card:id,sound:j?null:'in'+id,cue});
+      if(c.bloom){
+        const amount=scaled(c.bloom,u.level);
+        for(const v of g.units)if(v.s===s&&!v.building&&v.hp>0&&v.hp<v.max&&dist(v,u)<=c.area)
+          hit(g,v,-Math.min(amount,v.max-v.hp));
+        note(g,'splash',u.x,u.y,s,{card:id,area:c.area,life:12});
+      }
     }
     return true;
   }
@@ -235,6 +246,14 @@ const Vale = (() => {
       if(g.raid&&t.s){g.raid.remaining--;g.raid.defeated++}
       const structure=t.tower||t.building;
       note(g,structure?'collapse':'poof',t.x,t.y,t.s,{life:structure?22:10,sound:structure?'ruin':null});
+      const c=cards[t.card];
+      if(c?.blast){
+        const damage=scaled(c.blast,t.level);
+        note(g,'burst',t.x,t.y,t.s,{life:12,area:c.area,card:t.card,sound:'meteor',vol:.62});
+        for(const list of [g.units,g.towers])for(const v of list)
+          if(v.s!==t.s&&v.hp>0&&dist(v,t)<=c.area+v.r*.65)
+            hit(g,v,v.tower||v.building?Math.round(damage/2):damage);
+      }
     }
   }
   // The closest unvisited enemy wins. Spawn order breaks exact ties in replays.
@@ -277,6 +296,10 @@ const Vale = (() => {
   }
   function fire(g,u,t,c,heal=false){
     u.cd=c.delay;u.attack=g.tick;u.dx=t.x>u.x?1:-1;
+    if(c.rage&&u.hp*2<=u.max){
+      u.cd=Math.ceil(c.delay/2);
+      note(g,'splash',u.x,u.y,u.s,{card:u.card,area:25,life:6});
+    }
     u.strikeX=t.x-u.x;u.strikeY=t.y-u.y;
     let damage=scaled(c.damage,u.level);
     if(u.inspired)damage=Math.round(damage*1.2);
@@ -307,6 +330,16 @@ const Vale = (() => {
     note(g,'launch',u.x,u.y,u.s,{life:5,card:u.card,sound:u.tower||u.building?'tower':attacks[u.card],vol:(u.tower||u.building) ? .37 : .55});
     g.shots.push({s:u.s,x:u.x,y:u.y,target:t,from:g.tick,at:g.tick+Math.max(3,Math.round(d/17)),
       damage:heal?-scaled(c.heal,u.level):damage,heal,splash:c.splash,card:u.card,tower:u.tower||u.building});
+    if(c.twin){
+      let second=null,range=Infinity;
+      for(const v of sides[1-u.s]){
+        if(v===t||v.building||v.hp<=0)continue;
+        const distance=dist(u,v);
+        if(distance<=u.r+c.reach+v.r&&distance<range){second=v;range=distance}
+      }
+      if(second)g.shots.push({s:u.s,x:u.x,y:u.y,target:second,from:g.tick,
+        at:g.tick+Math.max(3,Math.round(range/17)),damage,card:u.card});
+    }
   }
   function approach(u,target){
     // Crossing the water always requires entering the nearest end of the lane's bridge.

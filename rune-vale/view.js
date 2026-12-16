@@ -17,8 +17,8 @@ const Arena=(()=>{
  const cells=[0,1,2,4,5,7,8,9,10];
  for(const [i,n] of cells.entries())crop[i+4]=[n%4*256,Math.floor(n/4)*256,256,256];
  crop[18]=[0,768,256,256];crop[19]=[768,768,256,256];
- const recruits=new Image();recruits.src='recruits.svg';
- for(let i=0;i<4;i++)crop[20+i]=[256*i,0,256,256];
+ const recruits=new Image();recruits.src='brigade.webp';
+ for(let i=0;i<8;i++)crop[20+i]=[256*(i%4),256*(i>>2),256,256];
  const colors=['#46ceff','#ff5555'];
  let us=0,phase=0,sx=1,sy=1,displayTick=0;
  const Y=y=>Vale.orient(y,us);
@@ -44,10 +44,14 @@ const Arena=(()=>{
  const poses=new Map(),frames=12;
  // hip height, left and right hip, leg width, boot, knee, sole, stride
  const rigs={
-   20:[.789,.388,.63,.162,'#5f4144','#a17b65','#25192a',22],
-   21:[.794,.388,.63,.146,'#513346','#93637a','#281832',25],
-   22:[.788,.388,.63,.15,'#395476','#7396bd','#1c273f',21],
-   23:[.78,.388,.63,.15,'#754738','#ae704b','#341d28',22],
+   20:[.816,.428,.645,.137,'#594031','#855d42','#38261e',22],
+   21:[.793,.377,.603,.143,'#593e32','#805645','#35232b',25],
+   22:[.89,.45,.669,.124,'#594130','#88604a','#312422',21],
+   23:[.813,.384,.577,.139,'#664836','#89614c','#35251f',22],
+   24:[.796,.332,.544,.157,'#604335','#916249','#3d2921',25],
+   25:[.786,.414,.641,.13,'#624331','#895941','#382921',22],
+   26:[.815,.326,.604,.159,'#604133','#83543d','#38261c',21],
+   27:[.897,.356,.586,.133,'#6a4934','#88624d','#382523',22],
    4:[.764,.40,.60,.115,'#643e2a','#996039','#352328',22],
    5:[.724,.34,.65,.216,'#625c61','#999190','#373339',21],
    6:[.873,.38,.61,.112,'#503324','#855e43','#292039',22],
@@ -173,7 +177,7 @@ const Arena=(()=>{
    img.addEventListener('error',retry);
    if(img.complete)retry();
  }
- warm(band,[4,5,6,7,8,9,10,11,12,18,19]);warm(atlas,[0,1,2,3,13,14]);warm(posts,[16,17]);warm(recruits,[20,21,22,23]);
+ warm(band,[4,5,6,7,8,9,10,11,12,18,19]);warm(atlas,[0,1,2,3,13,14]);warm(posts,[16,17]);warm(recruits,[20,21,22,23,24,25,26,27]);
  // Everything below is rasterised once, including effects triggered on
  // several units at the same tick, e.g. ice and area damage.
  const surface=document.getElementById('fastBoard');
@@ -275,7 +279,7 @@ const Arena=(()=>{
    ctx.drawImage(tile,-w/2,-h/2,w,h);ctx.restore();
  }
  const waves=new Map();
- for(const color of ['#90ebff','#ff7925','#ffe87b','#bf75ff','#ff7b32']){
+ for(const color of ['#90ebff','#ff7925','#ffe87b','#bf75ff','#ff7b32','#80ed99']){
    waves.set(color,paint(144,144,p=>{
      disc(p,66,color+'4d',color,3);
      const grad=p.createRadialGradient(0,0,0,0,0,66);
@@ -707,7 +711,7 @@ const Arena=(()=>{
    const x=b.x+(tx-b.x)*f,y=Y(b.y)+(Y(ty)-Y(b.y))*f-(1-f)*(b.tower?30:18)-Math.sin(Math.PI*f)*17-7;
    const dx=tx-b.x,dy=Y(ty)-Y(b.y)+(b.tower?30:18)-Math.PI*17*Math.cos(Math.PI*f);
    const len=Math.hypot(dx,dy)||1;
-   const index=b.heal?3:b.card===18?4:b.card===19?3:b.card===2?1:b.card===9?2:b.card===0||b.tower?0:b.s===us?4:5;
+   const index=b.heal||b.card===23?3:b.card===18?4:b.card===19?3:b.card===2?1:b.card===9?2:b.card===0||b.card===21||b.tower?0:b.s===us?4:5;
    const width=index===0?28:index===2?37:30;
    stamp(trails[index],x-width*.25*dx/len,y-width*.25*dy/len,width,index===0?13:17,Math.atan2(dy,dx));
  }
@@ -738,7 +742,7 @@ const Arena=(()=>{
      const dx=f.endX-x,dy=Y(f.endY)-y;
      stamp(discharge,x+dx*.5,y+dy*.5-10,Math.hypot(dx,dy)+2,reduce?6:15,Math.atan2(dy,dx),1-v);return;
    }
-   let magic=f.card===1||f.card===8?'#ffe87b':f.card===6?'#90ebff':f.card===3||f.card===9?'#ff7925':f.card===11||f.card===15?'#ffe87b':'#bf75ff';
+   let magic=f.card===23?'#80ed99':f.card===20||f.card===22?'#ff7925':f.card===1||f.card===8?'#ffe87b':f.card===6?'#90ebff':f.card===3||f.card===9?'#ff7925':f.card===11||f.card===15?'#ffe87b':'#bf75ff';
    if(!reduce){
      const out=1-(1-v)**2,enemy=+(f.s!==us);
      if(f.type==='spark'||f.type==='contact'){

@@ -164,7 +164,7 @@ function createOnline(){
    const api=user?account(user):await limit(init??=connect().catch(e=>{init=null;throw e}));
    if(!active())return;
    const {id,d,db}=api,root=d.ref(db,'runeVale/'+room),path=k=>d.child(root,k);
-   const person={uid:id,deck:Vale.toString(deck),alias:user?.data.alias||'Гость',face,v:76};
+   const person={uid:id,deck:Vale.toString(deck),alias:user?.data.alias||'Гость',face,v:77};
    const out=host?root:path('gone/b');
    r.erase=()=>host?d.remove(root):d.set(out,true);
    const pending=host?d.set(root,{a:person,born:d.serverTimestamp(),...(target?{target}:{})}):d.set(path('b'),person);
