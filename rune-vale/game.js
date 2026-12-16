@@ -1070,7 +1070,7 @@ function start(room=null,s=0,event='',journey=null,wave=null){
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
   $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');
   $('count').hidden=true;$('hint').hidden=true;
-  Arena.size(light);Sound.begin();tick(last);
+  Arena.size(light);Sound.begin();tick(last);watchFrames();
 }
 function finish(){
   if(mode==='done')return;
@@ -1124,7 +1124,7 @@ function pause(){
   $('exit').onclick=home;
 }
 function resume(){
-  close();mode='play';Sound.pause(false);last=performance.now();resetMeter();frameId=requestAnimationFrame(tick);
+  close();mode='play';Sound.pause(false);last=performance.now();resetMeter();frameId=requestAnimationFrame(tick);watchFrames();
 }
 function syncHand(){
   const p=g.players[side],list=p.cards,val=Math.floor(p.energy/1000);
@@ -1230,8 +1230,29 @@ function render(now,clock){
   syncHand();
   return paintedFrame;
 }
-function tick(now){
+// A few web views throttle display callbacks even while the game is visible.
+// Keep a single RAF pending. Only advance on the timer during a long gap,
+// and don't count timer updates as screen refreshes in the FPS meter.
+let guardTimer=0,displayAt=0;
+function watchFrames(){
+  clearTimeout(guardTimer);
+  displayAt=last;
+  function check(){
+    if(mode!=='play')return;
+    const now=performance.now();
+    const stalled=!document.hidden&&now-displayAt>=150;
+    if(stalled&&now-last>=30)tick(now,true);
+    if(mode==='play')guardTimer=setTimeout(check,stalled?33:100);
+  }
+  guardTimer=setTimeout(check,160);
+}
+function tick(now,backup=false){
   if(mode!=='play')return;
+  if(!backup){
+    displayAt=now;
+    // A resumed browser can report an older timestamp than the last timer.
+    if(now<last){frameId=requestAnimationFrame(tick);return}
+  }
   const delta=Math.min(250,Math.max(0,now-last));last=now;
   let clock;
   if(net){
@@ -1262,7 +1283,7 @@ function tick(now){
   }
   if(!prevPaint||now-prevPaint>=(moving?9.5:30)||g.winner!==null||selected!==hudCard){
     const drawn=render(now,clock);
-    if(drawn!==false)measure(now,moving&&clock>=0&&g.winner===null);
+    if(drawn!==false){if(!backup)measure(now,moving&&clock>=0&&g.winner===null)}
     else if(moving)slow=Math.min(40,slow+6);
     prevPaint=now;
   }
@@ -1270,7 +1291,7 @@ function tick(now){
     endSeen=endSeen||now;
     if(!lostAt&&now-endSeen>(net?1250:580)){finish();return}
   }else endSeen=0;
-  frameId=requestAnimationFrame(tick);
+  if(!backup)frameId=requestAnimationFrame(tick);
 }
 function select(slot){
   if(!g||mode!=='play')return;

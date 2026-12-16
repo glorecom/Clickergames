@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 let now=500,next,world,frames=0,lite=false,underLoad=false,canvasTick=-1;
-const storage=new Map();
+const storage=new Map();let heartbeat;
 const Arena={size(){},draw(g,side,selection,pointer,time,alpha,light,low){
   assert(alpha>=0&&alpha<=1);
   world=g;canvasTick=g.tick;frames++;lite=light;underLoad=low;
@@ -11,7 +11,7 @@ const Arena={size(){},draw(g,side,selection,pointer,time,alpha,light,low){
 const node=()=>({dataset:{},style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},setAttribute(){},pause(){},replaceChildren(){}});
 const nodes=Object.fromEntries([...read('index.html').matchAll(/\sid="([^"]+)"/g)].map(m=>[m[1],node()]));
 nodes.hand.children=Array.from({length:5},node);nodes.hand.children[4].firstElementChild=node();
-const env={Arena,setTimeout(){},clearTimeout(){},performance:{now:()=>now},requestAnimationFrame:cb=>{next=cb;return 1},cancelAnimationFrame(){},
+const env={Arena,setTimeout(f){if(f.name==="check")heartbeat=f},clearTimeout(){},performance:{now:()=>now},requestAnimationFrame:cb=>{next=cb;return 1},cancelAnimationFrame(){},
   navigator:{userAgent:'test'},document:{body:node(),getElementById:k=>nodes[k],querySelectorAll:()=>[],addEventListener(){}},
   window:{...node(),matchMedia:()=>({matches:true})},location:{hash:'',pathname:'/'},ResizeObserver:class{observe(){}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}};
 vm.runInNewContext(['battle.js','duel.js','audio.js','account.js','events.js','game.js'].map(read).join('\n'),env);
@@ -43,6 +43,13 @@ cycle(3,[1000/60]);assert(!lite&&!underLoad);
 nodes.fps.onclick();
 assert.equal(storage.get('glore.smooth'),'on');
 cycle(3,[1000/60]);assert(lite);
+const scheduled=next,at=world.tick;
+now+=190;heartbeat();assert(world.tick>at);assert.equal(next,scheduled);
+const continued=world.tick;
+env.document.hidden=true;now+=110;heartbeat();assert.equal(world.tick,continued);
+env.document.hidden=false;cycle(1,[17]);
+const resumed=world.tick;
+now+=50;heartbeat();assert.equal(world.tick,resumed);
 console.log('Pacing OK. 120 uneven callbacks → 120 frames, 90 Hz → 90 FPS, 120 Hz → 60 FPS. Mode switch OK.');
 
 // Exercise lobby callbacks and end-of-battle navigation with controlled outcomes.

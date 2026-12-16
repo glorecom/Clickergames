@@ -600,3 +600,11 @@ body:not(.playing) #scene[data-sky="3"]:before{content:"";position:absolute;inse
  #rival .art,#boost{animation:reveal .22s ease-out}
 }
 #forts .castle{transform-origin:50% 83%}
+#profile .cup,.crystal{background-color:transparent}
+#profile .cup{background-image:none;height:auto}
+.orbit{
+ -webkit-mask-image:linear-gradient(to bottom,black 49%,transparent 73%);
+ mask-image:linear-gradient(to bottom,black 49%,transparent 73%)}
+body:not(.playing) #scene[data-sky="3"]:before{
+ -webkit-mask-image:linear-gradient(black 36%,transparent 44%);
+ mask-image:linear-gradient(black 36%,transparent 44%)}
