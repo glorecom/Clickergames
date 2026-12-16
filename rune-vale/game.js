@@ -343,6 +343,8 @@ $('sky').onclick=()=>{
   theme=(theme+1)%themes.length;
   try{localStorage.setItem('glore.sky',theme)}catch{}
   paintTheme();Sound.sample('pick');
+  if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    $('scene').animate?.([{opacity:.42},{opacity:1}],{duration:420,easing:'ease-out'});
 };
 paintTheme();
 
@@ -1089,7 +1091,8 @@ function finish(){
   const peer=net&&duelRival(net.peer);
   const hero=peer?'<div class="playerTitle">'+pic(peer.pic)+'<span>Соперник<h3>'+peer.name+'</h3></span></div>':
     '<i class="'+(win?'cup':'art')+' hero" style="--x:33.45%;--y:99.6%"></i>';
-  modal(title,hero+pay(win?(net?60:40+battleLevel*20):draw?25:15)+'<h3>'+(win?'+'+delta+' кубков':why)+'</h3>'+
+  const laurels=win?'<div class="victory">'+icon('chalice')+'</div>':'';
+  modal(title,laurels+(win&&!peer?'':hero)+pay(win?(net?60:40+battleLevel*20):draw?25:15)+'<h3>'+(win?'+'+delta+' кубков':why)+'</h3>'+
     (win?'<p>'+why+'</p>':'')+
     (advanced?'<h3>'+(trip.stage===2?'Поход завершён!':'Пройден этап '+(trip.stage+1)+' из 3')+'</h3>':'')+
     (reward.earned?'<div class="gift">Награда · +'+reward.earned+' ★'+(reward.unlocked.length?'<small>Новые портреты · '+reward.unlocked.join(', ')+'</small>':'')+'</div>':'')+
@@ -1199,7 +1202,7 @@ function render(now,clock){
   if($('count').hidden!==(clock>=0))$('count').hidden=clock>=0;
   if(clock<0){
     const countdown=clock<-400?String(Math.min(3,Math.ceil((-clock-400)/1000))):'В бой!';
-    if($('count').textContent!==countdown)$('count').textContent=countdown;
+    if($('count').textContent!==countdown)$('count').innerHTML='<span>'+countdown+'</span>';
   }
   const opening=g.players[side].used===0&&g.tick<180;
   let hint=clock<0||aim?'':selected>=0?(cards[selected].spell?'Выбери цель':cards[selected].building?'Поставь здание внизу':'Высади отряд внизу'):opening?'Выбери карту':g.tick>=TIME-900&&g.tick<TIME-860?'Двойная мана!':g.tick>=160&&g.tick<215&&g.gem>=0?'Кристалл даёт +2 маны':'';
@@ -1218,7 +1221,11 @@ function render(now,clock){
     const start=(i?side:1-side)*3;
     const towers=+!g.towers[start].hp + +!g.towers[start+1].hp;
     const score=$(i?'redScore':'blueScore');
-    if(score.textContent!==String(towers))score.textContent=towers;
+    if(score.textContent!==String(towers)){
+      score.textContent=towers;
+      if(towers&&!underLoad&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        score.animate?.([{transform:'scale(1)'},{transform:'scale(1.38)'},{transform:'scale(1)'}],310);
+    }
   }
   syncHand();
   return paintedFrame;
