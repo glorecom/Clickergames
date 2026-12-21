@@ -823,15 +823,15 @@ const Arena=(()=>{
  const units=[],labels=[],zones=new Uint8Array(256);
  let labelCount=0;
  const ascending=(a,b)=>a.y-b.y,descending=(a,b)=>b.y-a.y;
- function draw(g,side,selection,pointer,now,alpha,light,low){
-   try{return paintFrame(g,side,selection,pointer,now,alpha,light,low)}
+ function draw(g,side,selection,pointer,now,alpha,light,low,terrain=0){
+   try{return paintFrame(g,side,selection,pointer,now,alpha,light,low,terrain)}
    catch(error){
      if(!renderer||safe||failed)throw error;
      renderer=batch=null;failed=true;
-     return paintFrame(g,side,selection,pointer,now,alpha,light,low);
+     return paintFrame(g,side,selection,pointer,now,alpha,light,low,terrain);
    }
  }
- function paintFrame(g,side,selection,pointer,now,alpha=1,light=false,low=false){
+ function paintFrame(g,side,selection,pointer,now,alpha=1,light=false,low=false,terrain=0){
    if(!canvas.width||!canvas.height)return;
    if(low!==pressure||compact!==light)size(light,low);
    compact=light;pressure=low;
@@ -846,7 +846,7 @@ const Arena=(()=>{
      if(surface.hidden!==hide)surface.hidden=hide;
    }
    if(!batch)ctx.clearRect(0,0,400,500);
-   if(!reduce&&!compact&&!g.raid){
+   if(!reduce&&!compact&&!g.raid&&(!terrain||terrain===2)){
      // One batched path for the snow. The lamps are part of the background.
      ctx.beginPath();
      for(let i=0;i<(touch?14:32);i++){

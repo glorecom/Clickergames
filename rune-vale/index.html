@@ -11,22 +11,23 @@
 <meta property="og:title" content="Run the Glore">
 <link rel="preload" as="image" href="rift.svg">
 <link rel="icon" href="gem.svg?v=3" type="image/svg+xml">
-<link rel="preload" as="image" href="hall.webp">
+<link rel="preload" as="image" href="dawn.webp">
 <link rel="preload" as="image" href="frostcourt.svg?v=7.5">
 <link rel="preload" as="image" href="posts.webp">
 <link rel="preload" as="image" href="band.webp">
 <link rel="preload" as="image" href="brigade.webp">
-<link rel="stylesheet" href="game.css?v=7.7">
+<link rel="stylesheet" href="game.css?v=8.0">
 <script defer src="gestures.js?v=6.5"></script>
-<script defer src="battle.js?v=7.7"></script>
+<script defer src="battle.js?v=8.0"></script>
 <script defer src="batch.js?v=6.8"></script>
-<script defer src="view.js?v=7.7"></script>
-<script defer src="audio.js?v=7.7"></script>
+<script defer src="view.js?v=8.0"></script>
+<script defer src="audio.js?v=8.0"></script>
 <script defer src="config.js"></script>
-<script defer src="duel.js?v=7.7"></script>
+<script defer src="duel.js?v=8.0"></script>
 <script defer src="account.js?v=7.4"></script>
 <script defer src="events.js?v=7.2"></script>
-<script defer src="game.js?v=7.7"></script>
+<script defer src="isles.js?v=8.0"></script>
+<script defer src="game.js?v=8.0"></script>
 </head>
 <body>
 <div id="gameRoot">
@@ -169,8 +170,11 @@
     <button id="sky" aria-label="Сменить фон">
       <svg viewBox="0 0 28 24" aria-hidden="true"><circle cx="19" cy="6" r="3" fill="currentColor" stroke="none"/><path d="M1 21L10 6L17 17L21 12L27 21Z"/></svg>
       <span id="skyName">Долина</span><svg aria-hidden="true"><use href="#back"/></svg>
-    </button></div>
+    </button>
     <button id="journey"><svg><use href="#crest"/></svg><span><b id="rankTitle"></b><small id="rankGoal"></small><i><em id="rankFill"></em></i></span><svg><use href="#back"/></svg></button>
+    <button id="grounds" aria-label="Арены"><svg><use href="#crest"/></svg>Арены</button></div>
+    <button id="isles" aria-label="Архипелаг"><span class="isleName"><small>КАМПАНИЯ &nbsp;·&nbsp; 8.0</small><b>Архипелаг</b></span>
+      <span class="isleNext"><b id="isleProgress"></b><small>★ <em id="isleStars"></em></small></span><svg><use href="#back"/></svg></button>
     <div class="choose">
       <button class="arrow" id="prev" aria-label="Предыдущий соперник"><svg><use href="#back"/></svg></button>
       <button id="rival" aria-label="Сменить соперника"></button>
@@ -190,6 +194,7 @@
     <div id="field">
       <div id="forts" hidden aria-hidden="true"></div><canvas id="fastBoard" hidden aria-hidden="true"></canvas>
       <canvas id="board" aria-label="Арена. Твои синие башни внизу, красные башни соперника вверху."></canvas>
+      <button id="runeButton" hidden><span id="runeIcon"></span><b id="runeMeter"></b><i><em id="runeFill"></em></i></button>
       <div id="bossHp" hidden><span id="bossName"></span><i><b id="bossFill"></b></i></div>
       <button id="meteor" hidden aria-label="Метеор"><svg><use href="#eclipse"/></svg><span>Метеор · <b id="charges"></b></span></button>
       <div id="threat" hidden>Враги · <b id="remaining"></b></div>

@@ -318,7 +318,7 @@ window.addEventListener('storage',e=>{
 });
 $('wallet').onclick=()=>forge();
 function updateTasks(){
-  balance();
+  balance();islandBadge();
   const data=Season.load(localPlayer());
   const done=Season.goals.filter((goal,i)=>data.progress[i]>=goal.target).length;
   $('riftBest').textContent=data.bestWave?'Рекорд · '+data.bestWave:'Выживание';
@@ -330,9 +330,9 @@ function updateTasks(){
   club?.face(face);
   $('portrait').style.cssText='--x:'+(face%4)*100/3+'%;--y:'+Math.floor(face/4)*100/3+'%;--hue:'+hues[face];
 }
-const themes=['Долина','Сияние','Цитадель','Затмение'];
+const themes=['Долина','Сияние','Цитадель','Затмение','Рассвет'];
 let theme=0;
-try{theme=Number(localStorage.getItem('glore.sky')??3)}catch{}
+try{theme=Number(localStorage.getItem('glore.sky')??4)}catch{}
 function paintTheme(){
   if(!Number.isInteger(theme)||!themes[theme])theme=0;
   $('scene').dataset.sky=theme;
@@ -619,7 +619,7 @@ function profile(){
     if(isOwner())$('ownerAccess').onclick=adminLogin;
     $('logout').onclick=async()=>{
       if(u.writing||u.changes?.length||u.conflict||u.flight||Vault.status!=='Сохранено'){toast('Сначала синхронизируй прогресс');return}
-      try{await Vault.logout();install(guest);startGuest()}catch{toast('Не удалось выйти')}
+      try{await Vault.logout();install(guest);syncMap();startGuest()}catch{toast('Не удалось выйти')}
     };
     $('syncNow').onclick=async()=>{
       if(u.flight||u.writing){toast('Ждём подтверждения от сервера');return}
@@ -690,7 +690,8 @@ async function accountTask(method,name,pass,initial){
       if(Vault.user&&!Vault.user.trainingRev)await Vault.logout();
       throw e;
     }
-    install(data);
+    if(transfer)Isles.inherit(localPlayer());
+    install(data);syncMap();
     if(Vault.user.conflict)conflict();
     else if(method!=='resume'||initial)toast('Прогресс сохранён');
   }catch(e){
@@ -735,6 +736,7 @@ function help(){
   '<b>Здания</b> ставь на свободном месте на своей стороне. Вышка стреляет, а казарма отправляет разбойников в бой. Обе стоят 24 секунды и не влияют на счёт башен.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
+  '<b>Архипелаг.</b> Победи на девяти островах. После каждых четырёх карт нажимай на руну справа внизу. За прохождение получишь золото, за победы над боссами — арены. Кубки не меняются. Звёзды можно добрать при повторном прохождении.',
   '<b>Разлом.</b> Победи всех до конца волны. За прорыв союзника к порталу получишь 1 ману. Нажми «Метеор», чтобы ударить по ближайшей к замку группе. Усиления действуют до конца забега.',
   '<b>Наборы.</b> В колоде три независимых набора. Последний выбранный становится активным. Запасные хранятся на устройстве.',
   '<b>FPS</b> показывает частоту отрисовки во время движения. Если бойцов не видно, нажми на счётчик и выбери «Совместимость 2D». Повторное нажатие вернёт режим «Плавность».',
@@ -1052,21 +1054,167 @@ function riftHud(){
     $('charges').textContent=String(r.charges);$('meteor').disabled=!r.charges;
   }
 }
-let trip=null,battleLevel;
+function islandBadge(){
+  const p=Isles.load(localPlayer()),done=Isles.cleared(p);
+  $('isleProgress').textContent=done===9?'Все острова пройдены':'Бой '+(done+1)+' из 9 · '+Isles.levels[done].name;
+  $('isleStars').textContent=Isles.stars(p)+' / 27';
+  $('grounds').dataset.skin=p.arena;
+}
+let mapStatus='';
+function syncMap(){
+  const user=Vault.user;
+  const show=msg=>{
+    if(Vault.user!==user)return;
+    mapStatus=msg;
+    if($('mapStatus'))$('mapStatus').textContent=msg;
+    islandBadge();
+  };
+  if(!user){show('Кубки не меняются · Прогресс на устройстве');return}
+  show('Синхронизация…');
+  const previous=Isles.load(user.uid);
+  Isles.sync(user).then(()=>{
+    show('Сохранено в профиле');
+    if(user===Vault.user&&$('mapStatus')&&mode==='menu'&&previous.marks!==Isles.load(user.uid).marks)islandMap(false);
+  },()=>show('Сохранено на устройстве · ждём сеть'));
+}
+const mapStars=mask=>'<span class="badges">'+[1,2,4].map(n=>'<i class="'+(mask&n?'lit':'')+'">★</i>').join('')+'</span>';
+function islandMap(refresh=true){
+  const p=Isles.load(localPlayer()),done=Isles.cleared(p),levels=Isles.levels;
+  const target=done===9?Math.max(0,[...p.marks].findIndex(x=>x!=='7')):done;
+  const points=levels.map(l=>l.x+','+l.y);
+  const trail='<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+points.join(' ')+'"/><polyline points="'+points.join(' ')+'"/><polyline points="'+points.slice(0,done+1).join(' ')+'"/></svg>';
+  const pins=levels.map(l=>{
+    const i=l.id,lock=i>done,mark=+p.marks[i];
+    return '<button id="isle'+i+'" class="islePin '+(lock?'locked':mark?'won':'current')+(l.boss?' chief':'')+'" style="left:'+l.x+'%;top:'+l.y+'%" aria-label="'+
+      (i+1)+'. '+l.name+(lock?' · закрыто':mark?' · звёзд '+Isles.count(mark):' · открыт')+'">'+
+      (l.boss?pic(l.pic):'<b>'+(i+1)+'</b>')+(lock?'<i class="padlock"></i>':mark?mapStars(mark):'<small>'+l.name+'</small>')+'</button>';
+  }).join('');
+  modal('Архипелаг','<div class="isleSummary"><b>Победы · '+done+'/9</b><span>★ '+Isles.stars(p)+' / 27</span></div>'+
+    '<div class="worldMap">'+trail+pins+'</div>'+
+    '<div class="mapFooter"><span>'+(done===9?'Все регионы пройдены':Isles.regions[levels[target].region])+'</span><button id="mapSkins">Арены '+(1+Math.floor(done/3))+'/4 '+icon('back')+'</button></div>'+
+    action('sail',(done===9?'Повторить':'Бой '+(target+1))+' · '+levels[target].name)+
+    '<p class="localNote" id="mapStatus"></p>');
+  $('mapStatus').textContent=mapStatus;
+  $('mapSkins').onclick=()=>grounds(()=>islandMap(false));
+  $('sail').onclick=()=>briefing(target);
+  levels.forEach(l=>$('isle'+l.id).onclick=()=>l.id>done?toast('Сначала пройди бой '+l.id+' · '+levels[l.id-1].name):briefing(l.id));
+  if(refresh)syncMap();
+}
+function grounds(back=close){
+  const p=Isles.load(localPlayer()),done=Isles.cleared(p);
+  modal('Арены','<div class="terrain">'+Isles.arenas.map((name,i)=>{
+    const lock=done<i*3;
+    return '<button id="terrain'+i+'" data-ground="'+i+'" aria-pressed="'+(p.arena===i)+'" '+(lock?'disabled':'')+'>'+
+      '<span>'+name+'<small>'+(lock?'Победи в бою '+i*3:p.arena===i?'✓ Выбрана':'Выбрать')+'</small></span></button>';
+  }).join('')+'</div><p class="localNote">Выбор меняет вид обычных боёв и дуэлей только у тебя. В Архипелаге и Разломе свои арены.</p>'+action('toMap','К карте островов','green'),back);
+  Isles.arenas.forEach((name,i)=>$('terrain'+i).onclick=()=>{
+    if(done>=i*3&&Isles.choose(localPlayer(),'arena',i)){
+      syncMap();Sound.sample('gem');grounds(back);
+    }
+  });
+  $('toMap').onclick=()=>islandMap();
+}
+function goalList(i,mask){
+  return '<div class="isleGoals">'+Isles.objectives(i).map((obj,j)=>'<div class="'+(mask&(1<<j)?'lit':'')+'"><i>★</i>'+obj+'</div>').join('')+'</div>';
+}
+function briefing(index){
+  const uid=localPlayer(),p=Isles.load(uid),l=Isles.levels[index];
+  if(!Isles.unlocked(p,index))return islandMap();
+  const back=()=>islandMap(false);
+  modal((index+1)+' · '+l.name,
+    '<div class="isleScene region'+l.region+'">'+pic(l.pic)+'<span><small>'+Isles.regions[l.region]+' · '+(l.boss?'БОСС':bots[l.ai].rank)+'</small><b>'+l.desc+'</b></span></div>'+
+    goalList(index,p.marks[index])+
+    (l.boss?'<div class="unlockNote">'+(p.marks[index]==='0'?'Награда за победу · арена ':'Открыта арена ')+'«'+Isles.regions[l.region]+'»</div>':'')+
+    '<div class="runeHead"><b>Выбери руну</b><span>Нажми после 4 карт</span></div>'+
+    '<div class="runeTray">'+Isles.runes.map((r,j)=>'<button id="rune'+j+'">'+pic(r.art)+r.name+'</button>').join('')+'</div>'+
+    '<div id="runeInfo"></div>'+action('land','В бой')+'<p class="localNote">Победа · '+(l.boss?40:25)+' золота'+(p.marks[index]==='0'?' · Впервые +20':'')+'<br>За каждую новую цель +10 · Без кубков</p>'+action('backMap','К карте',''),back);
+  function paintRune(){
+    const n=Isles.load(uid).rune;
+    Isles.runes.forEach((r,j)=>$('rune'+j).setAttribute('aria-pressed',j===n?'true':'false'));
+    $('runeInfo').textContent=Isles.runes[n].desc;
+  }
+  Isles.runes.forEach((r,j)=>$('rune'+j).onclick=()=>{
+    if(uid!==localPlayer())return close();
+    Isles.choose(uid,'rune',j);Sound.sample('pick');paintRune();syncMap();
+  });
+  paintRune();
+  $('backMap').onclick=back;
+  $('land').onclick=()=>{if(uid===localPlayer())start(null,0,'isles',null,Isles.start(deck,index,Isles.load(uid).rune))};
+}
+function islandEnd(){
+  const i=g.island.index,l=Isles.levels[i],win=g.winner===0;
+  if(battleOwner!==localPlayer()){home();return}
+  const {mask,extra,gold}=Isles.finish(battleOwner,g);
+  const p=Isles.load(battleOwner),unlocked=l.boss&&(extra&1);
+  const reward=Season.record(battleOwner,g.event,g.players[0].used,win,null);
+  updateTasks();if(extra)syncMap();
+  Sound.menu();Sound.sample(win?'win':g.winner===-1?'gem':'loss');
+  const map=()=>{home();islandMap()};
+  modal(win?i===8?'Архипелаг покорён!':'Остров взят!':g.winner===-1?'Ничья':'Поражение',
+    '<div class="isleResult region'+l.region+'"><b>'+l.name+'</b>'+mapStars(mask)+'</div>'+
+    (win?pay(gold):'<p>Смени руну или колоду и попробуй снова.</p>')+
+    goalList(i,mask)+
+    (extra?'<div class="unlockNote">Новых звёзд · '+Isles.count(extra)+' &nbsp; Всего · '+Isles.stars(p)+'/27</div>':'')+
+    (reward.earned?'<p>Задания дня · +'+reward.earned+' ★</p>':'')+
+    (unlocked?action('wear','Выбрать арену «'+Isles.regions[l.region]+'»','green'):'')+
+    action('again',win?i<8?'Дальше · '+Isles.levels[i+1].name:'К карте островов':'Повторить')+
+    action('returnMap',win&&i===8?'Повторить':'К карте','')+action('exit','В меню',''),home);
+  if(unlocked)$('wear').onclick=()=>{
+    Isles.choose(localPlayer(),'arena',l.region+1);syncMap();
+    $('wear').textContent='✓ Арена выбрана';$('wear').disabled=true;Sound.sample('gem');
+  };
+  $('exit').onclick=home;
+  $('again').onclick=()=>{if(win&&i===8)return map();home();briefing(win?i+1:i)};
+  $('returnMap').onclick=win&&i===8?()=>{home();briefing(i)}:map;
+}
+function runeHud(){
+  const s=g.island,n=Isles.charge(g);
+  if($('runeButton').dataset.charge!==String(n)){
+    $('runeButton').dataset.charge=String(n);
+    $('runeFill').style.width=n*25+'%';
+    $('runeMeter').textContent=n===4?'Готово':n+'/4';
+    $('runeButton').setAttribute('aria-label',Isles.runes[s.rune].name+' · '+$('runeMeter').textContent);
+  }
+  if(s.leader?.hp){
+    $('bossHp').hidden=false;
+    const value=Math.ceil(100*s.leader.hp/s.leader.max)+'%';
+    if($('bossFill').style.width!==value)$('bossFill').style.width=value;
+  }else if(!$('bossHp').hidden)$('bossHp').hidden=true;
+}
+$('runeButton').onclick=()=>{
+  if(mode!=='play'||!g?.island||g.winner!==null)return;
+  if(Isles.charge(g)<4)return toast('Разыграй ещё карт · '+(4-Isles.charge(g)));
+  if(!Isles.cast(g))return toast(g.island.rune?'Все здоровы · заряд сохранён':'Нет вражеских бойцов · заряд сохранён');
+  selected=-1;drag=aim=null;lastHud=-1;
+  Sound.sample(['thunder','heal','steel'][g.island.rune],.68);runeHud();
+};
+$('isles').onclick=()=>islandMap();
+$('grounds').onclick=()=>grounds();
+window.addEventListener('online',()=>syncMap());
+let trip=null,battleLevel,terrain=0;
 function start(room=null,s=0,event='',journey=null,wave=null){
   trip=journey;
-  battleLevel=trip?.stage??prefs.level;
+  const stage=event==='isles'?Isles.levels[wave.island.index]:null;
+  battleLevel=stage?.ai??trip?.stage??prefs.level;
   cancelAnimationFrame(frameId);close();net=room;side=s;
-  g=room?room.engine.at(0):event==='rift'?(wave||Vale.siege(deck)):Vale.create(event==='trial'?Vale.trial:deck,Vale.opponent(battleLevel),event);
+  g=stage?wave:room?room.engine.at(0):event==='rift'?(wave||Vale.siege(deck)):Vale.create(event==='trial'?Vale.trial:deck,Vale.opponent(battleLevel),event);
   if(!room)g.training=purse().levels.slice();
   battleOwner=localPlayer();
   $('bossHp').hidden=true;
   $('battle').classList.toggle('riftMode',!!g.raid);
+  terrain=stage?g.ground:g.raid?0:Isles.load(localPlayer()).arena;
+  $('battle').dataset.ground=terrain;
+  $('runeButton').hidden=!stage;
+  if(stage){
+    $('runeButton').dataset.charge='';
+    $('runeIcon').innerHTML=pic(Isles.runes[g.island.rune].art);
+    $('bossName').textContent=cards[stage.pic].name;
+  }
   $('meteor').hidden=$('threat').hidden=!g.raid;
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
   worstRate=Infinity;longest=peakUnits=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
-  const rival=g.raid?{name:'Волна '+g.raid.wave,rank:g.raid.boss?'Босс':g.raid.name,pic:cards[g.raid.plan[0].id].portrait??g.raid.plan[0].id}:room?duelRival(room.peer):bots[battleLevel];
+  const rival=stage?{pic:stage.pic,name:stage.name,rank:'Бой '+(stage.id+1)+'/9'}:g.raid?{name:'Волна '+g.raid.wave,rank:g.raid.boss?'Босс':g.raid.name,pic:cards[g.raid.plan[0].id].portrait??g.raid.plan[0].id}:room?duelRival(room.peer):bots[battleLevel];
   const eventName=event==='trial'?'Восьмёрка':trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
   $('opponent').innerHTML=pic(rival.pic)+'<span><b class="'+(rival.name.length>9?'longNick':'')+'">'+rival.name+'</b><small>'+(eventName||rival.rank)+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
@@ -1077,6 +1225,7 @@ function start(room=null,s=0,event='',journey=null,wave=null){
 function finish(){
   if(mode==='done')return;
   mode='done';cancelAnimationFrame(frameId);
+  if(g.island){islandEnd();return}
   if(g.raid){riftEnd();return}
   const win=g.winner===side,draw=g.winner===-1,delta=win?(net?20:10*(battleLevel+1)):0;
   prefs.played++;prefs.run=win?prefs.run+1:0;prefs.best=Math.max(prefs.run,prefs.best);
@@ -1120,7 +1269,7 @@ function pause(){
     $('cont').onclick=close;
   }else{
     mode='pause';Sound.pause(true);cancelAnimationFrame(frameId);
-    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+(g.raid?g.raid.name:bots[battleLevel].name)+'</p>'+(g.raid?relicList(g.raid):'')+performanceNote()+action('cont','Продолжить')+action('exit','В меню',''),resume);
+    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+(g.island?Isles.levels[g.island.index].name:g.raid?g.raid.name:bots[battleLevel].name)+'</p>'+(g.island?goalList(g.island.index,Isles.load(battleOwner).marks[g.island.index])+'<p>'+Isles.runes[g.island.rune].desc+'</p>':g.raid?relicList(g.raid):'')+performanceNote()+action('cont','Продолжить')+action('exit','В меню',''),resume);
     $('cont').onclick=resume;
   }
   $('exit').onclick=home;
@@ -1193,13 +1342,13 @@ $('fps').onclick=()=>{
 };
 function render(now,clock){
   const progress=net?(clock-Match.BUFFER)*HZ/1000-g.tick:acc*HZ/1000;
-  const paintedFrame=Arena.draw(g,side,selected,aim,now,g.winner===null?Vale.clamp(progress,0,1):1,light,underLoad);
+  const paintedFrame=Arena.draw(g,side,selected,aim,now,g.winner===null?Vale.clamp(progress,0,1):1,light,underLoad,terrain);
   // Only refresh controls and audio when the simulation or selection changes.
   if(clock>=0&&lastHud===g.tick&&hudCard===selected&&hudAim===!!aim&&hudLost===!!lostAt)return paintedFrame;
   lastHud=clock<0?-1:g.tick;hudCard=selected;hudAim=!!aim;hudLost=!!lostAt;
   let seconds=Math.ceil((g.limit-g.tick)/HZ),txt=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   if($('clock').textContent!==txt){$('clock').textContent=txt;$('clock').classList.toggle('urgent',seconds<=15)}
-  const noBoost=!!g.raid||(g.event!=='rush'&&seconds>45);
+  const noBoost=!!g.raid||(!g.island?.haste&&g.event!=='rush'&&seconds>45);
   if($('boost').hidden!==noBoost)$('boost').hidden=noBoost;
   if($('count').hidden!==(clock>=0))$('count').hidden=clock>=0;
   if(clock<0){
@@ -1213,6 +1362,14 @@ function render(now,clock){
   if(g.raid&&clock>=0&&!aim&&selected<0){
     const r=g.raid,up=r.plan[r.next],left=up?up.at-g.tick:Infinity;
     hint=r.boss&&g.tick<52?'Босс · '+r.name:left<=40?(up.lane?'Справа':'Слева')+' · '+Math.ceil(left/HZ):'';
+  }
+  if(g.island){
+    runeHud();
+    const s=g.island,l=Isles.levels[s.index],until=s.next-g.tick;
+    if(!aim&&selected<0&&clock>=0){
+      if(until>0&&until<=65)hint=(l.boss?'Босс':cards[l.ally].name)+(s.lane?' справа':' слева')+' · '+Math.ceil(until/HZ);
+      else if(Isles.charge(g)===4&&s.casts===0&&g.tick%120<42)hint='Руна готова ↘';
+    }
   }
   if(lostAt)hint='Ждём связи…';
   if($('hint').hidden!==!hint)$('hint').hidden=!hint;
@@ -1268,7 +1425,8 @@ function tick(now,backup=false){
     acc+=delta;clock=acc;
     while(acc>=50&&g.winner===null){
       if(!g.raid&&g.tick>=g.aiAt)g.aiAt=g.tick+Vale.think(g,battleLevel);
-      Vale.step(g);acc-=50;
+      if(g.island)Isles.advance(g);else Vale.step(g);
+      acc-=50;
     }
   }
   // Prefer one paint per display callback, including 80/90 Hz displays.
@@ -1361,7 +1519,7 @@ document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&mode==='menu')updateTasks();
 });
 for(const name of ['resize','glorefit'])window.addEventListener(name,()=>{boardRect=null});
-new ResizeObserver(()=>{boardRect=null;if(g){Arena.size(light,underLoad);if(mode!=='play')Arena.draw(g,side,selected,aim,performance.now(),1,light,underLoad)}}).observe($('field'));
+new ResizeObserver(()=>{boardRect=null;if(g){Arena.size(light,underLoad);if(mode!=='play')Arena.draw(g,side,selected,aim,performance.now(),1,light,underLoad,terrain)}}).observe($('field'));
 function change(d){prefs.level=(prefs.level+d+3)%3;Sound.sample('pick');save();rival()}
 $('chest').onclick=()=>treasure();$('trip').onclick=campaign;
 $('events').onclick=events;$('quests').onclick=quests;
@@ -1380,7 +1538,7 @@ const invite=Online.parse(location.hash);
 window.addEventListener('online',reportGuest);
 async function launch(){
   if(Vault.remembered())await accountTask('resume');
-  if(!Vault.user&&!Vault.remembered())startGuest();
+  if(!Vault.user&&!Vault.remembered()){syncMap();startGuest()}
   if(invite.length===10&&$('overlay').hidden)friends(invite);
 }
 launch();

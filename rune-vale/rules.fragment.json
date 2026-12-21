@@ -235,5 +235,24 @@
         }
       }
     }
+  },
+  "runeValeIsles": {
+    "$uid": {
+      ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password'",
+      ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'password' && newData.exists()",
+      ".validate": "newData.hasChildren(['marks','rune','arena'])",
+      "marks": {
+        ".validate": "newData.isString() && newData.val().matches(/^[1357]*0*$/) && newData.val().length === 9"
+      },
+      "rune": {
+        ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 2"
+      },
+      "arena": {
+        ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 3"
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
   }
 }

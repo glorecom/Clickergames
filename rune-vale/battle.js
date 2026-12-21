@@ -495,7 +495,7 @@ const Vale = (() => {
       const x=BRIDGES[(g.tick/(20*HZ)-1)%2];
       for(let s=0;s<2;s++)deploy(g,s,10,x,orient(321,s),'flock-'+s+'-'+g.tick);
     }
-    const refill=g.raid?Math.round(34*(1+.2*g.raid.buffs[2])):g.event==='rush'||g.tick>=TIME-900?48:24;
+    const refill=g.island?.haste?48:g.raid?Math.round(34*(1+.2*g.raid.buffs[2])):g.event==='rush'||g.tick>=TIME-900?48:24;
     for(let p of g.players)p.energy=Math.min(10000,p.energy+refill);
     if(!g.raid&&g.tick%400===160)g.gem=(Math.floor(g.tick/400))%2;
     if(g.gem>=0){
@@ -551,6 +551,6 @@ const Vale = (() => {
     play(g,s,id,x,y);
     return Math.round([123,64,21][level]+rand()*[74,46,12][level]);
   }
-  return {trial,recruits,opponent,scaled,siege,offers,relics,meteor,HZ,TIME,BRIDGES,START,cards,bots,toString,parseDeck,clamp,orient,create,play,valid,step,score,think};
+  return {deploy,note,hit,trial,recruits,opponent,scaled,siege,offers,relics,meteor,HZ,TIME,BRIDGES,START,cards,bots,toString,parseDeck,clamp,orient,create,play,valid,step,score,think};
 })();
 if(typeof module!=='undefined')module.exports=Vale;

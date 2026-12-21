@@ -14,7 +14,7 @@ nodes.hand.children=Array.from({length:5},node);nodes.hand.children[4].firstElem
 const env={Arena,setTimeout(f){if(f.name==="check")heartbeat=f},clearTimeout(){},performance:{now:()=>now},requestAnimationFrame:cb=>{next=cb;return 1},cancelAnimationFrame(){},
   navigator:{userAgent:'test'},document:{body:node(),getElementById:k=>nodes[k],querySelectorAll:()=>[],addEventListener(){}},
   window:{...node(),matchMedia:()=>({matches:true})},location:{hash:'',pathname:'/'},ResizeObserver:class{observe(){}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}};
-vm.runInNewContext(['battle.js','duel.js','audio.js','account.js','events.js','game.js'].map(read).join('\n'),env);
+vm.runInNewContext(['battle.js','duel.js','audio.js','account.js','events.js','isles.js','game.js'].map(read).join('\n'),env);
 const V=vm.runInNewContext('Vale',env);
 function cycle(n,dt){
   frames=0;
@@ -54,7 +54,7 @@ console.log('Pacing OK. 120 uneven callbacks → 120 frames, 90 Hz → 90 FPS, 1
 
 // Exercise lobby callbacks and end-of-battle navigation with controlled outcomes.
 for(const id of ['collect','toFaces','depart','again','exit','close'])nodes[id]=node();
-assert.equal(nodes.skyName.textContent,'Затмение');nodes.sky.onclick();assert.equal(nodes.skyName.textContent,'Долина');
+assert.equal(nodes.skyName.textContent,'Рассвет');nodes.sky.onclick();assert.equal(nodes.skyName.textContent,'Долина');
 nodes.chest.onclick();nodes.collect.onclick();
 assert.equal(nodes.chestMeter.textContent,'✓');
 nodes.close.onclick();
@@ -142,3 +142,23 @@ console.log('Quick upgrade and selection OK');
 nodes.trial.onclick();assert.deepEqual(Array.from(world.players[0].cards),[20,21,22,23,16,17,18,19]);
 nodes.exit.onclick();nodes.fight.onclick();assert(!world.players[0].cards.includes(16));
 console.log('Trial preserves the equipped deck');
+
+for(const id of ['sail','land','mapSkins','mapStatus','runeInfo','backMap','returnMap','wear','toMap','rune0','rune1','rune2'])nodes[id]=node();
+for(let i=0;i<9;i++)nodes['isle'+i]=node();
+for(let i=0;i<4;i++)nodes['terrain'+i]=node();
+nodes.exit.onclick();nodes.isles.onclick();
+assert.match(nodes.panelBody.innerHTML,/Причал/);nodes.sail.onclick();nodes.rune2.onclick();nodes.land.onclick();
+assert.equal(world.island.rune,2);assert(!nodes.runeButton.hidden);
+world.players[0].used=4;nodes.runeButton.onclick();assert.equal(world.island.casts,1);
+assert.deepEqual(Array.from(world.units,u=>u.card),[8,0]);
+const prior=gold(),priorCups=nodes.cups.textContent;
+world.winner=0;cycle(8,[150]);
+assert.equal(gold(),prior+65);assert.equal(nodes.cups.textContent,priorCups);
+nodes.again.onclick();nodes.land.onclick();assert.equal(world.island.index,1);
+world.winner=1;cycle(8,[150]);nodes.again.onclick();nodes.land.onclick();
+assert.equal(world.island.index,1);world.winner=0;cycle(8,[150]);
+nodes.again.onclick();nodes.land.onclick();world.winner=0;cycle(8,[150]);
+nodes.wear.onclick();nodes.exit.onclick();nodes.fight.onclick();
+assert.equal(nodes.battle.dataset.ground,1);assert(nodes.runeButton.hidden);
+assert(!world.island);assert.equal(nodes.cups.textContent,priorCups);
+console.log('Campaign UI: map, rune, rewards, defeat retry, boss cosmetic and regular battle OK');
