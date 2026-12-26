@@ -138,6 +138,7 @@ const Isles=(()=>{
      V.deploy(g,0,8,x,299,'knight-'+s.casts);
      V.deploy(g,0,0,x,330,'bow-'+s.casts);
    }
+   g.record?.moves.push([g.tick,2]);
    s.spent=g.players[0].used;s.casts++;
    return true;
  }

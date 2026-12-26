@@ -11,14 +11,14 @@
 <meta property="og:title" content="Run the Glore">
 <link rel="preload" as="image" href="rift.svg">
 <link rel="icon" href="gem.svg?v=3" type="image/svg+xml">
-<link rel="preload" as="image" href="dawn.webp">
+<link rel="preload" as="image" href="storm.webp">
 <link rel="preload" as="image" href="frostcourt.svg?v=7.5">
 <link rel="preload" as="image" href="posts.webp">
 <link rel="preload" as="image" href="band.webp">
 <link rel="preload" as="image" href="brigade.webp">
-<link rel="stylesheet" href="game.css?v=8.0">
+<link rel="stylesheet" href="game.css?v=9.0">
 <script defer src="gestures.js?v=6.5"></script>
-<script defer src="battle.js?v=8.0"></script>
+<script defer src="battle.js?v=9.0"></script>
 <script defer src="batch.js?v=6.8"></script>
 <script defer src="view.js?v=8.0"></script>
 <script defer src="audio.js?v=8.0"></script>
@@ -26,8 +26,10 @@
 <script defer src="duel.js?v=8.0"></script>
 <script defer src="account.js?v=7.4"></script>
 <script defer src="events.js?v=7.2"></script>
-<script defer src="isles.js?v=8.0"></script>
-<script defer src="game.js?v=8.0"></script>
+<script defer src="isles.js?v=9.0"></script>
+<script defer src="storm.js?v=9.0"></script>
+<script defer src="replays.js?v=9.0"></script>
+<script defer src="game.js?v=9.0"></script>
 </head>
 <body>
 <div id="gameRoot">
@@ -40,6 +42,7 @@
      <stop stop-color="#95edff"/><stop offset=".36" stop-color="#2a83ef"/><stop offset=".68" stop-color="#263bb2"/><stop offset="1" stop-color="#170e53"/>
    </linearGradient>
  </defs>
+ <symbol id="filmIcon" viewBox="0 0 32 32"><rect x="2" y="5" width="28" height="22" rx="4" fill="#122842" stroke="#ffd28b"/><path d="M7 6v20M25 6v20M2 12h5m-5 8h5m18-8h5m-5 8h5" stroke="#ffce88"/><path d="M13 11l8 5-8 5z" fill="#fff1bc" stroke="#ffdf93"/></symbol>
  <symbol id="reliquary" viewBox="0 0 80 80">
    <g stroke="#50200f" stroke-width="2.4" fill="url(#brass)">
      <path d="M7 39V26Q7 12 23 12H57Q73 12 73 26V39Z"/>
@@ -173,8 +176,10 @@
     </button>
     <button id="journey"><svg><use href="#crest"/></svg><span><b id="rankTitle"></b><small id="rankGoal"></small><i><em id="rankFill"></em></i></span><svg><use href="#back"/></svg></button>
     <button id="grounds" aria-label="Арены"><svg><use href="#crest"/></svg>Арены</button></div>
-    <button id="isles" aria-label="Архипелаг"><span class="isleName"><small>КАМПАНИЯ &nbsp;·&nbsp; 8.0</small><b>Архипелаг</b></span>
-      <span class="isleNext"><b id="isleProgress"></b><small>★ <em id="isleStars"></em></small></span><svg><use href="#back"/></svg></button>
+    <div class="adventures">
+      <button id="storm" aria-label="Башня бурь"><small>ЗАХВАТ · 9.0</small><b>Башня бурь</b><span id="stormProgress">Этаж 1 / 5</span></button>
+      <button id="isles" aria-label="Архипелаг"><small>КАМПАНИЯ</small><b>Архипелаг</b><span><em id="isleProgress"></em> · ★ <em id="isleStars"></em></span></button>
+    </div>
     <div class="choose">
       <button class="arrow" id="prev" aria-label="Предыдущий соперник"><svg><use href="#back"/></svg></button>
       <button id="rival" aria-label="Сменить соперника"></button>
@@ -185,7 +190,7 @@
     </div>
     <div class="row dock"><button id="friendsBtn" class="big green"><svg><use href="#swords"/></svg>Дуэль</button>
       <button id="socialBtn" class="big" aria-label="Друзья"><svg><use href="#party"/></svg>Друзья<em id="alerts" hidden></em></button>
-      <button id="deckBtn" class="big"><svg><use href="#folio"/></svg>Колода</button><button id="leaders" class="big"><svg><use href="#chalice"/></svg>Рейтинг</button></div>
+      <button id="deckBtn" class="big"><svg><use href="#folio"/></svg>Колода</button><button id="films" class="big"><svg><use href="#filmIcon"/></svg>Повторы</button><button id="leaders" class="big"><svg><use href="#chalice"/></svg>Рейтинг</button></div>
   </section>
 </main>
 <main id="battle" hidden>
@@ -198,10 +203,20 @@
       <div id="bossHp" hidden><span id="bossName"></span><i><b id="bossFill"></b></i></div>
       <button id="meteor" hidden aria-label="Метеор"><svg><use href="#eclipse"/></svg><span>Метеор · <b id="charges"></b></span></button>
       <div id="threat" hidden>Враги · <b id="remaining"></b></div>
+      <div id="stormHUD" hidden>
+        <div class="stormFlag" id="flag0"><b id="seal0"></b></div>
+        <div class="stormFlag" id="flag1"><b id="seal1"></b></div>
+        <div id="stormGoal"><span id="powerBlue"></span><strong id="targetScore"></strong><span id="powerRed"></span></div>
+      </div>
       <div id="count" hidden></div>
       <div id="hint" hidden></div>
       <div id="boost" hidden>×2</div>
     </div>
+    <section id="viewer" hidden>
+      <div class="filmInfo"><b id="filmTitle"></b><span id="filmClock"></span></div>
+      <input id="seek" type="range" min="0" step="1" value="0" aria-label="Момент повтора">
+      <div class="filmButtons"><button id="filmPlay">Пауза</button><button id="filmRate">×1</button><button id="filmBack">К списку</button></div>
+    </section>
     <section id="tray">
       <div id="manaLine"><i class="crystal"></i><b id="mana"></b><div class="meter"><div id="fill"></div></div></div>
       <div id="hand"></div>

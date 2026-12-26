@@ -156,6 +156,7 @@ const Vale = (() => {
     let target=null;
     for(const u of g.units)if(u.s&&u.hp&&(!target||u.y>target.y))target=u;
     if(!target)return false;
+    g.record?.moves.push([g.tick,3]);
     r.charges--;
     const {x,y}=target;
     g.shots.push({s:0,id:3,spell:true,x,y,at:g.tick+6,from:g.tick});
@@ -188,6 +189,7 @@ const Vale = (() => {
   function play(g,s,id,x,y){
     if(!valid(g,s,id,x,y))return false;
     const c=cards[id], p=g.players[s],slot=p.cards.indexOf(id);
+    g.record?.moves.push([g.tick,s,id,x,y]);
     p.energy-=c.cost*1000; p.used++;
     p.cards[slot]=p.cards.splice(4,1)[0];p.cards.push(id);
     if(c.spell){
@@ -219,7 +221,7 @@ const Vale = (() => {
       const u={s,id:g.serial++,card:id,lane:lane(x),x:x+((j-(c.n-1)/2)*21),y:y+(j===1&&c.n===3?13:0)*(s?-1:1),
         hp:c.hp,max:c.hp,r:c.r,cd:7,ice:0,hit:-10,attack:-10,born:g.tick,dx:x>200?-1:1,walk:0};
       train(g,u);
-      if(c.guard)u.guard=true;
+      if(c.guard||(!s&&g.storm?.has[0]))u.guard=true;
       if(g.raid&&!s)u.hp=u.max=Math.round(u.hp*(1+.2*g.raid.buffs[1]));
       for(const b of g.towers)if(b.hp>0 && dist(u,b)<u.r+b.r+1)u.y=b.y+(s?1:-1)*(u.r+b.r+2);
       u.y=orient(clamp(orient(u.y,s),282,476),s);
@@ -495,9 +497,9 @@ const Vale = (() => {
       const x=BRIDGES[(g.tick/(20*HZ)-1)%2];
       for(let s=0;s<2;s++)deploy(g,s,10,x,orient(321,s),'flock-'+s+'-'+g.tick);
     }
-    const refill=g.island?.haste?48:g.raid?Math.round(34*(1+.2*g.raid.buffs[2])):g.event==='rush'||g.tick>=TIME-900?48:24;
+    const refill=g.storm?(g.storm.haste||g.tick>=g.limit-20*HZ?48:24):g.island?.haste?48:g.raid?Math.round(34*(1+.2*g.raid.buffs[2])):g.event==='rush'||g.tick>=TIME-900?48:24;
     for(let p of g.players)p.energy=Math.min(10000,p.energy+refill);
-    if(!g.raid&&g.tick%400===160)g.gem=(Math.floor(g.tick/400))%2;
+    if(!g.raid&&!g.storm&&g.tick%400===160)g.gem=(Math.floor(g.tick/400))%2;
     if(g.gem>=0){
       const gem={x:BRIDGES[g.gem],y:250};
       let u=g.units.find(u=>!u.building&&u.hp>0&&dist(u,gem)<25);
@@ -526,6 +528,12 @@ const Vale = (() => {
     let ally=g.units.find(u=>u.s===s&&u.hp>=300);
     let enemy=g.towers.filter(t=>t.s!==s&&t.hp>0).sort((a,b)=>a.hp-b.hp)[0];
     let l=def?danger[0].lane:ally?ally.lane:g.gem>=0?g.gem:rand()<.52?lane(enemy.x):+(rand()<.5);
+    if(g.storm&&!def&&rand()<.72){
+      const flags=g.storm.flags;
+      if(flags[0]===s&&flags[1]!==s)l=1;
+      else if(flags[1]===s&&flags[0]!==s)l=0;
+      else if(flags[0]!==flags[1])l=flags[1]===1-s?1:0;
+    }
     function priority(i){
       const c=cards[i];
       let value=rand()*(level===0?6:2);

@@ -318,7 +318,7 @@ window.addEventListener('storage',e=>{
 });
 $('wallet').onclick=()=>forge();
 function updateTasks(){
-  balance();islandBadge();
+  balance();islandBadge();stormBadge();
   const data=Season.load(localPlayer());
   const done=Season.goals.filter((goal,i)=>data.progress[i]>=goal.target).length;
   $('riftBest').textContent=data.bestWave?'Рекорд · '+data.bestWave:'Выживание';
@@ -330,9 +330,9 @@ function updateTasks(){
   club?.face(face);
   $('portrait').style.cssText='--x:'+(face%4)*100/3+'%;--y:'+Math.floor(face/4)*100/3+'%;--hue:'+hues[face];
 }
-const themes=['Долина','Сияние','Цитадель','Затмение','Рассвет'];
+const themes=['Долина','Сияние','Цитадель','Затмение','Рассвет','Буря'];
 let theme=0;
-try{theme=Number(localStorage.getItem('glore.sky')??4)}catch{}
+try{theme=Number(localStorage.getItem('glore.sky')??5)}catch{}
 function paintTheme(){
   if(!Number.isInteger(theme)||!themes[theme])theme=0;
   $('scene').dataset.sky=theme;
@@ -736,6 +736,9 @@ function help(){
   '<b>Здания</b> ставь на свободном месте на своей стороне. Вышка стреляет, а казарма отправляет разбойников в бой. Обе стоят 24 секунды и не влияют на счёт башен.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
+  '<b>Башня бурь.</b> Веди отряды через мосты. Твой мост даёт одно очко в секунду, пока за него не идёт бой. Набери 42 очка или разрушь замок. Пройди пять этажей, выбирая усиления после побед.',
+  '<b>Повторы.</b> В нижнем меню можно посмотреть последние пять одиночных боёв на этом устройстве. Повторы не влияют на награды.',
+  '<b>Код колоды.</b> Открой «Колода» → «Обмен» и скопируй код или введи код друга. Состав можно посмотреть до замены.',
   '<b>Архипелаг.</b> Победи на девяти островах. После каждых четырёх карт нажимай на руну справа внизу. За прохождение получишь золото, за победы над боссами — арены. Кубки не меняются. Звёзды можно добрать при повторном прохождении.',
   '<b>Разлом.</b> Победи всех до конца волны. За прорыв союзника к порталу получишь 1 ману. Нажми «Метеор», чтобы ударить по ближайшей к замку группе. Усиления действуют до конца забега.',
   '<b>Наборы.</b> В колоде три независимых набора. Последний выбранный становится активным. Запасные хранятся на устройстве.',
@@ -744,10 +747,37 @@ function help(){
   ].map(p=>'<p class="left">'+p+'</p>').join('')+action('got','Понятно'));
   $('got').onclick=close;
 }
+function libraryDeck(slot,apply){
+  const back=collection,code=Storm.code(deck);
+  const book=Storm.books.map(([name,desc,list],i)=>'<button class="perkChoice" id="pattern'+i+'">'+pic(list[0])+'<span><b>'+name+'</b>'+desc+'</span>'+icon('back')+'</button>').join('');
+  modal('Обмен колодами','<div class="codeBox"><div><small>ТВОЯ КОЛОДА</small><strong id="myDeckCode">'+code+'</strong></div><button id="copyDeck">Копировать</button></div>'+
+    '<p class="localNote">Передай код другу. Он получит состав и порядок карт. Уровни у каждого свои.</p>'+
+    '<div class="codeBox entry"><input id="deckCode" aria-label="Код колоды" spellcheck="false" autocorrect="off" autocomplete="off" maxlength="16" placeholder="Код друга"><button id="previewDeck">Открыть</button></div>'+
+    '<h3>Готовые колоды</h3>'+book+action('returnDeck','Назад к колоде',''),back);
+  $('copyDeck').onclick=async()=>{
+    try{await navigator.clipboard.writeText(code);toast('Код скопирован')}
+    catch{$('deckCode').value=code;$('deckCode').select();toast('Скопируй выделенный код')}
+  };
+  $('returnDeck').onclick=back;
+  function preview(list,name){
+    if(!list){toast('Нужны 8 разных символов от 0 до 9 и от A до N');return}
+    const again=()=>libraryDeck(slot,apply);
+    const avg=(list.reduce((v,i)=>v+cards[i].cost,0)/8).toFixed(1).replace('.',',');
+    modal(name,'<div class="deckHead"><b>'+Storm.code(list)+'</b><span>'+avg+' маны</span></div><div class="grid">'+
+      list.map((i,k)=>card(i,k,true,purse().levels)).join('')+'</div>'+
+      '<p>Заменить набор '+['I','II','III'][slot]+'? Два других набора сохранятся.</p>'+
+      action('applyDeck','Использовать колоду')+action('anotherDeck','Назад',''),again);
+    $('anotherDeck').onclick=again;$('applyDeck').onclick=()=>apply(list);
+  }
+  $('previewDeck').onclick=()=>preview(Storm.decode($('deckCode').value),'Колода друга');
+  $('deckCode').onkeydown=e=>{if(e.key==='Enter')$('previewDeck').onclick()};
+  Storm.books.forEach(([name,desc,list],i)=>$('pattern'+i).onclick=()=>preview(list,name));
+}
+
 function collection(){
   const owner=localPlayer();
   let selected=-1;
-  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="quick"><button id="forgeBtn"></button><div id="choice"></div></div><button id="trial" class="trial"><span class="faces">'+Vale.recruits.slice(0,4).map(pic).join('')+'</span><span>Испытать восьмёрку<small>Бой с ботом · колода сохранится</small></span>'+icon('back')+'</button><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
+  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="quick"><button id="forgeBtn"></button><div id="choice"></div></div><div class="deckTools"><button id="bookBtn">Обмен и колоды</button><button id="trial" class="trial"><span class="faces">'+Vale.recruits.slice(0,4).map(pic).join('')+'</span><span>Испытать восьмёрку</span></button></div><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
   $('trial').onclick=()=>start(null,0,'trial');
   $('forgeBtn').onclick=()=>forge(collection);
   $('done').onclick=close;
@@ -759,9 +789,13 @@ function collection(){
     if([0,1,2].includes(existing?.slot)&&Array.isArray(existing.sets)&&existing.sets.length===3&&
        existing.sets.every(s=>typeof s==='string'&&Vale.toString(Vale.parseDeck(s))===s))kit=existing;
   }catch{}
+  $('bookBtn').onclick=()=>libraryDeck(kit.slot,list=>{
+    if(owner!==localPlayer())return close();
+    deck.splice(0,deck.length,...list);stash();save();collection();Sound.sample('gem');toast('Колода обновлена');
+  });
   const active=Vale.toString(deck);
   const known=kit.sets.indexOf(active);
-  if(known!==-1)kit.slot=known;
+  if(known!==-1&&kit.sets[kit.slot]!==active)kit.slot=known;
   function stash(){
     kit.sets[kit.slot]=Vale.toString(deck);
     try{localStorage.setItem(key,JSON.stringify(kit))}catch{toast('Набор доступен до закрытия колоды')}
@@ -1056,9 +1090,9 @@ function riftHud(){
 }
 function islandBadge(){
   const p=Isles.load(localPlayer()),done=Isles.cleared(p);
-  $('isleProgress').textContent=done===9?'Все острова пройдены':'Бой '+(done+1)+' из 9 · '+Isles.levels[done].name;
+  $('isleProgress').textContent=done===9?'Пройдено':'Бой '+(done+1)+'/9';
   $('isleStars').textContent=Isles.stars(p)+' / 27';
-  $('grounds').dataset.skin=p.arena;
+  $('grounds').dataset.skin=Storm.load(localPlayer()).wear?4:p.arena;
 }
 let mapStatus='';
 function syncMap(){
@@ -1102,16 +1136,20 @@ function islandMap(refresh=true){
 }
 function grounds(back=close){
   const p=Isles.load(localPlayer()),done=Isles.cleared(p);
-  modal('Арены','<div class="terrain">'+Isles.arenas.map((name,i)=>{
-    const lock=done<i*3;
-    return '<button id="terrain'+i+'" data-ground="'+i+'" aria-pressed="'+(p.arena===i)+'" '+(lock?'disabled':'')+'>'+
-      '<span>'+name+'<small>'+(lock?'Победи в бою '+i*3:p.arena===i?'✓ Выбрана':'Выбрать')+'</small></span></button>';
-  }).join('')+'</div><p class="localNote">Выбор меняет вид обычных боёв и дуэлей только у тебя. В Архипелаге и Разломе свои арены.</p>'+action('toMap','К карте островов','green'),back);
+  const extra=Storm.load(localPlayer()),active=extra.wear?4:p.arena;
+  modal('Арены','<div class="terrain">'+[...Isles.arenas,'Гроза'].map((name,i)=>{
+    const lock=i===4?!extra.clears:done<i*3;
+    return '<button id="terrain'+i+'" data-ground="'+i+'" aria-pressed="'+(active===i)+'" '+(lock?'disabled':'')+'>'+
+      '<span>'+name+'<small>'+(lock?i===4?'Пройди Башню бурь':'Победи в бою '+i*3:active===i?'✓ Выбрана':'Выбрать')+'</small></span></button>';
+  }).join('')+'</div><p class="localNote">Выбор меняет вид обычных боёв и дуэлей только у тебя. В кампаниях и Разломе свои арены. «Гроза» сохраняется на этом устройстве.</p>'+action('toMap','К карте островов','green'),back);
   Isles.arenas.forEach((name,i)=>$('terrain'+i).onclick=()=>{
     if(done>=i*3&&Isles.choose(localPlayer(),'arena',i)){
-      syncMap();Sound.sample('gem');grounds(back);
+      Storm.equip(localPlayer(),false);syncMap();Sound.sample('gem');grounds(back);
     }
   });
+  $('terrain4').onclick=()=>{
+    if(Storm.equip(localPlayer(),true)){Sound.sample('gem');grounds(back)}
+  };
   $('toMap').onclick=()=>islandMap();
 }
 function goalList(i,mask){
@@ -1160,7 +1198,7 @@ function islandEnd(){
     action('again',win?i<8?'Дальше · '+Isles.levels[i+1].name:'К карте островов':'Повторить')+
     action('returnMap',win&&i===8?'Повторить':'К карте','')+action('exit','В меню',''),home);
   if(unlocked)$('wear').onclick=()=>{
-    Isles.choose(localPlayer(),'arena',l.region+1);syncMap();
+    Storm.equip(localPlayer(),false);Isles.choose(localPlayer(),'arena',l.region+1);syncMap();
     $('wear').textContent='✓ Арена выбрана';$('wear').disabled=true;Sound.sample('gem');
   };
   $('exit').onclick=home;
@@ -1192,17 +1230,209 @@ $('isles').onclick=()=>islandMap();
 $('grounds').onclick=()=>grounds();
 window.addEventListener('online',()=>syncMap());
 let trip=null,battleLevel,terrain=0;
+function stormBadge(){
+  const p=Storm.load(localPlayer());
+  $('stormProgress').textContent=p.offer.length?'Выбери усиление':p.clears&&p.floor===0?'Пройдено · '+p.clears:'Этаж '+(p.floor+1)+' / 5';
+}
+function stormRules(){
+  return '<p class="left">Проведи бойца по мосту, чтобы поднять синий флаг. Каждый твой мост даёт <b>1 очко в секунду</b>. Пока на нём обе армии, счёт стоит.</p>'+
+    '<p class="left">Набери <b>'+Storm.goal+' очка</b> или разрушь замок. Через 75 секунд решают очки, затем башни и здоровье построек.</p>';
+}
+function powerList(p){
+  return p.picks.length?'<div class="perks">'+p.picks.map(i=>'<span>'+pic(Storm.powers[i].pic)+Storm.powers[i].name+'</span>').join('')+'</div>':'';
+}
+function stormMenu(){
+  const uid=localPlayer(),p=Storm.load(uid),f=Storm.floors[p.floor];
+  const steps=Storm.floors.map((l,i)=>'<b class="'+(i<p.floor?'won':i===p.floor?'current':'')+'">'+(i<p.floor?'✓':i+1)+'</b>').join('');
+  const head='<div class="stormHero"><small>БАШНЯ БУРЬ &nbsp; / &nbsp; '+(f.i+1)+' ИЗ 5</small><strong>'+f.name+'</strong><div class="stairs">'+steps+'</div></div>';
+  if(p.offer.length){
+    modal('Выбери усиление',head+'<p>Действует до конца подъёма. После поражения все усиления сохраняются.</p>'+
+      p.offer.map((i,k)=>{const a=Storm.powers[i];return '<button class="perkChoice" id="perk'+k+'">'+pic(a.pic)+'<span><b>'+a.name+'</b>'+a.desc+'</span>'+icon('back')+'</button>'}).join('')+powerList(p));
+    p.offer.forEach((v,i)=>$('perk'+i).onclick=()=>{
+      if(uid!==localPlayer())return close();
+      if(Storm.choose(uid,v,p.rev)){Sound.sample('gem');stormBadge()}
+      stormMenu();
+    });
+    return;
+  }
+  modal('Захват мостов',head+
+    '<div class="stormFoe">'+pic(f.pic)+'<span><b>'+(f.i===4?'Повелитель бурь':cards[f.pic].name)+'</b>'+f.desc+'</span></div>'+
+    '<div class="stormPrize"><span>Цель · '+Storm.goal+' очка</span><b><i class="coin"></i> +'+f.gold+' золота</b></div>'+
+    action('climb','В бой · этаж '+(p.floor+1))+
+    powerList(p)+stormRules()+
+    '<p class="localNote">За 5 этажей — 315 золота и арена «Гроза». Кубки не меняются. Этаж, усиления и арена сохраняются на этом устройстве.</p>'+
+    (p.clears?'<div class="statline">Подъёмов завершено<b>'+p.clears+'</b></div>':''));
+  $('climb').onclick=()=>{
+    if(uid!==localPlayer())return close();
+    if(Storm.load(uid).rev!==p.rev)return stormMenu();
+    start(null,0,'storm',null,Storm.start(deck,p));
+  };
+}
+function stormEnd(){
+  if(battleOwner!==localPlayer())return home();
+  const s=g.storm,f=Storm.floors[s.floor],win=g.winner===0,final=win&&s.floor===4;
+  const amount=Storm.finish(battleOwner,g);
+  const reward=Season.record(battleOwner,g.event,g.players[0].used,win,null);
+  updateTasks();Sound.menu();Sound.sample(win?'win':g.winner===-1?'gem':'loss');
+  const label=!g.towers[2].hp||!g.towers[5].hp?'Замок разрушен':g.tick>=g.limit?'Время вышло':'Цель достигнута';
+  modal(final?'Башня покорена!':win?'Этаж пройден':g.winner===-1?'Ничья':'Поражение',
+    '<div class="stormHero finishHero"><small>'+f.name.toUpperCase()+' · '+label+'</small><strong>'+s.score.join(' — ')+'</strong></div>'+
+    (amount?pay(amount):!win?'<p>Этаж сохранён. Попробуй захватить второй мост, пока враг занят на первом.</p>':'')+
+    '<div class="statline">Захваты мостов<b>'+s.swaps.join(' — ')+'</b></div>'+
+    '<div class="statline">Сыграно карт<b>'+g.players.map(p=>p.used).join(' — ')+'</b></div>'+
+    (reward.earned?'<p>Задания дня · +'+reward.earned+' ★</p>':'')+
+    (final?'<p>Арена «Гроза» доступна в обычных боях и дуэлях.</p>'+action('equipStorm','Выбрать арену «Гроза»','green'):'')+
+    action('again',final?'Новый подъём':win?'Выбрать усиление':'Повторить этаж')+action('exit','В меню',''),home);
+  if(final)$('equipStorm').onclick=()=>{
+    if(Storm.equip(battleOwner,true)){$('equipStorm').textContent='✓ Арена выбрана';$('equipStorm').disabled=true;Sound.sample('gem')}
+  };
+  $('again').onclick=()=>{home();stormMenu()};
+  $('exit').onclick=home;
+}
+function stormHud(){
+  const s=g.storm;
+  for(let i=0;i<2;i++){
+    const flag=$('flag'+i),control=(s.blocked&(1<<i))?'fight':['free','blue','red'][s.flags[i]+1];
+    if(flag.dataset.control!==control){
+      flag.dataset.control=control;
+      $('seal'+i).textContent=({free:'◇',blue:'◆',red:'✦',fight:'×'})[control];
+    }
+    const bar=$(i?'powerRed':'powerBlue'),points=String(s.score[i]);
+    if(bar.dataset.points!==points){
+      bar.dataset.points=points;
+      bar.style.width=Math.min(100,s.score[i]*100/Storm.goal)+'%';
+      $(i?'redScore':'blueScore').textContent=points;
+    }
+  }
+  if(s.leader?.hp){
+    $('bossHp').hidden=false;
+    const value=Math.ceil(100*s.leader.hp/s.leader.max)+'%';
+    if($('bossFill').style.width!==value)$('bossFill').style.width=value;
+  }else if(!$('bossHp').hidden)$('bossHp').hidden=true;
+}
+function stormHint(){
+  const s=g.storm,left=s.next-g.tick;
+  if(left>0&&left<=3*HZ&&(!s.leader||s.leader.hp))
+    return (s.floor===1?((s.next/HZ-10)%30?'Справа':'Слева'):s.floor===2?'Сброс флагов':s.leader?'Молния':'Босс справа')+' · '+Math.ceil(left/HZ);
+  if(g.tick<68)return 'Захвати мосты';
+  return '';
+}
+$('storm').onclick=stormMenu;
+
+let film=null;
+const duration=t=>Math.floor(t/(60*HZ))+':'+String(Math.floor(t/HZ)%60).padStart(2,'0');
+function filmList(){
+  const tapes=Replays.list(localPlayer());
+  const rows=tapes.map((t,i)=>{
+    try{
+      const data=JSON.parse(t.initial),isle=Isles.levels[data.island?.index],floor=Storm.floors[data.storm?.floor];
+      const label=floor?'Башня · '+floor.name:isle?'Остров · '+isle.name:data.raid?'Разлом':Season.modes.find(m=>m.id===data.event)?.name||'Бой с ботом';
+      const tag=t.winner===0?'Победа':t.winner===1?'Поражение':'Ничья';
+      const day=new Date(t.date).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+      return '<button class="perkChoice tape" id="tape'+i+'">'+pic(floor?.pic??isle?.pic??(data.raid?9:8))+'<span><b>'+label+'</b><strong class="outcome'+t.winner+'">'+tag+'</strong> · '+day+'</span><em>'+duration(t.end)+'</em>'+icon('back')+'</button>';
+    }catch{return ''}
+  }).join('');
+  modal('Повторы',(rows||'<div class="stormHero"><strong>Сыграй первый бой</strong></div>')+
+    '<p class="localNote">Здесь хранятся последние пять завершённых одиночных боёв на этом устройстве. Перематывай бой ползунком или смотри с ускорением.</p>'+action('filmExit','В меню','green'));
+  $('filmExit').onclick=close;
+  tapes.forEach((t,i)=>{const el=$('tape'+i);if(el)el.onclick=()=>watchTape(t)});
+}
+function stopTape(){
+  cancelAnimationFrame(frameId);film=null;mode='menu';g=null;
+  $('battle').classList.remove('review');$('tray').hidden=false;$('viewer').hidden=true;
+  $('battle').hidden=true;document.body.classList.remove('playing');$('home').hidden=false;
+  Sound.menu();filmList();
+}
+function filmPause(){
+  if(!film)return;
+  film.paused=!film.paused;
+  if(!film.paused&&film.pos>=film.t.end)film.pos=0;
+  $('filmPlay').textContent=film.paused?'Дальше':'Пауза';
+  Sound.pause(film.paused);film.last=performance.now();
+  cancelAnimationFrame(frameId);
+  if(!film.paused)frameId=requestAnimationFrame(filmTick);
+}
+function filmPaint(now){
+  const {pos,t,seek}=film;
+  g=seek(pos);acc=(pos-g.tick)*50;
+  if(g.tick>=t.end||g.winner!==null){
+    film.paused=true;Sound.pause(true);$('filmPlay').textContent='Заново';
+    $('filmTitle').textContent=t.winner===0?'Победа':t.winner===1?'Поражение':'Ничья';
+  }else $('filmTitle').textContent='Повтор · '+g.players[0].used+' карт';
+  $('filmClock').textContent=duration(pos)+' / '+duration(t.end);
+  $('seek').value=String(Math.floor(pos));
+  render(now,now);
+}
+function filmTick(now){
+  if(mode!=='review'||!film||film.paused)return;
+  const delta=Math.min(250,Math.max(0,now-film.last));film.last=now;
+  film.pos=Math.min(film.t.end,film.pos+delta*film.rate/50);
+  try{filmPaint(now)}catch{return badTape()}
+  if(!film.paused)frameId=requestAnimationFrame(filmTick);
+}
+function badTape(){stopTape();toast('Не удалось открыть повтор')}
+function watchTape(t){
+  try{
+    close();film={seek:Replays.open(t),pos:0,rate:1,t,paused:false,last:performance.now()};
+    g=film.seek(0);net=null;side=0;selected=-1;aim=drag=null;lostAt=0;mode='review';
+    light=fast;underLoad=false;terrain=t.ground;lastHud=-1;
+    $('home').hidden=true;$('battle').hidden=false;document.body.classList.add('playing');
+    $('battle').classList.add('review');$('battle').classList.toggle('riftMode',!!g.raid);
+    $('battle').dataset.ground=terrain;$('tray').hidden=true;$('viewer').hidden=false;
+    setStormBoard();$('bossHp').hidden=true;
+    $('meteor').hidden=$('threat').hidden=!g.raid;$('runeButton').hidden=!g.island;
+    if(g.island){
+      $('runeButton').dataset.charge='';$('runeIcon').innerHTML=pic(Isles.runes[g.island.rune].art);
+      $('bossName').textContent=cards[Isles.levels[g.island.index].pic].name;
+    }
+    $('opponent').innerHTML=icon('filmIcon')+'Повтор';
+    $('stop').innerHTML=icon('x');$('stop').setAttribute('aria-label','Закрыть повтор');
+    $('filmPlay').textContent='Пауза';$('filmRate').textContent='×1';$('seek').max=String(t.end);
+    Arena.size(light);Sound.begin();filmPaint(film.last);
+    frameId=requestAnimationFrame(filmTick);
+  }catch{badTape()}
+}
+$('films').onclick=filmList;
+$('filmBack').onclick=stopTape;$('filmPlay').onclick=filmPause;
+$('filmRate').onclick=()=>{
+  if(!film)return;
+  film.rate=film.rate===4?1:film.rate*2;
+  $('filmRate').textContent='×'+film.rate;
+};
+$('seek').oninput=()=>{
+  if(!film)return;
+  if(!film.paused)filmPause();
+  film.pos=Number($('seek').value);lastHud=-1;
+  $('filmPlay').textContent='Дальше';
+  try{filmPaint(performance.now())}catch{badTape()}
+};
+function setStormBoard(){
+  const storm=!!g.storm;
+  $('battle').classList.toggle('stormFight',storm);
+  $('stormHUD').hidden=!storm;
+  $('blueScore').setAttribute('aria-label',storm?'Твои очки':'Снесено противнику');
+  $('redScore').setAttribute('aria-label',storm?'Очки врага':'Потеряно башен');
+  if(storm){
+    $('powerBlue').dataset.points=$('powerRed').dataset.points='';
+    $('bossName').textContent='Повелитель бурь';
+    $('targetScore').textContent='До '+Storm.goal;
+  }
+}
+
 function start(room=null,s=0,event='',journey=null,wave=null){
   trip=journey;
   const stage=event==='isles'?Isles.levels[wave.island.index]:null;
-  battleLevel=stage?.ai??trip?.stage??prefs.level;
+  const floor=event==='storm'?Storm.floors[wave.storm.floor]:null;
+  battleLevel=floor?.ai??stage?.ai??trip?.stage??prefs.level;
   cancelAnimationFrame(frameId);close();net=room;side=s;
-  g=stage?wave:room?room.engine.at(0):event==='rift'?(wave||Vale.siege(deck)):Vale.create(event==='trial'?Vale.trial:deck,Vale.opponent(battleLevel),event);
+  g=(floor||stage)?wave:room?room.engine.at(0):event==='rift'?(wave||Vale.siege(deck)):Vale.create(event==='trial'?Vale.trial:deck,Vale.opponent(battleLevel),event);
   if(!room)g.training=purse().levels.slice();
   battleOwner=localPlayer();
   $('bossHp').hidden=true;
   $('battle').classList.toggle('riftMode',!!g.raid);
-  terrain=stage?g.ground:g.raid?0:Isles.load(localPlayer()).arena;
+  terrain=floor?4:stage?g.ground:g.raid?0:Storm.load(battleOwner).wear?4:Isles.load(battleOwner).arena;
+  if(!room)Replays.begin(g,terrain);
+  setStormBoard();
   $('battle').dataset.ground=terrain;
   $('runeButton').hidden=!stage;
   if(stage){
@@ -1214,7 +1444,7 @@ function start(room=null,s=0,event='',journey=null,wave=null){
   mode='play';selected=-1;drag=null;aim=null;lastHand=null;endSeen=lostAt=0;
   worstRate=Infinity;longest=peakUnits=0;
   last=performance.now();prevPaint=0;lastHud=-1;slow=0;light=fast;underLoad=false;resetMeter();acc=room?0:-1400;
-  const rival=stage?{pic:stage.pic,name:stage.name,rank:'Бой '+(stage.id+1)+'/9'}:g.raid?{name:'Волна '+g.raid.wave,rank:g.raid.boss?'Босс':g.raid.name,pic:cards[g.raid.plan[0].id].portrait??g.raid.plan[0].id}:room?duelRival(room.peer):bots[battleLevel];
+  const rival=floor?{pic:floor.pic,name:floor.name,rank:'Этаж '+(floor.i+1)+'/5'}:stage?{pic:stage.pic,name:stage.name,rank:'Бой '+(stage.id+1)+'/9'}:g.raid?{name:'Волна '+g.raid.wave,rank:g.raid.boss?'Босс':g.raid.name,pic:cards[g.raid.plan[0].id].portrait??g.raid.plan[0].id}:room?duelRival(room.peer):bots[battleLevel];
   const eventName=event==='trial'?'Восьмёрка':trip?'Поход · '+(trip.stage+1)+'/3':Season.modes.find(m=>m.id===event)?.name;
   $('opponent').innerHTML=pic(rival.pic)+'<span><b class="'+(rival.name.length>9?'longNick':'')+'">'+rival.name+'</b><small>'+(eventName||rival.rank)+'</small></span>';
   $('stop').innerHTML=icon(room?'flag':'pause');$('stop').setAttribute('aria-label',room?'Покинуть дуэль':'Пауза');
@@ -1225,6 +1455,8 @@ function start(room=null,s=0,event='',journey=null,wave=null){
 function finish(){
   if(mode==='done')return;
   mode='done';cancelAnimationFrame(frameId);
+  if(!net&&battleOwner===localPlayer())Replays.save(battleOwner,g);
+  if(g.storm){stormEnd();return}
   if(g.island){islandEnd();return}
   if(g.raid){riftEnd();return}
   const win=g.winner===side,draw=g.winner===-1,delta=win?(net?20:10*(battleLevel+1)):0;
@@ -1260,6 +1492,7 @@ function performanceNote(){
   return '<p class="localNote">Минимум за секунду · <b>'+worstRate+' FPS</b><br>Самый длинный кадр · '+Math.round(longest)+' мс<br>До '+peakUnits+' бойцов · '+Arena.info()+'</p>';
 }
 function pause(){
+  if(mode==='review')return stopTape();
   if(mode==='pause'){resume();return}
   if(mode!=='play')return;
   drag=aim=null;
@@ -1269,7 +1502,7 @@ function pause(){
     $('cont').onclick=close;
   }else{
     mode='pause';Sound.pause(true);cancelAnimationFrame(frameId);
-    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+(g.island?Isles.levels[g.island.index].name:g.raid?g.raid.name:bots[battleLevel].name)+'</p>'+(g.island?goalList(g.island.index,Isles.load(battleOwner).marks[g.island.index])+'<p>'+Isles.runes[g.island.rune].desc+'</p>':g.raid?relicList(g.raid):'')+performanceNote()+action('cont','Продолжить')+action('exit','В меню',''),resume);
+    modal('Пауза','<p>Осталось '+$('clock').textContent+' · '+(g.storm?Storm.floors[g.storm.floor].name:g.island?Isles.levels[g.island.index].name:g.raid?g.raid.name:bots[battleLevel].name)+'</p>'+(g.storm?powerList(Storm.load(battleOwner))+stormRules():g.island?goalList(g.island.index,Isles.load(battleOwner).marks[g.island.index])+'<p>'+Isles.runes[g.island.rune].desc+'</p>':g.raid?relicList(g.raid):'')+performanceNote()+action('cont','Продолжить')+action('exit','В меню',''),resume);
     $('cont').onclick=resume;
   }
   $('exit').onclick=home;
@@ -1348,7 +1581,7 @@ function render(now,clock){
   lastHud=clock<0?-1:g.tick;hudCard=selected;hudAim=!!aim;hudLost=!!lostAt;
   let seconds=Math.ceil((g.limit-g.tick)/HZ),txt=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   if($('clock').textContent!==txt){$('clock').textContent=txt;$('clock').classList.toggle('urgent',seconds<=15)}
-  const noBoost=!!g.raid||(!g.island?.haste&&g.event!=='rush'&&seconds>45);
+  const noBoost=g.storm?!g.storm.haste&&seconds>20:!!g.raid||(!g.island?.haste&&g.event!=='rush'&&seconds>45);
   if($('boost').hidden!==noBoost)$('boost').hidden=noBoost;
   if($('count').hidden!==(clock>=0))$('count').hidden=clock>=0;
   if(clock<0){
@@ -1371,11 +1604,14 @@ function render(now,clock){
       else if(Isles.charge(g)===4&&s.casts===0&&g.tick%120<42)hint='Руна готова ↘';
     }
   }
+  if(g.storm&&clock>=0&&!aim&&selected<0)hint=stormHint();
+  if(mode==='review')hint='';
   if(lostAt)hint='Ждём связи…';
   if($('hint').hidden!==!hint)$('hint').hidden=!hint;
   if(hint&&$('hint').textContent!==hint)$('hint').textContent=hint;
-  Sound.process(g,side);
-  if(g.raid)riftHud();
+  if(!film||(!film.paused&&film.rate===1))Sound.process(g,side);
+  if(g.storm)stormHud();
+  else if(g.raid)riftHud();
   else for(let i=0;i<2;i++){
     const start=(i?side:1-side)*3;
     const towers=+!g.towers[start].hp + +!g.towers[start+1].hp;
@@ -1386,7 +1622,7 @@ function render(now,clock){
         score.animate?.([{transform:'scale(1)'},{transform:'scale(1.38)'},{transform:'scale(1)'}],310);
     }
   }
-  syncHand();
+  if(!film)syncHand();
   return paintedFrame;
 }
 // A few web views throttle display callbacks even while the game is visible.
@@ -1425,7 +1661,7 @@ function tick(now,backup=false){
     acc+=delta;clock=acc;
     while(acc>=50&&g.winner===null){
       if(!g.raid&&g.tick>=g.aiAt)g.aiAt=g.tick+Vale.think(g,battleLevel);
-      if(g.island)Isles.advance(g);else Vale.step(g);
+      if(g.storm)Storm.advance(g);else if(g.island)Isles.advance(g);else Vale.step(g);
       acc-=50;
     }
   }
@@ -1514,6 +1750,7 @@ window.addEventListener('keydown',e=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&film&&!film.paused)filmPause();
   if(mode==='play')resetMeter();
   if(document.hidden&&mode==='play'&&!net)pause();
   if(!document.hidden&&mode==='menu')updateTasks();

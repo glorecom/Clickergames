@@ -14,7 +14,7 @@ nodes.hand.children=Array.from({length:5},node);nodes.hand.children[4].firstElem
 const env={Arena,setTimeout(f){if(f.name==="check")heartbeat=f},clearTimeout(){},performance:{now:()=>now},requestAnimationFrame:cb=>{next=cb;return 1},cancelAnimationFrame(){},
   navigator:{userAgent:'test'},document:{body:node(),getElementById:k=>nodes[k],querySelectorAll:()=>[],addEventListener(){}},
   window:{...node(),matchMedia:()=>({matches:true})},location:{hash:'',pathname:'/'},ResizeObserver:class{observe(){}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}};
-vm.runInNewContext(['battle.js','duel.js','audio.js','account.js','events.js','isles.js','game.js'].map(read).join('\n'),env);
+vm.runInNewContext(['battle.js','duel.js','audio.js','account.js','events.js','isles.js','storm.js','replays.js','game.js'].map(read).join('\n'),env);
 const V=vm.runInNewContext('Vale',env);
 function cycle(n,dt){
   frames=0;
@@ -54,7 +54,7 @@ console.log('Pacing OK. 120 uneven callbacks → 120 frames, 90 Hz → 90 FPS, 1
 
 // Exercise lobby callbacks and end-of-battle navigation with controlled outcomes.
 for(const id of ['collect','toFaces','depart','again','exit','close'])nodes[id]=node();
-assert.equal(nodes.skyName.textContent,'Рассвет');nodes.sky.onclick();assert.equal(nodes.skyName.textContent,'Долина');
+assert.equal(nodes.skyName.textContent,'Буря');nodes.sky.onclick();assert.equal(nodes.skyName.textContent,'Долина');
 nodes.chest.onclick();nodes.collect.onclick();
 assert.equal(nodes.chestMeter.textContent,'✓');
 nodes.close.onclick();
@@ -75,7 +75,7 @@ nodes.close.onclick();nodes.fight.onclick();
 assert.equal(world.event,'');assert(!nodes.opponent.innerHTML.includes('Поход'));
 console.log('Home, campaign and normal match navigation OK.');
 
-for(const id of ['defend','relic0','relic1','relic2','restartRift','choice','forgeBtn','trial','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
+for(const id of ['defend','relic0','relic1','relic2','restartRift','choice','forgeBtn','bookBtn','trial','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
 nodes.book.querySelectorAll=()=>[];
 nodes.deckBtn.onclick();nodes.kit1.onclick();
 assert(nodes.book.innerHTML.includes('Вышка'));
@@ -145,7 +145,7 @@ console.log('Trial preserves the equipped deck');
 
 for(const id of ['sail','land','mapSkins','mapStatus','runeInfo','backMap','returnMap','wear','toMap','rune0','rune1','rune2'])nodes[id]=node();
 for(let i=0;i<9;i++)nodes['isle'+i]=node();
-for(let i=0;i<4;i++)nodes['terrain'+i]=node();
+for(let i=0;i<5;i++)nodes['terrain'+i]=node();
 nodes.exit.onclick();nodes.isles.onclick();
 assert.match(nodes.panelBody.innerHTML,/Причал/);nodes.sail.onclick();nodes.rune2.onclick();nodes.land.onclick();
 assert.equal(world.island.rune,2);assert(!nodes.runeButton.hidden);
@@ -162,3 +162,27 @@ nodes.wear.onclick();nodes.exit.onclick();nodes.fight.onclick();
 assert.equal(nodes.battle.dataset.ground,1);assert(nodes.runeButton.hidden);
 assert(!world.island);assert.equal(nodes.cups.textContent,priorCups);
 console.log('Campaign UI: map, rune, rewards, defeat retry, boss cosmetic and regular battle OK');
+for(const id of ['cont','climb','perk0','perk1','perk2','equipStorm','filmExit','tape0','copyDeck','myDeckCode','deckCode','previewDeck','returnDeck','pattern0','pattern1','pattern2','anotherDeck','applyDeck'])nodes[id]=node();
+nodes.storm.onclick();assert.match(nodes.panelBody.innerHTML,/Врата/);
+nodes.climb.onclick();cycle(20,[150]);assert.equal(world.storm.floor,0);
+const goldAtStorm=gold();
+world.storm.flags[1]=0;world.storm.score[0]=41;world.storm.held[1]=19;
+cycle(10,[150]);assert.equal(gold(),goldAtStorm+35);
+nodes.again.onclick();nodes.perk1.onclick();nodes.climb.onclick();cycle(20,[150]);assert.equal(world.storm.floor,1);
+nodes.stop.onclick();nodes.cont.onclick();cycle(6,[150]);
+const costs=gold();
+world.winner=1;cycle(8,[150]);nodes.exit.onclick();
+nodes.films.onclick();assert.match(nodes.panelBody.innerHTML,/Гнездо/);
+nodes.tape0.onclick();cycle(8,[90]);assert.equal(nodes.viewer.hidden,false);
+nodes.filmRate.onclick();assert.equal(nodes.filmRate.textContent,'×2');
+nodes.filmPlay.onclick();nodes.seek.value=5;nodes.seek.oninput();
+assert.equal(world.tick,5);
+nodes.filmPlay.onclick();cycle(100,[120]);assert.equal(nodes.filmPlay.textContent,'Заново');
+nodes.filmBack.onclick();assert.equal(gold(),costs);
+assert.equal(nodes.viewer.hidden,true);assert.equal(nodes.tray.hidden,false);
+nodes.filmExit.onclick();
+nodes.deckBtn.onclick();nodes.bookBtn.onclick();nodes.deckCode.value='A546-08LF';nodes.previewDeck.onclick();
+assert.match(nodes.panelBody.innerHTML,/A546-08LF/);
+nodes.applyDeck.onclick();nodes.done.onclick();nodes.fight.onclick();
+assert.equal(V.toString(world.players[0].cards),'a54608lf');assert(nodes.stormHUD.hidden);
+console.log('Storm, boosts, playback controls, no double reward, deck import, return to normal fighting OK');
