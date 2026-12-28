@@ -1471,3 +1471,17 @@ dialog::backdrop {
     margin-bottom: 10px;
   }
 }
+.quickCheck {
+  color: var(--icon);
+  font-size: 14px;
+  padding: 9px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quickCard .nick input {
+  width: 100%;
+  min-width: 0;
+}
+.quickCard .nick input:disabled {
+  opacity: 0.8;
+}
