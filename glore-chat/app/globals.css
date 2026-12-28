@@ -20,8 +20,16 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-body {
+html {
   background: #e8f0fe;
+}
+html:has(main.night) {
+  background: #111c2c;
+  color-scheme: dark;
+}
+body:has(main[data-wall]) {
+  position: fixed;
+  inset: 0;
 }
 button,
 a,
@@ -93,8 +101,8 @@ main {
   --shade: 0 2px 6px #39578410, 0 1px 2px #3850760e;
   --bar: 76px;
   position: fixed;
-  inset: var(--top, 0) 0 auto;
-  height: var(--vh, 100dvh);
+  inset: 0;
+  height: 100dvh;
   display: flex;
   isolation: isolate;
   color: var(--ink);
@@ -120,7 +128,29 @@ main {
   scrollbar-color: #97a9bf55 transparent;
   scrollbar-width: thin;
 }
+/* Let the wallpaper cover the full layout viewport even during keyboard
+   animations. Only the interactive panes follow the visible area. */
+main[data-wall] {
+  --view-top: 0px;
+  --view-height: 100dvh;
+  --bottom-safe: env(safe-area-inset-bottom, 0px);
+  height: auto;
+  overflow: clip;
+}
+main[data-keyboard] {
+  --bottom-safe: 0px;
+}
+.chatViewport {
+  position: absolute;
+  inset: var(--view-top) 0 auto;
+  height: var(--view-height);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .sidebar {
+  margin-top: var(--view-top);
+  height: var(--view-height);
   flex: none;
   width: clamp(355px, 29vw, 425px);
   background: var(--surface);
@@ -270,6 +300,7 @@ h4 {
 }
 .chatlist,
 .scroll {
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   flex: 1;
@@ -416,7 +447,7 @@ small {
 }
 .sidefoot {
   border-top: 1px solid var(--edge);
-  padding: 13px 20px calc(13px + env(safe-area-inset-bottom));
+  padding: 13px 20px calc(13px + var(--bottom-safe));
   justify-content: space-between;
   background: var(--surface);
 }
@@ -691,8 +722,11 @@ small {
 }
 .writing {
   position: relative;
-  padding: 0 0 calc(20px + env(safe-area-inset-bottom));
+  padding: 0 0 calc(20px + var(--bottom-safe));
   flex: none;
+}
+main[data-keyboard] .writing {
+  padding-bottom: 0;
 }
 .inputWrap,
 .emoji,
@@ -709,11 +743,13 @@ small {
   gap: 5px;
 }
 .composer textarea {
+  appearance: none;
+  background: transparent;
   resize: none;
   line-height: 23px;
   color: var(--ink);
   padding: 5px;
-  max-height: 120px;
+  max-height: clamp(36px, calc(var(--view-height) * 0.3), 120px);
   font-size: 16px;
   display: block;
 }
@@ -1136,7 +1172,7 @@ dialog::backdrop {
     font-size: 22px;
   }
   .sidefoot {
-    padding: 10px 18px calc(10px + env(safe-area-inset-bottom));
+    padding: 10px 18px calc(10px + var(--bottom-safe));
   }
   .item {
     padding-block: 11px;
@@ -1215,7 +1251,7 @@ dialog::backdrop {
     line-height: 18px;
   }
   .writing {
-    padding-bottom: calc(9px + env(safe-area-inset-bottom));
+    padding-bottom: calc(9px + var(--bottom-safe));
   }
   .composer {
     min-height: 51px;

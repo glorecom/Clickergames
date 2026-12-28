@@ -406,7 +406,7 @@ export default function Conversation({
     if (sending || recording || (!body && !file && !edit?.file)) return;
     setSending(true);
     setEmoji(false);
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
     try {
       if (edit) await mutate("edit", { mid: edit.id, body });
       else {
@@ -497,7 +497,7 @@ export default function Conversation({
   function focus() {
     setMenu(undefined);
     if (search) toggleSearch();
-    setTimeout(() => input.current?.focus(), 60);
+    setTimeout(() => input.current?.focus({ preventScroll: true }), 60);
   }
   return (
     <>
@@ -602,7 +602,7 @@ export default function Conversation({
                     className="textbtn"
                     onClick={() => {
                       setDraft("Привет! 👋");
-                      input.current?.focus();
+                      input.current?.focus({ preventScroll: true });
                     }}
                   >
                     Поздороваться 👋
@@ -730,7 +730,7 @@ export default function Conversation({
                       ).slice(0, 4000),
                     );
                     requestAnimationFrame(() => {
-                      el.focus();
+                      el.focus({ preventScroll: true });
                       el.setSelectionRange(
                         pos + face.length,
                         pos + face.length,

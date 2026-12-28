@@ -41,6 +41,7 @@ import {
 import { makeDemo, server } from "./demo";
 import Conversation from "./conversation";
 import { PasswordInput, readPassword } from "./password";
+import { followViewport } from "./viewport";
 import { pagesUrl } from "./device-client";
 
 export function Icon({
@@ -351,24 +352,9 @@ export default function Messenger({
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   }, [visible]);
+  const screen = useRef<HTMLElement>(null);
   useEffect(() => {
-    const vv = window.visualViewport;
-    const update = () => {
-      if (vv && vv.scale === 1) {
-        document.documentElement.style.setProperty("--vh", vv.height + "px");
-        document.documentElement.style.setProperty(
-          "--top",
-          vv.offsetTop + "px",
-        );
-      }
-    };
-    update();
-    vv?.addEventListener("resize", update);
-    vv?.addEventListener("scroll", update);
-    return () => {
-      vv?.removeEventListener("resize", update);
-      vv?.removeEventListener("scroll", update);
-    };
+    if (screen.current) return followViewport(screen.current);
   }, []);
   const open = (rid: string) => {
     read.current = 0;
@@ -512,6 +498,7 @@ export default function Messenger({
     : [];
   return (
     <main
+      ref={screen}
       data-wall={wall}
       className={(dark ? "night " : "") + (visible ? "showChat" : "")}
     >
@@ -678,47 +665,59 @@ export default function Messenger({
         </div>
       </aside>
       <div className="stage">
-        {room && me ? (
-          <Conversation
-            key={room.id}
-            {...{ me, room, api, signed, sync, notice, mark, login, deviceApi }}
-            back={() => open("")}
-            info={() => show("info")}
-            notes={snap.room === room.id ? snap.messages : []}
-            ready={snap.room === room.id}
-            hasMore={snap.more}
-            invite={invite}
-            compose={() => show("new")}
-          />
-        ) : (
-          <div className="centerStage">
-            {pending || active ? (
-              <div className="loader" />
-            ) : (
-              <>
-                <img src="./favicon.svg" width="70" alt="" />
-                <h2>Glore Chat</h2>
-                {me && (
-                  <>
-                    <button
-                      className="primary"
-                      onClick={() => show(signed ? "new" : "login")}
-                    >
-                      <MessageCirclePlus size={20} />
-                      Новый чат
-                    </button>
-                    {signed && (
-                      <button className="textbtn" onClick={invite}>
-                        <Copy size={17} />
-                        Моя ссылка
+        <div className="chatViewport">
+          {room && me ? (
+            <Conversation
+              key={room.id}
+              {...{
+                me,
+                room,
+                api,
+                signed,
+                sync,
+                notice,
+                mark,
+                login,
+                deviceApi,
+              }}
+              back={() => open("")}
+              info={() => show("info")}
+              notes={snap.room === room.id ? snap.messages : []}
+              ready={snap.room === room.id}
+              hasMore={snap.more}
+              invite={invite}
+              compose={() => show("new")}
+            />
+          ) : (
+            <div className="centerStage">
+              {pending || active ? (
+                <div className="loader" />
+              ) : (
+                <>
+                  <img src="./favicon.svg" width="70" alt="" />
+                  <h2>Glore Chat</h2>
+                  {me && (
+                    <>
+                      <button
+                        className="primary"
+                        onClick={() => show(signed ? "new" : "login")}
+                      >
+                        <MessageCirclePlus size={20} />
+                        Новый чат
                       </button>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        )}
+                      {signed && (
+                        <button className="textbtn" onClick={invite}>
+                          <Copy size={17} />
+                          Моя ссылка
+                        </button>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       {modal === "login" && (
         <Modal title="Glore Chat" close={close}>
