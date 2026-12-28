@@ -52,16 +52,41 @@ test("Pages device profiles cannot be claimed by nickname or public ID", async (
       const result = await deviceApi(req, db, bucket);
       const data = await result.text();
       assert.equal(result.status, expected, action + " " + result.status);
-      if (from !== origin) {
+      if (
+        ![origin, "https://glore-chat.lyricalrain4.chatgpt.site"].includes(from)
+      ) {
         assert.equal(result.headers.get("access-control-allow-origin"), null);
         return;
       }
-      assert.equal(result.headers.get("access-control-allow-origin"), origin);
+      assert.equal(result.headers.get("access-control-allow-origin"), from);
       assert(!data.includes(a) && !data.includes(b) && !data.includes(c));
       return action === "media" ? data : JSON.parse(data);
     };
     await call(null, "sync", {}, 401);
     await call(c, "sync", {}, 403, "https://other.invalid");
+    await call(c, "enter", {}, 403, "null");
+    const fresh = make();
+    const first = { name: "Retry", handle: "retry", color: 3 };
+    const [opened, parallel] = await Promise.all([
+      call(fresh, "enter", first),
+      call(
+        fresh,
+        "enter",
+        first,
+        200,
+        "https://glore-chat.lyricalrain4.chatgpt.site",
+      ),
+    ]);
+    assert.equal(opened.me.id, parallel.me.id);
+    const repeated = await call(fresh, "enter", {
+      ...first,
+      handle: "changed",
+      name: "Changed",
+    });
+    assert.equal(repeated.me.handle, first.handle);
+    assert.equal(repeated.me.name, first.name);
+    assert.equal((await call(fresh, "sync")).rooms.length, 1);
+    await call(make(), "enter", first, 409);
     const p = (
       await call(a, "profile", { name: "Friend", handle: "friend", color: 1 })
     ).me;
@@ -74,6 +99,8 @@ test("Pages device profiles cannot be claimed by nickname or public ID", async (
     );
     await call(c, "profile", { name: "Third", handle: "third", color: 3 });
     assert.equal((await call(a, "sync")).me.id, p.id);
+    assert.equal((await call(a, "enter", first)).me.id, p.id);
+    assert.equal((await call(a, "sync")).me.handle, "friend");
     assert.equal((await call(b, "find", { term: "@friend" }))[0].id, p.id);
     const { room } = await call(b, "start", { people: [p.id] });
     await call(a, "send", {

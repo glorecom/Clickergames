@@ -152,7 +152,11 @@ export async function chatApi(
         : await req.json();
     }
     const { action, room, mid } = fields;
-    if (action === "profile") {
+    // A login may arrive twice if the browser lost the first response.
+    // Only explicit profile edits can ever change an existing nickname.
+    const entering = !!deviceFields && action === "enter";
+    if (entering && me) return json({ me });
+    if (action === "profile" || entering) {
       const handle = value(fields.handle).replace(/^@/, "").toLowerCase();
       check(
         /^[a-z0-9_]{3,24}$/.test(handle),
@@ -203,8 +207,16 @@ export async function chatApi(
       try {
         await db.batch(ops);
       } catch (err) {
-        if (String(err).includes("UNIQUE"))
+        if (String(err).includes("UNIQUE")) {
+          if (entering) {
+            const created = await sql(
+              "SELECT " + personFields + " FROM profiles WHERE account=?",
+              user,
+            ).first<Person>();
+            if (created) return json({ me: created });
+          }
           return json({ error: "Этот ник уже занят. Попробуйте другой." }, 409);
+        }
         throw err;
       }
       return json({ me: { id, name, color, handle } });

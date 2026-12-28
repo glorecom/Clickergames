@@ -19,54 +19,224 @@ export function getKey(create = false) {
   }
 }
 
+export const pagesOrigin = new URL(pagesUrl).origin;
+export const onPages = () => location.origin === pagesOrigin;
+export class ConnectionError extends Error {
+  constructor(timeout = false) {
+    super(
+      navigator.onLine === false
+        ? "Устройство не в сети. Подключитесь к интернету и повторите вход."
+        : timeout
+          ? "Сервер не ответил вовремя. Попробуйте ещё раз или смените сеть."
+          : "Браузер не смог подключиться к чату. Откройте ссылку в Safari или Chrome либо смените сеть.",
+    );
+  }
+}
+
+type Fields = Record<string, unknown>;
+
+// The alternate route is a fixed first-party POST inside the chat host.
+// The device key never appears in navigation, history, a referrer or a URL.
+let frame: HTMLIFrameElement | undefined;
+let opening: Promise<HTMLIFrameElement> | undefined;
+function connect() {
+  if (frame?.isConnected) return Promise.resolve(frame);
+  if (opening) return opening;
+  opening = new Promise<HTMLIFrameElement>((resolve, reject) => {
+    const node = document.createElement("iframe");
+    node.hidden = true;
+    node.title = "Подключение к чату";
+    node.referrerPolicy = "no-referrer";
+    node.src = serverUrl + "/connect.html";
+    const cleanup = () => {
+      clearTimeout(timer);
+      window.removeEventListener("message", ready);
+      node.onerror = null;
+    };
+    const fail = () => {
+      cleanup();
+      node.remove();
+      reject(new ConnectionError());
+    };
+    const ready = (event: MessageEvent) => {
+      if (
+        event.origin !== serverUrl ||
+        !node.contentWindow ||
+        event.source !== node.contentWindow ||
+        event.data !== "glore-ready-v1"
+      )
+        return;
+      cleanup();
+      frame = node;
+      resolve(node);
+    };
+    const timer = setTimeout(fail, 4000);
+    node.onerror = fail;
+    window.addEventListener("message", ready);
+    document.body.appendChild(node);
+  }).finally(() => {
+    opening = undefined;
+  });
+  return opening;
+}
+
+async function throughFrame(fields: Fields, signal: AbortSignal) {
+  const node = await connect();
+  const host = node.contentWindow;
+  if (!host || signal.aborted) throw new ConnectionError();
+  return new Promise<Response>((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel();
+    const close = () => {
+      signal.removeEventListener("abort", cancel);
+      port1.close();
+    };
+    const fail = () => {
+      close();
+      if (frame === node) {
+        frame = undefined;
+        node.remove();
+      }
+      reject(new ConnectionError());
+    };
+    const cancel = () => {
+      port1.postMessage("abort");
+      fail();
+    };
+    signal.addEventListener("abort", cancel, { once: true });
+    port1.onmessageerror = fail;
+    port1.onmessage = ({ data }) => {
+      if (
+        !(data?.blob instanceof Blob) ||
+        !Number.isInteger(data.status) ||
+        data.status < 200 ||
+        data.status > 599
+      )
+        return fail();
+      close();
+      resolve(
+        new Response([204, 205, 304].includes(data.status) ? null : data.blob, {
+          status: data.status,
+        }),
+      );
+    };
+    try {
+      host.postMessage({ type: "glore-device-v1", fields }, serverUrl, [port2]);
+    } catch {
+      fail();
+    }
+  });
+}
+
+function direct(fields: Fields, signal: AbortSignal) {
+  let body: FormData | string;
+  if (fields.file) {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields))
+      if (v != null) form.append(k, v as File | string);
+    body = form;
+  } else body = JSON.stringify(fields);
+  return fetch((onPages() ? serverUrl : "") + "/api/device", {
+    method: "POST",
+    body,
+    credentials: "omit",
+    mode: "cors",
+    referrerPolicy: "origin",
+    redirect: "error",
+    cache: "no-store",
+    signal,
+  });
+}
+
+async function request(fields: Fields, alternate: boolean, timeout: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await (alternate ? throughFrame : direct)(
+      fields,
+      controller.signal,
+    );
+    if (response.status >= 500 || response.status === 408)
+      throw new ConnectionError();
+    if (fields.action === "media" && response.ok) {
+      const blob = await response.blob();
+      if (!/^(image|audio)\//.test(blob.type))
+        throw new Error("Нет доступа к вложению");
+      return blob;
+    }
+    const result: any = await response.json();
+    if (!result || typeof result !== "object") throw new ConnectionError();
+    if (!response.ok || result.error)
+      throw new Error(result.error || "Ошибка сервера");
+    if (
+      (fields.action === "enter" && !result.me?.id) ||
+      (fields.action === "sync" && !("me" in result))
+    )
+      throw new ConnectionError();
+    return result;
+  } catch (e) {
+    if (
+      controller.signal.aborted ||
+      e instanceof TypeError ||
+      e instanceof SyntaxError ||
+      (e instanceof DOMException && e.name === "NetworkError")
+    )
+      throw new ConnectionError(controller.signal.aborted);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Prefer the working transport on the next sync, including after Quick mounts Messenger.
+let useFrame = false;
+const safeRetry = new Set(["enter", "sync", "find", "history", "media"]);
 export function deviceClient(key: string) {
   return async (action: string, data: any = {}) => {
-    if (getKey() !== key)
-      throw new Error("Данные браузера изменились. Обновите страницу.");
     const fields = { ...data, action, deviceKey: key };
-    let body: FormData | string;
-    if (data.file) {
-      const form = new FormData();
-      for (const [k, v] of Object.entries(fields))
-        if (v != null) form.append(k, v as File | string);
-      body = form;
-    } else body = JSON.stringify(fields);
-    const target = location.hostname === "glorecom.github.io" ? serverUrl : "";
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () => controller.abort(),
-      action === "send" || action === "media" ? 60000 : 15000,
-    );
-    try {
-      const response = await fetch(target + "/api/device", {
-        method: "POST",
-        body,
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        redirect: "error",
-        signal: controller.signal,
-        cache: "no-store",
-      });
-      if (action === "media" && response.ok) {
-        const blob = await response.blob();
-        if (!/^(image|audio)\//.test(blob.type))
-          throw new Error("Нет доступа к вложению");
-        return blob;
+    const timeout = action === "send" || action === "media" ? 60000 : 8500;
+    let alternate = onPages() && useFrame;
+    for (let attempt = 0; ; attempt++) {
+      if (getKey() !== key)
+        throw new Error("Данные браузера изменились. Обновите страницу.");
+      try {
+        const result = await request(fields, alternate, timeout);
+        useFrame = alternate;
+        return result;
+      } catch (e) {
+        if (
+          !(e instanceof ConnectionError) ||
+          !safeRetry.has(action) ||
+          navigator.onLine === false ||
+          attempt === 2
+        )
+          throw e;
+        if (attempt === 0 && onPages()) {
+          alternate = !alternate;
+        } else {
+          if (!onPages() && attempt === 1) throw e;
+          alternate = false;
+          await new Promise((resolve) => setTimeout(resolve, 450));
+        }
       }
-      const result: any = await response
-        .json()
-        .catch(() => ({ error: "Нет связи с сервером" }));
-      if (!response.ok || result.error)
-        throw new Error(result.error || "Ошибка сервера");
-      return result;
-    } catch (error) {
-      if (error instanceof TypeError || controller.signal.aborted)
-        throw new Error(
-          "Нет связи с сервером. Проверьте интернет и повторите попытку.",
-        );
-      throw error;
-    } finally {
-      clearTimeout(timer);
     }
   };
+}
+
+// Read-only checks use an ephemeral key and never claim a name or load a real account.
+export async function testConnection(alternate: boolean) {
+  if (alternate && !onPages()) return false;
+  const deviceKey = Array.from(
+    crypto.getRandomValues(new Uint8Array(32)),
+    (n) => n.toString(16).padStart(2, "0"),
+  ).join("");
+  try {
+    const result = await request(
+      { deviceKey, action: "sync" },
+      alternate,
+      8500,
+    );
+    return result.me === null;
+  } catch {
+    return false;
+  }
 }
