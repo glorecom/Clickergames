@@ -207,7 +207,7 @@ function applyGuestBalance(uid,offset){
 }
 function notifyGold(){
   if($('choice'))collection();
-  else if($('smithDone'))forge();
+  if($('smithDone'))openForge();
   toast('Баланс обновлён · '+purse().gold+' золота');
 }
 function reportGuest(){
@@ -313,18 +313,24 @@ function forge(back=close){
 window.addEventListener('storage',e=>{
   if(e.key!==walletKey)return;
   walletKey='';balance();
-  if(mode==='menu'&&$('smithDone'))forge();
+  if(mode==='menu'&&$('smithDone'))openForge();
   if(mode==='menu'&&$('choice'))collection();
 });
-$('wallet').onclick=()=>forge();
+$('wallet').onclick=openForge;
 function updateTasks(){
   balance();islandBadge();stormBadge();
   const data=Season.load(localPlayer());
   const done=Season.goals.filter((goal,i)=>data.progress[i]>=goal.target).length;
-  $('riftBest').textContent=data.bestWave?'Рекорд · '+data.bestWave:'Выживание';
+  $('riftBest').textContent=data.bestWave?'Рекорд · '+data.bestWave:'Оборона замка';
   $('taskMeter').textContent=done===3?'✓':done+'/3';
   $('chestMeter').textContent=data.claimed?'✓':'+1 ★';
   $('chest').dataset.taken=data.claimed;
+  $('rewardDot').hidden=data.claimed;
+  $('rewardsTab').setAttribute('aria-description',data.claimed?'Сундук получен':'Доступен сундук дня');
+  $('starBank').textContent='★ '+data.stars;
+  const unlocked=Season.faces.filter(([,n])=>n<=data.stars);
+  $('faceFan').innerHTML=pic(data.face);
+  $('faceCount').textContent='Открыто '+unlocked.length+' из '+Season.faces.length;
   $('tripMeter').textContent=data.stage===3?'✓':data.stage+'/3';
   const face=data.face;
   club?.face(face);
@@ -358,7 +364,7 @@ function treasure(reward){
     '<h3 aria-live="polite">'+(reward?'Получено +1 ★':data.claimed?'Награда получена':'Внутри 1 ★')+'</h3>'+
     '<p>'+message+'</p><div class="statline">Твои звёзды<b>'+data.stars+' ★</b></div>'+
     (data.claimed?action('toFaces','Выбрать портрет'):action('collect','Открыть сундук')));
-  if(data.claimed)$('toFaces').onclick=quests;
+  if(data.claimed)$('toFaces').onclick=()=>quests('portraits');
   else $('collect').onclick=()=>{
     const result=Season.claim(localPlayer());
     if(result)Sound.sample('gem');
@@ -379,7 +385,7 @@ function campaign(){
     (step===3?'<p>Все три соперника побеждены! Новый маршрут откроется в полночь.</p>'+action('toFaces','Выбрать портрет'):
     '<p><b>'+route[step].name+' · '+route[step].time+'</b><br>'+route[step].desc+'</p>'+
     action('depart','В бой · этап '+(step+1))+'<p class="localNote">Поражение не сбрасывает этап. Новый поход в полночь.</p>'));
-  if(step===3)$('toFaces').onclick=quests;
+  if(step===3)$('toFaces').onclick=()=>quests('portraits');
   else $('depart').onclick=()=>{
     const latest=Season.load(localPlayer());
     if(uid!==localPlayer()||latest.day!==data.day||latest.stage!==step)return campaign();
@@ -394,20 +400,22 @@ function events(){
   for(const m of Season.modes)$('event-'+m.id).onclick=()=>start(null,0,m.id);
   $('dailyLink').onclick=quests;
 }
-function quests(){
+function quests(view){
   updateTasks();
   const data=Season.load(localPlayer());
   const next=Season.faces.find(f=>f[1]>data.stars);
-  modal('Задания дня','<div class="stars"><strong>★ '+data.stars+'</strong><span>За каждое задание +1 ★<small>Новый день в полночь</small></span></div>'+
+  const tasks='<div class="stars"><strong>★ '+data.stars+'</strong><span>За каждое задание +1 ★<small>Новый день в полночь</small></span></div>'+
     Season.goals.map(({name,target},i)=>{
       const v=data.progress[i],done=v===target;
       return '<div class="questLine'+(done?' complete':'')+'"><b>'+name+'</b><strong>'+(done?'✓ ': '')+v+'/'+target+'</strong>'+
       '<i><em style="width:'+100*v/target+'%"></em></i></div>';
-    }).join('')+'<h3 class="look">Портреты</h3><div class="looks">'+
+    }).join('');
+  const looks=view==='portraits';
+  modal(looks?'Портреты':'Задания дня',(looks?'<p>Твои звёзды · '+data.stars+' ★</p>':tasks+'<h3 class="look">Портреты</h3>')+'<div class="looks">'+
     Season.faces.map(([id,n,title])=>'<button id="look'+id+'" aria-label="'+title+'" aria-pressed="'+(data.face===id)+'" '+(n>data.stars?'disabled':'')+'>'+pic(id)+
        (n>data.stars?'<span>'+n+' ★</span>':'')+'</button>').join('')+'</div>'+
     '<p class="localNote">'+(next?'Следующий портрет «'+next[2]+'» за '+next[1]+' ★. ':'Все портреты открыты. ')+
-    'Звёзды и портреты хранятся на этом устройстве.</p>'+action('listEvents','К событиям'));
+    'Звёзды и портреты хранятся на этом устройстве.</p>'+ (looks?action('listEvents','Готово'):action('listEvents','К событиям')));
   for(const [id,,title] of Season.faces)$('look'+id).onclick=()=>{
     if(Season.equip(localPlayer(),id)){
       updateTasks();
@@ -415,12 +423,15 @@ function quests(){
       Sound.sample('gem');toast('Портрет · '+title);
     }
   };
-  $('listEvents').onclick=events;
+  $('listEvents').onclick=looks?close:events;
 }
 function refreshHome(){
   onlineFriends();updateTasks();
   const n=rankIndex(prefs.cups),[title,start]=ranks[n],goal=ranks[n+1]?.[1];
   $('cups').textContent=prefs.cups;
+  $('totalGames').textContent=prefs.played;
+  $('totalWins').textContent=prefs.wins;
+  $('maxStreak').textContent=prefs.best;
   $('alias').textContent=Vault.user?prefs.alias:'Гость';
   $('account').textContent=Vault.user?(Vault.status==='Сохранено'?'Профиль':Vault.status==='Сохраняем…'?'Запись…':'Проверить'):'Войти';
   $('rankTitle').textContent=title;
@@ -637,6 +648,7 @@ function install(data){
   Object.assign(prefs,defaults,data,audio);
   deck.splice(0,deck.length,...Vale.parseDeck(prefs.deck));
   rival();save();close();
+  if($('home').dataset.page==='deck')collection();
 }
 function conflict(){
   modal('Два сохранения','<p>Прогресс изменился на другом устройстве. Выбери версию, которую нужно оставить. Вторая версия будет заменена.</p>'+
@@ -731,13 +743,14 @@ async function leaderboard(){
 }
 function help(){
   modal('Как играть',[
+  '<b>Вкладки внизу.</b> В «Режимах» выбери приключение или событие. В «Дуэлях» найди друзей и рейтинг. В «Наградах» забери ежедневный сундук.',
   '<b>Твои башни синие.</b> Разрушь красный замок. Через 2:30 побеждает тот, кто снёс больше башен. При равенстве решает сумма здоровья построек.',
   '<b>Выбери карту</b> и коснись своей половины поля. Можно перетащить её пальцем.',
   '<b>Здания</b> ставь на свободном месте на своей стороне. Вышка стреляет, а казарма отправляет разбойников в бой. Обе стоят 24 секунды и не влияют на счёт башен.',
   '<b>Заклинания</b> можно направлять куда угодно. Урон по постройкам составляет 30%.',
   '<b>Собирай кристаллы.</b> Каждые 20 секунд на одном из мостов появляется кристалл. Первый отряд получает 2 маны для команды. Последние 45 секунд мана прибывает вдвое быстрее.',
   '<b>Башня бурь.</b> Веди отряды через мосты. Твой мост даёт одно очко в секунду, пока за него не идёт бой. Набери 42 очка или разрушь замок. Пройди пять этажей, выбирая усиления после побед.',
-  '<b>Повторы.</b> В нижнем меню можно посмотреть последние пять одиночных боёв на этом устройстве. Повторы не влияют на награды.',
+  '<b>Повторы.</b> Вверху вкладки «Режимы» можно посмотреть последние пять одиночных боёв на этом устройстве. Повторы не влияют на награды.',
   '<b>Код колоды.</b> Открой «Колода» → «Обмен» и скопируй код или введи код друга. Состав можно посмотреть до замены.',
   '<b>Архипелаг.</b> Победи на девяти островах. После каждых четырёх карт нажимай на руну справа внизу. За прохождение получишь золото, за победы над боссами — арены. Кубки не меняются. Звёзды можно добрать при повторном прохождении.',
   '<b>Разлом.</b> Победи всех до конца волны. За прорыв союзника к порталу получишь 1 ману. Нажми «Метеор», чтобы ударить по ближайшей к замку группе. Усиления действуют до конца забега.',
@@ -748,7 +761,7 @@ function help(){
   $('got').onclick=close;
 }
 function libraryDeck(slot,apply){
-  const back=collection,code=Storm.code(deck);
+  const back=backToDeck,code=Storm.code(deck);
   const book=Storm.books.map(([name,desc,list],i)=>'<button class="perkChoice" id="pattern'+i+'">'+pic(list[0])+'<span><b>'+name+'</b>'+desc+'</span>'+icon('back')+'</button>').join('');
   modal('Обмен колодами','<div class="codeBox"><div><small>ТВОЯ КОЛОДА</small><strong id="myDeckCode">'+code+'</strong></div><button id="copyDeck">Копировать</button></div>'+
     '<p class="localNote">Передай код другу. Он получит состав и порядок карт. Уровни у каждого свои.</p>'+
@@ -774,13 +787,52 @@ function libraryDeck(slot,apply){
   Storm.books.forEach(([name,desc,list],i)=>$('pattern'+i).onclick=()=>preview(list,name));
 }
 
+// The current tab stays mounted under dialogs and through a match.
+const pages=['deck','modes','arena','duels','rewards'];
+const tabFor=name=>$(name==='deck'?'deckBtn':name+'Tab');
+function showPage(name){
+  if(mode!=='menu')return;
+  const previous=$('home').dataset.page;
+  $(name+'Page').scrollTop=0;
+  if(previous===name)return;
+  $('home').dataset.page=name;
+  for(const key of pages){
+    const active=key===name,tab=tabFor(key);
+    $(key+'Page').hidden=!active;
+    tab.setAttribute('aria-selected',String(active));
+    tab.tabIndex=active?0:-1;
+  }
+  if(previous==='deck')$('deckContents').replaceChildren();
+  if(name==='deck')collection();
+  else updateTasks();
+}
+function backToDeck(){
+  close();
+  if($('home').dataset.page==='deck')collection();
+}
+function openForge(){
+  forge($('home').dataset.page==='deck'?backToDeck:close);
+}
+for(const [i,name] of pages.entries()){
+  const tab=tabFor(name);
+  tab.onclick=()=>showPage(name);
+  tab.onkeydown=e=>{
+    const n=pages.length;
+    const target={ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n,Home:0,End:n-1}[e.key];
+    if(!Number.isInteger(target))return;
+    e.preventDefault();
+    showPage(pages[target]);
+    tabFor(pages[target]).focus();
+  };
+}
+
 function collection(){
   const owner=localPlayer();
   let selected=-1;
-  modal('Колода','<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="quick"><button id="forgeBtn"></button><div id="choice"></div></div><div class="deckTools"><button id="bookBtn">Обмен и колоды</button><button id="trial" class="trial"><span class="faces">'+Vale.recruits.slice(0,4).map(pic).join('')+'</span><span>Испытать восьмёрку</span></button></div><div id="book"></div><div id="detail"></div>'+action('done','Готово','green'));
+  $('deckContents').innerHTML='<div class="kitBar">'+['I','II','III'].map((n,i)=>'<button id="kit'+i+'">Набор '+n+'</button>').join('')+'</div><div id="quick"><button id="forgeBtn"></button><div id="choice"></div></div><div class="deckTools"><button id="bookBtn">Обмен и колоды</button><button id="trial" class="trial"><span class="faces">'+Vale.recruits.slice(0,4).map(pic).join('')+'</span><span>Испытать восьмёрку</span></button></div><div id="book"></div><div id="detail"></div>'+action('done','К арене','green');
   $('trial').onclick=()=>start(null,0,'trial');
-  $('forgeBtn').onclick=()=>forge(collection);
-  $('done').onclick=close;
+  $('forgeBtn').onclick=openForge;
+  $('done').onclick=()=>showPage('arena');
   // Only the active deck syncs to the profile. Stash it before switching.
   const key='glore.hands.1.'+(localPlayer()||'guest');
   let kit={slot:0,sets:[Vale.toString(deck),'c2048f37','501b9ea4']};
@@ -791,7 +843,7 @@ function collection(){
   }catch{}
   $('bookBtn').onclick=()=>libraryDeck(kit.slot,list=>{
     if(owner!==localPlayer())return close();
-    deck.splice(0,deck.length,...list);stash();save();collection();Sound.sample('gem');toast('Колода обновлена');
+    deck.splice(0,deck.length,...list);stash();save();backToDeck();Sound.sample('gem');toast('Колода обновлена');
   });
   const active=Vale.toString(deck);
   const known=kit.sets.indexOf(active);
@@ -816,7 +868,7 @@ function collection(){
     let avg=deck.reduce((a,i)=>a+cards[i].cost,0)/8;
     $('book').innerHTML='<div class="deckHead"><b>В бою · 8/8</b><span>В среднем '+avg.toFixed(1).replace('.',',')+' маны</span></div>'+grid(0,8)+
       '<div class="deckHead"><b>В запасе</b><span>'+ (cards.length-8) +' карт</span></div>'+grid(8,all.length);
-    $('detail').innerHTML='<h3>Четыре новых бойца</h3><p>Берсерк ускоряет атаки, Егерь стреляет по двум целям, Сапёр взрывается при гибели, а Друид лечит отряд при выходе на арену. Для замены выбери бойца и коснись карты в колоде.</p>';
+    $('detail').innerHTML='<h3>Способности бойцов</h3><p>Берсерк ускоряет атаки, Егерь стреляет по двум целям, Сапёр взрывается при гибели, а Друид лечит отряд при выходе на арену. Для замены выбери бойца и коснись карты в колоде.</p>';
     $('book').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{
       if(selected===i){selected=-1;refresh();return}
       if(selected>=0&&(i<8||selected<8)){
@@ -873,13 +925,15 @@ function refreshFriends(error){
   const calls=club?[...club.calls].filter(([,c])=>club.people.get(c.from)?.state==='friends'):[];
   const count=incoming.length+calls.length;
   $('alerts').hidden=!count;$('alerts').textContent=calls.length?'⚔':count;
+  $('friendState').textContent=count?'Входящих заявок и вызовов · '+count:'Добавить друга или вызвать на бой';
+  $('duelsTab').setAttribute('aria-description',count?'Входящих заявок и вызовов · '+count:'Друзья, комнаты и рейтинг');
   $('socialBtn').setAttribute('aria-label',count?'Друзья · Входящих '+count:'Друзья');
   const person=calls.length?club.people.get(calls[0][1].from):incoming[0];
   const key=calls[0]?.[0]||person?.uid||'';
   if(!key)noticeKey='';
   if(key&&key!==noticeKey&&person?.alias&&mode==='menu'&&$('overlay').hidden){
     noticeKey=key;Sound.sample('gem',.55);
-    toast(person.alias+(calls.length?' вызывает на дуэль! Открой «Друзья».':' хочет дружить. Открой «Друзья».'));
+    toast(person.alias+(calls.length?' вызывает на дуэль! Открой «Дуэли» → «Друзья».':' хочет дружить. Открой «Дуэли» → «Друзья».'));
   }
   if(!$('roster')||!club)return;
   const list=$('roster');list.replaceChildren();
@@ -1025,6 +1079,7 @@ function lost(reason){
 function home(){
   cancelAnimationFrame(frameId);mode='menu';Sound.menu();cancelRoom();net=null;g=null;
   $('toast').hidden=true;$('battle').hidden=true;document.body.classList.remove('playing');$('home').hidden=false;rival();save();
+  if($('home').dataset.page==='deck')collection();
 }
 function duelRival(peer){
   return {name:Vault.valid(peer.alias||'')?peer.alias:'Гость',rank:'Дуэль 1 на 1',pic:peer.face??12};
@@ -1742,6 +1797,7 @@ window.addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(e.key==='Escape'){
     if(!$('overlay').hidden)modalClose?.();
+    else if(mode==='menu')showPage('arena');
     else if(selected>=0){selected=-1;aim=drag=null}
     else if(g)pause();
   }else if(mode==='play'&&$('overlay').hidden){
@@ -1760,7 +1816,8 @@ new ResizeObserver(()=>{boardRect=null;if(g){Arena.size(light,underLoad);if(mode
 function change(d){prefs.level=(prefs.level+d+3)%3;Sound.sample('pick');save();rival()}
 $('chest').onclick=()=>treasure();$('trip').onclick=campaign;
 $('events').onclick=events;$('quests').onclick=quests;
-$('fight').onclick=()=>start();$('friendsBtn').onclick=()=>friends();$('socialBtn').onclick=()=>contacts();$('deckBtn').onclick=collection;
+$('fight').onclick=()=>start();$('friendsBtn').onclick=()=>friends();$('socialBtn').onclick=()=>contacts();
+$('portraits').onclick=()=>quests('portraits');
 $('profile').onclick=profile;$('prev').onclick=()=>change(-1);$('next').onclick=$('rival').onclick=()=>change(1);
 $('stop').onclick=pause;$('help').onclick=help;
 $('sparks').innerHTML=Array.from({length:21},(_,i)=>'<b style="--p:'+((i*37)%99)+'%;--d:-'+(i*.83)+'s"></b>').join('');
@@ -1769,7 +1826,7 @@ $('leaders').onclick=leaderboard;$('journey').onclick=journey;
 Vault.watch(refreshHome);
 rival();audioUI();save();
 document.addEventListener('click',e=>{
-  if(e.target.closest('.square,.big,#profile')&&!e.target.closest('#fight,#listen,#mute,#output'))Sound.sample('pick',.42);
+  if(e.target.closest('.square,.big,#profile,#lobbyTabs button,.panorama,.lobbyRow,.miniPair button,#films')&&!e.target.closest('#fight,#listen,#mute,#output'))Sound.sample('pick',.42);
 });
 const invite=Online.parse(location.hash);
 window.addEventListener('online',reportGuest);

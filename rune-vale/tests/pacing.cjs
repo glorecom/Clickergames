@@ -4,11 +4,11 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 let now=500,next,world,frames=0,lite=false,underLoad=false,canvasTick=-1;
 const storage=new Map();let heartbeat;
-const Arena={size(){},draw(g,side,selection,pointer,time,alpha,light,low){
+const Arena={info(){return "test"},size(){},draw(g,side,selection,pointer,time,alpha,light,low){
   assert(alpha>=0&&alpha<=1);
   world=g;canvasTick=g.tick;frames++;lite=light;underLoad=low;
 }};
-const node=()=>({dataset:{},style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},setAttribute(){},pause(){},replaceChildren(){}});
+const node=()=>({dataset:{},style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},setAttribute(k,v){this[k]=v},focus(){this.focused=true},pause(){},replaceChildren(){}});
 const nodes=Object.fromEntries([...read('index.html').matchAll(/\sid="([^"]+)"/g)].map(m=>[m[1],node()]));
 nodes.hand.children=Array.from({length:5},node);nodes.hand.children[4].firstElementChild=node();
 const env={Arena,setTimeout(f){if(f.name==="check")heartbeat=f},clearTimeout(){},performance:{now:()=>now},requestAnimationFrame:cb=>{next=cb;return 1},cancelAnimationFrame(){},
@@ -53,11 +53,29 @@ now+=50;heartbeat();assert.equal(world.tick,resumed);
 console.log('Pacing OK. 120 uneven callbacks → 120 frames, 90 Hz → 90 FPS, 120 Hz → 60 FPS. Mode switch OK.');
 
 // Exercise lobby callbacks and end-of-battle navigation with controlled outcomes.
-for(const id of ['collect','toFaces','depart','again','exit','close'])nodes[id]=node();
+for(const id of ['collect','toFaces','depart','again','exit','close','cont'])nodes[id]=node();
+nodes.stop.onclick();nodes.exit.onclick();
+const tabs={arena:'arenaTab',modes:'modesTab',rewards:'rewardsTab',duels:'duelsTab',deck:'deckBtn'};
+function checkPage(page){
+  assert.equal(nodes.home.dataset.page,page);
+  assert(nodes.overlay.hidden);
+  for(const [name,id] of Object.entries(tabs)){
+    assert.equal(nodes[id]['aria-selected'],String(name===page));
+    assert.equal(nodes[id].tabIndex,name===page?0:-1);
+    assert.equal(nodes[name+'Page'].hidden,name!==page);
+  }
+}
+nodes.duelsTab.onclick();checkPage('duels');
+nodes.duelsTab.onkeydown({key:'ArrowRight',preventDefault(){}});
+checkPage('rewards');assert(nodes.rewardsTab.focused);
+assert.equal(nodes.rewardDot.hidden,false);
 assert.equal(nodes.skyName.textContent,'Буря');nodes.sky.onclick();assert.equal(nodes.skyName.textContent,'Долина');
 nodes.chest.onclick();nodes.collect.onclick();
 assert.equal(nodes.chestMeter.textContent,'✓');
+assert(nodes.rewardDot.hidden);assert.equal(nodes.starBank.textContent,'★ 1');
 nodes.close.onclick();
+checkPage('rewards');
+nodes.modesTab.onclick();checkPage('modes');
 const selectedBot=nodes.rival.innerHTML;
 nodes.trip.onclick();
 for(const [stage,winner] of [[0,1],[0,0],[1,0],[2,0]]){
@@ -71,15 +89,18 @@ for(const [stage,winner] of [[0,1],[0,0],[1,0],[2,0]]){
 }
 assert.match(nodes.panelBody.innerHTML,/Поход завершён/);
 assert.equal(nodes.tripMeter.textContent,'✓');
-nodes.close.onclick();nodes.fight.onclick();
+nodes.close.onclick();checkPage('modes');
+nodes.arenaTab.onclick();checkPage('arena');nodes.fight.onclick();
 assert.equal(world.event,'');assert(!nodes.opponent.innerHTML.includes('Поход'));
 console.log('Home, campaign and normal match navigation OK.');
 
 for(const id of ['defend','relic0','relic1','relic2','restartRift','choice','forgeBtn','bookBtn','trial','kit0','kit1','kit2','book','detail','done'])nodes[id]=node();
 nodes.book.querySelectorAll=()=>[];
-nodes.deckBtn.onclick();nodes.kit1.onclick();
+nodes.stop.onclick();nodes.exit.onclick();
+nodes.deckBtn.onclick();checkPage('deck');nodes.kit1.onclick();
 assert(nodes.book.innerHTML.includes('Вышка'));
 nodes.done.onclick();
+checkPage('arena');nodes.modesTab.onclick();
 const cups=nodes.cups.textContent;
 nodes.rift.onclick();nodes.defend.onclick();cycle(12,[150]);
 assert(world.raid);assert.equal(world.players[0].cards[0],12);
@@ -87,7 +108,7 @@ nodes.meteor.onclick();cycle(2,[120]);assert.equal(world.raid.charges,0);
 world.winner=0;cycle(6,[150]);assert.match(nodes.panelBody.innerHTML,/Выбери усиление/);
 nodes.relic0.onclick();assert.equal(world.raid.wave,2);
 world.winner=1;cycle(6,[150]);assert.match(nodes.panelBody.innerHTML,/Ещё раз/);
-nodes.exit.onclick();assert.equal(nodes.cups.textContent,cups);
+nodes.exit.onclick();checkPage('modes');assert.equal(nodes.cups.textContent,cups);
 nodes.deckBtn.onclick();nodes.kit0.onclick();nodes.done.onclick();nodes.fight.onclick();
 assert.equal(world.players[0].cards[0],V.START[0]);assert.equal(world.towers.length,6);
 assert(nodes.meteor.hidden);assert(nodes.threat.hidden);
@@ -140,13 +161,13 @@ tiles[1].onclick();assert.equal(nodes.choice.innerHTML,'');
 console.log('Quick upgrade and selection OK');
 
 nodes.trial.onclick();assert.deepEqual(Array.from(world.players[0].cards),[20,21,22,23,16,17,18,19]);
-nodes.exit.onclick();nodes.fight.onclick();assert(!world.players[0].cards.includes(16));
+nodes.exit.onclick();checkPage('deck');nodes.arenaTab.onclick();nodes.fight.onclick();assert(!world.players[0].cards.includes(16));
 console.log('Trial preserves the equipped deck');
 
 for(const id of ['sail','land','mapSkins','mapStatus','runeInfo','backMap','returnMap','wear','toMap','rune0','rune1','rune2'])nodes[id]=node();
 for(let i=0;i<9;i++)nodes['isle'+i]=node();
 for(let i=0;i<5;i++)nodes['terrain'+i]=node();
-nodes.exit.onclick();nodes.isles.onclick();
+nodes.exit.onclick();nodes.modesTab.onclick();nodes.isles.onclick();
 assert.match(nodes.panelBody.innerHTML,/Причал/);nodes.sail.onclick();nodes.rune2.onclick();nodes.land.onclick();
 assert.equal(world.island.rune,2);assert(!nodes.runeButton.hidden);
 world.players[0].used=4;nodes.runeButton.onclick();assert.equal(world.island.casts,1);
@@ -158,12 +179,12 @@ nodes.again.onclick();nodes.land.onclick();assert.equal(world.island.index,1);
 world.winner=1;cycle(8,[150]);nodes.again.onclick();nodes.land.onclick();
 assert.equal(world.island.index,1);world.winner=0;cycle(8,[150]);
 nodes.again.onclick();nodes.land.onclick();world.winner=0;cycle(8,[150]);
-nodes.wear.onclick();nodes.exit.onclick();nodes.fight.onclick();
+nodes.wear.onclick();nodes.exit.onclick();nodes.arenaTab.onclick();nodes.fight.onclick();
 assert.equal(nodes.battle.dataset.ground,1);assert(nodes.runeButton.hidden);
 assert(!world.island);assert.equal(nodes.cups.textContent,priorCups);
 console.log('Campaign UI: map, rune, rewards, defeat retry, boss cosmetic and regular battle OK');
 for(const id of ['cont','climb','perk0','perk1','perk2','equipStorm','filmExit','tape0','copyDeck','myDeckCode','deckCode','previewDeck','returnDeck','pattern0','pattern1','pattern2','anotherDeck','applyDeck'])nodes[id]=node();
-nodes.storm.onclick();assert.match(nodes.panelBody.innerHTML,/Врата/);
+nodes.stop.onclick();nodes.exit.onclick();nodes.modesTab.onclick();nodes.storm.onclick();assert.match(nodes.panelBody.innerHTML,/Врата/);
 nodes.climb.onclick();cycle(20,[150]);assert.equal(world.storm.floor,0);
 const goldAtStorm=gold();
 world.storm.flags[1]=0;world.storm.score[0]=41;world.storm.held[1]=19;
@@ -183,6 +204,6 @@ assert.equal(nodes.viewer.hidden,true);assert.equal(nodes.tray.hidden,false);
 nodes.filmExit.onclick();
 nodes.deckBtn.onclick();nodes.bookBtn.onclick();nodes.deckCode.value='A546-08LF';nodes.previewDeck.onclick();
 assert.match(nodes.panelBody.innerHTML,/A546-08LF/);
-nodes.applyDeck.onclick();nodes.done.onclick();nodes.fight.onclick();
+nodes.applyDeck.onclick();checkPage('deck');nodes.done.onclick();nodes.fight.onclick();
 assert.equal(V.toString(world.players[0].cards),'a54608lf');assert(nodes.stormHUD.hidden);
 console.log('Storm, boosts, playback controls, no double reward, deck import, return to normal fighting OK');

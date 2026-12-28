@@ -16,7 +16,7 @@
 <link rel="preload" as="image" href="posts.webp">
 <link rel="preload" as="image" href="band.webp">
 <link rel="preload" as="image" href="brigade.webp">
-<link rel="stylesheet" href="game.css?v=9.0">
+<link rel="stylesheet" href="game.css?v=9.1">
 <script defer src="gestures.js?v=6.5"></script>
 <script defer src="battle.js?v=9.0"></script>
 <script defer src="batch.js?v=6.8"></script>
@@ -29,7 +29,7 @@
 <script defer src="isles.js?v=9.0"></script>
 <script defer src="storm.js?v=9.0"></script>
 <script defer src="replays.js?v=9.0"></script>
-<script defer src="game.js?v=9.0"></script>
+<script defer src="game.js?v=9.1"></script>
 </head>
 <body>
 <div id="gameRoot">
@@ -42,6 +42,32 @@
      <stop stop-color="#95edff"/><stop offset=".36" stop-color="#2a83ef"/><stop offset=".68" stop-color="#263bb2"/><stop offset="1" stop-color="#170e53"/>
    </linearGradient>
  </defs>
+ <symbol id="scrollArt" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="paper" x2="0.85" y2="1"><stop stop-color="#fff5c3"/><stop offset="1" stop-color="#c7802f"/></linearGradient></defs>
+        <g transform="rotate(10 32 32)" stroke="#542d19" stroke-width="2.5" stroke-linejoin="round">
+          <path fill="url(#paper)" d="M13 8h38q10 0 7 11h-8v27q0 11-8 11H10l4-16V17Z"/>
+          <path fill="#cb8232" d="M50 19h8Q60 8 51 9Z"/>
+          <path fill="url(#paper)" d="M6 45h34q-3 9 4 12H13Q4 57 6 45"/>
+          <path stroke="#905324" stroke-width="3" d="M21 19h21M21 26h16M21 33h11"/>
+        </g>
+        <path fill="#d63522" stroke="#63242a" d="m41 43-5 18 10-5 8 5-2-19"/>
+        <circle cx="46" cy="41" r="11" fill="#b82313" stroke="#ffe597" stroke-width="3"/>
+        <path stroke="#fff4b1" stroke-width="3.3" d="m41 41 4 4 7-9"/>
+      </symbol>
+ <symbol id="mapArt" viewBox="0 0 80 80" aria-hidden="true">
+        <g transform="rotate(-9 38 40)" stroke="#612f16" stroke-width="3">
+          <path fill="url(#paper)" d="M6 17L28 9L50 17L72 10V63L50 70L28 62L6 69Z"/>
+          <path fill="#b06428" opacity=".45" stroke="none" d="M28 10L50 18V69L28 62Z"/>
+          <path d="M29 12V60M51 18V67" stroke="#ffe6aa"/>
+          <path d="M17 53Q35 59 37 44T59 31" fill="none" stroke="#b12519" stroke-width="4" stroke-dasharray="4 7"/>
+          <path d="M53 24L65 35M65 23L53 36" stroke="#c72f1a" stroke-width="5"/>
+          <path d="M11 33L17 20L20 26L25 18L32 33Z" fill="#46634d" stroke-width="2"/>
+        </g>
+        <circle cx="56" cy="55" r="19" fill="url(#brass)" stroke="#56270f" stroke-width="3"/>
+        <circle cx="56" cy="55" r="14" fill="#122849" stroke="#ffedaa"/>
+        <path d="M66 42L61 59L51 51Z" fill="#ff4940" stroke="none"/>
+        <path d="M46 68L51 51L61 59Z" fill="#fff8d5" stroke="none"/>
+      </symbol>
  <symbol id="filmIcon" viewBox="0 0 32 32"><rect x="2" y="5" width="28" height="22" rx="4" fill="#122842" stroke="#ffd28b"/><path d="M7 6v20M25 6v20M2 12h5m-5 8h5m18-8h5m-5 8h5" stroke="#ffce88"/><path d="M13 11l8 5-8 5z" fill="#fff1bc" stroke="#ffdf93"/></symbol>
  <symbol id="reliquary" viewBox="0 0 80 80">
    <g stroke="#50200f" stroke-width="2.4" fill="url(#brass)">
@@ -105,13 +131,14 @@
  <symbol id="swords" viewBox="0 0 32 32"><g stroke="#572c18" stroke-width="1.8" stroke-linejoin="round"><path fill="#fffdf3" d="M2 2l7 2 16 17-4 4L4 9Z"/><path fill="#b9dbe5" stroke="none" d="m5 5 18 18-2 1L5 9Z"/><path d="m18 27 9-9m-4 5 6 6" stroke-width="5"/><path d="m18 27 9-9m-4 5 6 6" stroke="#fcba37"/><path fill="#fffdf3" d="m30 2-7 2L7 21l4 4L28 9Z"/><path fill="#b9dbe5" stroke="none" d="M27 5 9 23l2 1L27 9Z"/><path d="m14 27-9-9m4 5-6 6" stroke-width="5"/><path d="m14 27-9-9m4 5-6 6" stroke="#fcba37"/></g></symbol>
 </svg>
 <div id="scene"></div>
-<main id="home">
+<main id="home" data-page="arena">
   <header>
     <button class="player" id="profile" aria-label="Статистика"><i id="portrait" class="art a12"></i><span><strong id="alias">Гость</strong><b><svg class="cup" aria-hidden="true"><use href="#chalice"/></svg><em id="cups">0</em></b></span></button>
     <button id="wallet" aria-label="Золото и прокачка"><i class="coin"></i><strong id="goldCount">150</strong> <span>↑</span></button>
     <nav><button id="account" class="square">Войти</button><button class="square audio" aria-label="Звук"></button><button class="square" id="help" aria-label="Как играть">?</button></nav>
   </header>
-  <div class="brand">
+  <section id="arenaPage" class="homePage" role="tabpanel" aria-labelledby="arenaTab">
+    <div class="brand">
     <h1 aria-label="Run the Glore"><span>Run</span> <em>the</em> <span>Glore</span></h1>
     <div class="credit">by Glorecom</div>
   </div>
@@ -129,69 +156,71 @@
    </svg>
   </div>
   <div id="sparks"></div>
-  <div class="sideModes">
-    <button id="events" aria-label="События"><i class="art a11"></i><b>События</b></button>
-    <button id="quests" aria-label="Задания">
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <defs><linearGradient id="paper" x2="0.85" y2="1"><stop stop-color="#fff5c3"/><stop offset="1" stop-color="#c7802f"/></linearGradient></defs>
-        <g transform="rotate(10 32 32)" stroke="#542d19" stroke-width="2.5" stroke-linejoin="round">
-          <path fill="url(#paper)" d="M13 8h38q10 0 7 11h-8v27q0 11-8 11H10l4-16V17Z"/>
-          <path fill="#cb8232" d="M50 19h8Q60 8 51 9Z"/>
-          <path fill="url(#paper)" d="M6 45h34q-3 9 4 12H13Q4 57 6 45"/>
-          <path stroke="#905324" stroke-width="3" d="M21 19h21M21 26h16M21 33h11"/>
-        </g>
-        <path fill="#d63522" stroke="#63242a" d="m41 43-5 18 10-5 8 5-2-19"/>
-        <circle cx="46" cy="41" r="11" fill="#b82313" stroke="#ffe597" stroke-width="3"/>
-        <path stroke="#fff4b1" stroke-width="3.3" d="m41 41 4 4 7-9"/>
-      </svg>
-      <b>Задания</b><em id="taskMeter">0/3</em>
-    </button>
-    <button id="chest" aria-label="Сундук">
-      <svg aria-hidden="true"><use href="#reliquary"/></svg>
-      <b>Сундук</b><em id="chestMeter">+1 ★</em>
-    </button>
-    <button id="trip" aria-label="Поход">
-      <svg viewBox="0 0 80 80" aria-hidden="true">
-        <g transform="rotate(-9 38 40)" stroke="#612f16" stroke-width="3">
-          <path fill="url(#paper)" d="M6 17L28 9L50 17L72 10V63L50 70L28 62L6 69Z"/>
-          <path fill="#b06428" opacity=".45" stroke="none" d="M28 10L50 18V69L28 62Z"/>
-          <path d="M29 12V60M51 18V67" stroke="#ffe6aa"/>
-          <path d="M17 53Q35 59 37 44T59 31" fill="none" stroke="#b12519" stroke-width="4" stroke-dasharray="4 7"/>
-          <path d="M53 24L65 35M65 23L53 36" stroke="#c72f1a" stroke-width="5"/>
-          <path d="M11 33L17 20L20 26L25 18L32 33Z" fill="#46634d" stroke-width="2"/>
-        </g>
-        <circle cx="56" cy="55" r="19" fill="url(#brass)" stroke="#56270f" stroke-width="3"/>
-        <circle cx="56" cy="55" r="14" fill="#122849" stroke="#ffedaa"/>
-        <path d="M66 42L61 59L51 51Z" fill="#ff4940" stroke="none"/>
-        <path d="M46 68L51 51L61 59Z" fill="#fff8d5" stroke="none"/>
-      </svg>
-      <b>Поход</b><em id="tripMeter">0/3</em>
-    </button>
-  </div>
-  <section class="actions">
-    <div class="resources">
-    <button id="sky" aria-label="Сменить фон">
-      <svg viewBox="0 0 28 24" aria-hidden="true"><circle cx="19" cy="6" r="3" fill="currentColor" stroke="none"/><path d="M1 21L10 6L17 17L21 12L27 21Z"/></svg>
-      <span id="skyName">Долина</span><svg aria-hidden="true"><use href="#back"/></svg>
-    </button>
-    <button id="journey"><svg><use href="#crest"/></svg><span><b id="rankTitle"></b><small id="rankGoal"></small><i><em id="rankFill"></em></i></span><svg><use href="#back"/></svg></button>
-    <button id="grounds" aria-label="Арены"><svg><use href="#crest"/></svg>Арены</button></div>
-    <div class="adventures">
-      <button id="storm" aria-label="Башня бурь"><small>ЗАХВАТ · 9.0</small><b>Башня бурь</b><span id="stormProgress">Этаж 1 / 5</span></button>
-      <button id="isles" aria-label="Архипелаг"><small>КАМПАНИЯ</small><b>Архипелаг</b><span><em id="isleProgress"></em> · ★ <em id="isleStars"></em></span></button>
-    </div>
-    <div class="choose">
+    <div class="battleLauncher">
+      <div class="choose">
       <button class="arrow" id="prev" aria-label="Предыдущий соперник"><svg><use href="#back"/></svg></button>
       <button id="rival" aria-label="Сменить соперника"></button>
       <span id="bounty"></span><button class="arrow" id="next" aria-label="Следующий соперник"><svg style="transform:rotate(180deg)"><use href="#back"/></svg></button>
     </div>
-    <div class="launchRow"><button class="big gold" id="fight"><svg><use href="#swords"/></svg>В бой<i class="shineLine" aria-hidden="true"></i></button>
-      <button id="rift" aria-label="Разлом"><svg><use href="#eclipse"/></svg><span>Разлом<small id="riftBest">Выживание</small></span></button>
+      <div class="readyRow">
+        <button id="sky" class="sideAction" aria-label="Сменить фон">
+          <svg viewBox="0 0 28 24" aria-hidden="true"><circle cx="19" cy="6" r="3" fill="currentColor" stroke="none"/><path d="M1 21L10 6L17 17L21 12L27 21Z"/></svg>
+          <span id="skyName">Буря</span>
+        </button>
+        <button class="big gold" id="fight"><svg aria-hidden="true"><use href="#swords"/></svg>В бой<i class="shineLine" aria-hidden="true"></i></button>
+        <button id="grounds" class="sideAction" aria-label="Арены"><svg aria-hidden="true"><use href="#crest"/></svg>Арены</button>
+      </div>
     </div>
-    <div class="row dock"><button id="friendsBtn" class="big green"><svg><use href="#swords"/></svg>Дуэль</button>
-      <button id="socialBtn" class="big" aria-label="Друзья"><svg><use href="#party"/></svg>Друзья<em id="alerts" hidden></em></button>
-      <button id="deckBtn" class="big"><svg><use href="#folio"/></svg>Колода</button><button id="films" class="big"><svg><use href="#filmIcon"/></svg>Повторы</button><button id="leaders" class="big"><svg><use href="#chalice"/></svg>Рейтинг</button></div>
   </section>
+  <section id="modesPage" class="homePage lobbyScroll" role="tabpanel" aria-labelledby="modesTab" hidden>
+    <div class="lobbyBody">
+      <div class="pageTitle"><h2>Режимы</h2><button id="films"><svg aria-hidden="true"><use href="#filmIcon"/></svg>Повторы</button></div>
+      <div class="modeTiles">
+        <button id="storm" class="panorama" aria-label="Башня бурь"><small>Захват мостов</small><b>Башня бурь</b><span id="stormProgress">Этаж 1 / 5</span></button>
+        <button id="isles" class="panorama" aria-label="Архипелаг"><small>Кампания</small><b>Архипелаг</b><span><em id="isleProgress"></em> · ★ <em id="isleStars"></em></span></button>
+        <button id="rift" class="panorama" aria-label="Разлом"><small>Выживание</small><b>Разлом</b><span id="riftBest">Оборона замка</span></button>
+        <div class="miniPair">
+          <button id="trip" aria-label="Поход"><svg aria-hidden="true"><use href="#mapArt"/></svg><span>Поход дня<small id="tripMeter">0/3</small></span></button>
+          <button id="events" aria-label="События"><i class="art a11"></i><span>События<small>3 режима</small></span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="duelsPage" class="homePage lobbyScroll" role="tabpanel" aria-labelledby="duelsTab" hidden>
+    <div class="lobbyBody">
+      <div class="pageTitle"><h2>Дуэли</h2><span class="pageTag">1 на 1</span></div>
+      <button id="friendsBtn" class="panorama" aria-label="Дуэль по коду">
+        <small>Комната</small><b>Дуэль по коду</b><span>Создать или войти</span>
+      </button>
+      <button id="socialBtn" class="lobbyRow" aria-label="Друзья"><svg aria-hidden="true"><use href="#party"/></svg><span><b>Друзья</b><small id="friendState">Добавить друга или вызвать на бой</small></span><svg aria-hidden="true"><use href="#back"/></svg></button>
+      <button id="leaders" class="lobbyRow" aria-label="Рейтинг"><svg aria-hidden="true"><use href="#chalice"/></svg><span><b>Рейтинг</b><small>Игроки и их статистика</small></span><svg aria-hidden="true"><use href="#back"/></svg></button>
+      <h3 class="subTitle">Моя статистика</h3>
+      <div class="lobbyStats"><span><strong id="totalGames"></strong>Боёв</span><span><strong id="totalWins"></strong>Побед</span><span><strong id="maxStreak"></strong>Лучшая серия</span></div>
+    </div>
+  </section>
+  <section id="rewardsPage" class="homePage lobbyScroll" role="tabpanel" aria-labelledby="rewardsTab" hidden>
+    <div class="lobbyBody">
+      <div class="pageTitle"><h2>Награды</h2><span class="pageTag" id="starBank"></span></div>
+      <button id="chest" class="panorama" aria-label="Сундук"><small>Ежедневно</small><b>Сундук дня</b><span id="chestMeter">+1 ★</span></button>
+      <button id="quests" class="lobbyRow" aria-label="Задания"><svg aria-hidden="true"><use href="#scrollArt"/></svg><span><b>Задания дня</b><small>За каждое задание +1 ★</small></span><em id="taskMeter">0/3</em><svg aria-hidden="true"><use href="#back"/></svg></button>
+      <button id="portraits" class="lobbyRow"><span class="faceFan" id="faceFan"></span><span><b>Портреты</b><small id="faceCount"></small></span><svg aria-hidden="true"><use href="#back"/></svg></button>
+      <h3 class="subTitle">Мой ранг</h3>
+      <button id="journey"><svg><use href="#crest"/></svg><span><b id="rankTitle"></b><small id="rankGoal"></small><i><em id="rankFill"></em></i></span><svg><use href="#back"/></svg></button>
+    </div>
+  </section>
+  <section id="deckPage" class="homePage lobbyScroll" role="tabpanel" aria-labelledby="deckBtn" hidden>
+    <div class="lobbyBody">
+      <div class="pageTitle"><h2>Колода</h2><span class="pageTag">8 / 24</span></div>
+      <div id="deckContents"></div>
+    </div>
+  </section>
+  <nav id="lobbyTabs" role="tablist" aria-label="Разделы игры">
+    <button id="deckBtn" role="tab" aria-selected="false" tabindex="-1" aria-controls="deckPage"><svg aria-hidden="true"><use href="#folio"/></svg>Колода</button>
+    <button id="modesTab" role="tab" aria-selected="false" tabindex="-1" aria-controls="modesPage"><svg aria-hidden="true"><use href="#mapArt"/></svg>Режимы</button>
+    <button id="arenaTab" role="tab" aria-selected="true" aria-controls="arenaPage"><svg aria-hidden="true"><use href="#swords"/></svg>Арена</button>
+    <button id="duelsTab" role="tab" aria-selected="false" tabindex="-1" aria-controls="duelsPage"><svg aria-hidden="true"><use href="#party"/></svg>Дуэли<em id="alerts" hidden></em></button>
+    <button id="rewardsTab" role="tab" aria-selected="false" tabindex="-1" aria-controls="rewardsPage"><svg aria-hidden="true"><use href="#reliquary"/></svg>Награды<em id="rewardDot" hidden></em></button>
+  </nav>
 </main>
 <main id="battle" hidden>
   <div id="frame">
