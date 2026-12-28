@@ -1298,3 +1298,176 @@ dialog::backdrop {
     gap: 7px;
   }
 }
+.quickSky {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  width: 100%;
+  isolation: isolate;
+  position: relative;
+  padding: calc(65px + env(safe-area-inset-top)) 16px
+    calc(58px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse at 5% 2%, #c9eeff, transparent 58%),
+    radial-gradient(ellipse at 95% 100%, #c6daff, transparent 55%),
+    linear-gradient(145deg, #dae6ff, #e6e3ff);
+}
+.quickSky:before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: url("/pattern.svg") 0 0/470px auto;
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: -1;
+}
+.night .quickSky {
+  background: linear-gradient(135deg, #101827, #1c3057);
+}
+.quickTop {
+  position: absolute;
+  top: calc(17px + env(safe-area-inset-top));
+  right: 18px;
+}
+.quickTop button {
+  background: var(--surface);
+  box-shadow: var(--shade);
+}
+.quickCard {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 414px);
+  border-radius: 29px;
+  box-shadow:
+    0 24px 80px #1735731c,
+    0 2px 6px #163a7910;
+  background: var(--surface);
+  padding: 36px 34px 30px;
+  text-align: center;
+}
+.quickCard h1 {
+  font-size: 30px;
+  letter-spacing: -1.35px;
+  margin: 12px 0 4px;
+  line-height: 1.32;
+}
+.quickCard p {
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--icon);
+  overflow-wrap: anywhere;
+  margin-bottom: 26px;
+  max-width: 100%;
+}
+.quickCard strong {
+  color: var(--blue);
+}
+.quickCard .nick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 16px;
+  border: 1.5px solid var(--edge);
+  background: var(--soft);
+  border-radius: 15px;
+  color: var(--muted);
+}
+.nick:focus-within {
+  color: var(--blue);
+  border-color: var(--blue);
+  background: var(--surface);
+}
+.nick input {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 25px;
+  padding: 13px 0;
+  color: var(--ink);
+}
+.quickCard .tip,
+.quickError {
+  margin: 8px 0 19px;
+  line-height: 1.4;
+  font-size: 13px;
+  align-self: flex-start;
+  text-align: left;
+}
+.quickError {
+  color: #d84559;
+}
+.quickCard .primary {
+  border-radius: 15px;
+  min-height: 51px;
+  font-size: 16px;
+  width: 100%;
+  background: linear-gradient(105deg, #218efa, #266bf3);
+  box-shadow: 0 6px 15px #237afb2b;
+}
+.quickNote {
+  display: flex;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--icon);
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--edge);
+}
+.quickNote svg {
+  margin-top: 2px;
+  color: var(--blue);
+}
+.quickCard .loader {
+  margin: 12px;
+}
+.mediaPending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 80px;
+  text-align: center;
+  font-size: 14px;
+}
+@media (max-width: 460px) {
+  .quickCard {
+    padding: 28px 22px 24px;
+    border-radius: 24px;
+  }
+  .quickCard h1 {
+    font-size: 28px;
+  }
+  .quickCard img {
+    width: 63px;
+    height: 63px;
+  }
+}
+@media (max-height: 520px) {
+  .quickSky {
+    padding-block: 10px;
+  }
+  .quickCard {
+    padding: 15px 20px;
+  }
+  .quickTop {
+    display: none;
+  }
+  .quickCard img {
+    display: none;
+  }
+  .quickCard h1 {
+    margin-top: 0;
+    font-size: 23px;
+  }
+  .quickNote {
+    margin-top: 15px;
+    padding-top: 11px;
+  }
+  .quickCard p {
+    margin-bottom: 10px;
+  }
+}

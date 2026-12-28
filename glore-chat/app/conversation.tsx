@@ -51,6 +51,7 @@ type Props = {
   room: Room;
   notes: Note[];
   api: typeof server;
+  deviceApi?: typeof server;
   signed: boolean;
   ready: boolean;
   hasMore: boolean;
@@ -67,10 +68,84 @@ const faces =
   "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😍 🥰 😘 😋 😎 🤩 🥳 🤗 🤔 🫡 😏 😔 😢 😭 😅 😱 😴 🤯 🫶 👋 🙌 👌 🤝 💪 🙏 🔥 ✨ 🎉 💙 ❤️ 💯 🎂 🌎 🏕️ 🚀".split(
     " ",
   );
-const url = (m: Note) =>
-  m.file?.startsWith("/") || m.file?.startsWith("blob:")
-    ? m.file
-    : "/api/file?id=" + m.file;
+function Attachment({
+  m,
+  load,
+  onShow,
+  onLoad,
+}: {
+  m: Note;
+  load?: typeof server;
+  onShow: (src: string) => void;
+  onLoad: () => void;
+}) {
+  const [src, setSrc] = useState(""),
+    [failed, setFailed] = useState(false),
+    [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!load) return;
+    let active = true,
+      objectUrl = "";
+    setFailed(false);
+    load("media", { id: m.file })
+      .then((blob: Blob) => {
+        if (active) {
+          objectUrl = URL.createObjectURL(blob);
+          setSrc(objectUrl);
+        }
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [m.file, load, retry]);
+  const href = load
+    ? src
+    : m.file?.startsWith("/") || m.file?.startsWith("blob:")
+      ? m.file
+      : "/api/file?id=" + m.file;
+  if (failed)
+    return (
+      <button
+        className="mediaPending"
+        onClick={(e) => {
+          e.stopPropagation();
+          setRetry((v) => v + 1);
+        }}
+      >
+        Загрузить ещё раз
+      </button>
+    );
+  if (!href)
+    return (
+      <span className="mediaPending">
+        <span className="loader" />
+      </span>
+    );
+  if (m.mime?.startsWith("audio"))
+    return (
+      <audio
+        preload="metadata"
+        controls
+        src={href}
+        onClick={(e) => e.stopPropagation()}
+      />
+    );
+  return (
+    <button
+      className="photoBtn"
+      onClick={(e) => {
+        e.stopPropagation();
+        onShow(href);
+      }}
+    >
+      <img src={href} alt="Фото в чате" onLoad={onLoad} />
+    </button>
+  );
+}
 function Text({ body }: { body: string }) {
   return (
     <>
@@ -103,6 +178,7 @@ export default function Conversation({
   room,
   notes,
   api,
+  deviceApi,
   signed,
   sync,
   notice,
@@ -588,27 +664,12 @@ export default function Conversation({
                               "Сообщение удалено"}
                           </div>
                         )}
-                        {photo && (
-                          <button
-                            className="photoBtn"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setImage(url(m));
-                            }}
-                          >
-                            <img
-                              src={url(m)}
-                              alt="Фото в чате"
-                              onLoad={fixScroll}
-                            />
-                          </button>
-                        )}
-                        {isAudio && (
-                          <audio
-                            preload="metadata"
-                            controls
-                            src={url(m)}
-                            onClick={(e) => e.stopPropagation()}
+                        {m.file && (
+                          <Attachment
+                            m={m}
+                            load={deviceApi}
+                            onShow={setImage}
+                            onLoad={fixScroll}
                           />
                         )}
                         <div className="bubbleContent">

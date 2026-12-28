@@ -36,6 +36,7 @@ import {
 } from "./types";
 import { makeDemo, server } from "./demo";
 import Conversation from "./conversation";
+import { pagesUrl } from "./device-client";
 
 export function Icon({
   title,
@@ -202,7 +203,13 @@ export function errorText(error: any) {
     ? "Проверьте подключение к интернету"
     : error?.message || "Что-то пошло не так";
 }
-type Props = { signed: boolean; target: string; login: string; logout: string };
+type Props = {
+  signed: boolean;
+  target: string;
+  login: string;
+  logout: string;
+  deviceApi?: typeof server;
+};
 const blank: Snapshot = {
   me: null,
   rooms: [],
@@ -211,9 +218,15 @@ const blank: Snapshot = {
   more: false,
 };
 const filters = ["Все чаты", "Личные", "Группы", "Непрочитанные"];
-export default function Messenger({ signed, target, login, logout }: Props) {
+export default function Messenger({
+  signed,
+  target,
+  login,
+  logout,
+  deviceApi,
+}: Props) {
   const [demo] = useState(() => makeDemo());
-  const api = signed ? server : demo;
+  const api = deviceApi ?? (signed ? server : demo);
   const [snap, setSnap] = useState<Snapshot>(blank),
     [pending, setPending] = useState(true),
     [fault, setFault] = useState("");
@@ -432,7 +445,7 @@ export default function Messenger({ signed, target, login, logout }: Props) {
       await sync();
     });
   const invite = async () => {
-    const link = location.origin + "/?to=" + me!.handle;
+    const link = pagesUrl + "?to=" + me!.handle;
     try {
       await navigator.clipboard.writeText(link);
       notice("Ссылка на ваш профиль скопирована");
@@ -486,7 +499,7 @@ export default function Messenger({ signed, target, login, logout }: Props) {
     <main className={(dark ? "night " : "") + (visible ? "showChat" : "")}>
       <aside className="sidebar">
         <div className="brand">
-          <img src="/favicon.svg" alt="" />
+          <img src="./favicon.svg" alt="" />
           <h1>Glore Chat</h1>
           <Icon title={dark ? "Светлая тема" : "Тёмная тема"} onClick={theme}>
             {dark ? <Sun /> : <Moon />}
@@ -641,7 +654,7 @@ export default function Messenger({ signed, target, login, logout }: Props) {
         {room && me ? (
           <Conversation
             key={room.id}
-            {...{ me, room, api, signed, sync, notice, mark, login }}
+            {...{ me, room, api, signed, sync, notice, mark, login, deviceApi }}
             back={() => open("")}
             info={() => show("info")}
             notes={snap.room === room.id ? snap.messages : []}
@@ -656,7 +669,7 @@ export default function Messenger({ signed, target, login, logout }: Props) {
               <div className="loader" />
             ) : (
               <>
-                <img src="/favicon.svg" width="70" alt="" />
+                <img src="./favicon.svg" width="70" alt="" />
                 <h2>Glore Chat</h2>
                 {me && (
                   <>
@@ -683,7 +696,7 @@ export default function Messenger({ signed, target, login, logout }: Props) {
       {modal === "login" && (
         <Modal title="Glore Chat" close={close}>
           <div className="welcome">
-            <img src="/favicon.svg" alt="" width="68" />
+            <img src="./favicon.svg" alt="" width="68" />
             <h2>Чаты с друзьями</h2>
             <p>
               Сейчас открыт пример. Сообщения в нём остаются на этой странице до
@@ -692,6 +705,13 @@ export default function Messenger({ signed, target, login, logout }: Props) {
             <p>
               Войдите, выберите @ник и поделитесь ссылкой на профиль с друзьями.
             </p>
+            <a
+              className="primary"
+              href={pagesUrl + (target ? "?to=" + target : "")}
+              target="_top"
+            >
+              Войти по нику
+            </a>
             {signIn}
           </div>
         </Modal>
@@ -752,7 +772,7 @@ export default function Messenger({ signed, target, login, logout }: Props) {
             </label>
             <small>
               От 3 до 24 латинских букв, цифр или знаков _. Другие пользователи
-              увидят ваше имя и ник. Почта скрыта.
+              увидят ваше имя и ник.
             </small>
             {problem && <div className="error">{problem}</div>}
             <button disabled={busy} className="primary">
@@ -764,10 +784,17 @@ export default function Messenger({ signed, target, login, logout }: Props) {
                 Скопировать ссылку на профиль
               </button>
             )}
-            <a className="textbtn danger" href={logout} target="_top">
-              <LogOut size={18} />
-              Выйти
-            </a>
+            {deviceApi ? (
+              <small>
+                Доступ к профилю хранится в этом браузере. При удалении данных
+                сайта доступ потеряется.
+              </small>
+            ) : (
+              <a className="textbtn danger" href={logout} target="_top">
+                <LogOut size={18} />
+                Выйти
+              </a>
+            )}
           </form>
         </Modal>
       )}

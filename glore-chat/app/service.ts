@@ -66,6 +66,7 @@ export async function chatApi(
   user: string | null,
   db: D1Database,
   bucket: R2Bucket,
+  deviceFields?: Fields,
 ): Promise<Response> {
   try {
     check(user, "Войдите через ChatGPT", 401);
@@ -126,24 +127,30 @@ export async function chatApi(
         );
       return new Response(object.body, { status: range ? 206 : 200, headers });
     }
-    check(
-      req.method === "POST" &&
-        req.headers.get("X-Glore") === "chat" &&
-        !["cross-site", "same-site"].includes(
-          req.headers.get("sec-fetch-site") || "",
-        ),
-    );
-    check(
-      Number(req.headers.get("content-length")) <= limit + 65536,
-      "Слишком большой файл",
-      413,
-    );
-    const multi = req.headers
-      .get("content-type")
-      ?.startsWith("multipart/form-data");
-    const fields: Fields = multi
-      ? Object.fromEntries(await req.formData())
-      : await req.json();
+    let fields: Fields;
+    if (deviceFields) {
+      check(req.method === "POST" && user.startsWith("glore-device:"));
+      fields = deviceFields;
+    } else {
+      check(
+        req.method === "POST" &&
+          req.headers.get("X-Glore") === "chat" &&
+          !["cross-site", "same-site"].includes(
+            req.headers.get("sec-fetch-site") || "",
+          ),
+      );
+      check(
+        Number(req.headers.get("content-length")) <= limit + 65536,
+        "Слишком большой файл",
+        413,
+      );
+      const multi = req.headers
+        .get("content-type")
+        ?.startsWith("multipart/form-data");
+      fields = multi
+        ? Object.fromEntries(await req.formData())
+        : await req.json();
+    }
     const { action, room, mid } = fields;
     if (action === "profile") {
       const handle = value(fields.handle).replace(/^@/, "").toLowerCase();
