@@ -17,8 +17,8 @@ await build({
   outfile: out + "/chat.js",
 });
 const css = (await readFile("app/globals.css", "utf8")).replaceAll(
-  'url("/pattern.svg")',
-  'url("./pattern.svg")',
+  'url("/',
+  'url("./',
 );
 await writeFile(out + "/ui.css", css);
 const version = createHash("sha256")
@@ -34,7 +34,7 @@ await writeFile(
   ),
 );
 await Promise.all(
-  ["pattern.svg", "favicon.svg"].map((f) =>
+  ["pattern.svg", "favicon.svg", "flight.webp"].map((f) =>
     copyFile("public/" + f, out + "/" + f),
   ),
 );

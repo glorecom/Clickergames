@@ -1,9 +1,9 @@
+import { resolveAccount } from "./accounts.ts";
 import { chatApi } from "./service.ts";
 import { limit } from "./types.ts";
 
 const github = "https://glorecom.github.io";
 const hosted = "https://glore-chat.lyricalrain4.chatgpt.site";
-const bytes = new TextEncoder();
 
 // A separate device capability for the public Pages client. No ambient cookies,
 // account IDs, or ChatGPT identity headers are accepted by this endpoint.
@@ -47,21 +47,15 @@ export async function deviceApi(
   } catch {
     return problem("Не удалось прочитать данные", 400);
   }
-  const key = fields.deviceKey;
-  if (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key))
-    return problem("Нет доступа к профилю в этом браузере", 401);
-  delete fields.deviceKey;
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    bytes.encode("glore-device-v1/" + key),
-  );
-  const account =
-    "glore-device:" +
-    Array.from(new Uint8Array(digest), (n) =>
-      n.toString(16).padStart(2, "0"),
-    ).join("");
+  let account: string | Response;
+  try {
+    account = await resolveAccount(req, db, fields);
+  } catch {
+    return problem("Не удалось выполнить запрос. Попробуйте ещё раз.", 503);
+  }
   let result: Response;
-  if (fields.action === "media") {
+  if (account instanceof Response) result = account;
+  else if (fields.action === "media") {
     const url = new URL(req.url);
     url.search = "";
     url.searchParams.set("id", typeof fields.id === "string" ? fields.id : "");

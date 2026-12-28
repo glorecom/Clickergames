@@ -26,6 +26,10 @@ import {
   Link2,
   Settings2,
   ArrowLeft,
+  KeyRound,
+  ChevronRight,
+  Palette,
+  ShieldCheck,
 } from "lucide-react";
 import {
   colors,
@@ -36,6 +40,7 @@ import {
 } from "./types";
 import { makeDemo, server } from "./demo";
 import Conversation from "./conversation";
+import { PasswordInput, readPassword } from "./password";
 import { pagesUrl } from "./device-client";
 
 export function Icon({
@@ -209,6 +214,9 @@ type Props = {
   login: string;
   logout: string;
   deviceApi?: typeof server;
+  protectedProfile?: boolean;
+  onSwitch?: () => void;
+  onProtected?: (session: string) => void;
 };
 const blank: Snapshot = {
   me: null,
@@ -217,14 +225,18 @@ const blank: Snapshot = {
   room: "",
   more: false,
 };
-const filters = ["Все чаты", "Личные", "Группы", "Непрочитанные"];
+const filters = ["Все", "Личные", "Группы", "Новые"];
 export default function Messenger({
   signed,
   target,
   login,
   logout,
   deviceApi,
+  protectedProfile,
+  onSwitch,
+  onProtected,
 }: Props) {
+  const [wall, setWall] = useState("pattern");
   const [demo] = useState(() => makeDemo());
   const api = deviceApi ?? (signed ? server : demo);
   const [snap, setSnap] = useState<Snapshot>(blank),
@@ -297,6 +309,9 @@ export default function Messenger({
   useEffect(() => {
     try {
       setDark(localStorage.getItem("glore-night") === "yes");
+      const currentWall = localStorage.getItem("glore-wall");
+      if (currentWall && ["pattern", "flight", "plain"].includes(currentWall))
+        setWall(currentWall);
     } catch {}
     const update = () => {
       if (!document.hidden) void sync();
@@ -496,7 +511,10 @@ export default function Messenger({
       })
     : [];
   return (
-    <main className={(dark ? "night " : "") + (visible ? "showChat" : "")}>
+    <main
+      data-wall={wall}
+      className={(dark ? "night " : "") + (visible ? "showChat" : "")}
+    >
       <aside className="sidebar">
         <div className="brand">
           <img src="./favicon.svg" alt="" />
@@ -517,7 +535,7 @@ export default function Messenger({
             <Search size={20} />
             <input
               aria-label="Поиск чатов"
-              placeholder="Поиск"
+              placeholder="Поиск чатов и людей по нику"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -614,6 +632,11 @@ export default function Messenger({
           )}
           {me && signed && snap.rooms.length === 1 && !filter && !search && (
             <div className="first">
+              <div className="firstArt" aria-hidden="true" />
+              <h2>Кому напишем?</h2>
+              <p>
+                Найдите друга по нику или отправьте ему ссылку на свой профиль.
+              </p>
               <button className="primary" onClick={() => show("new")}>
                 <MessageCirclePlus size={19} />
                 Начать переписку
@@ -627,7 +650,11 @@ export default function Messenger({
         </div>
         <div className="sidefoot">
           {signed && me ? (
-            <button className="person" onClick={() => show("profile")}>
+            <button
+              aria-label="Профиль"
+              className="person"
+              onClick={() => show(deviceApi ? "settings" : "profile")}
+            >
               <Avatar p={me} size={39} />
               <span>
                 <b>{me.name}</b>
@@ -641,9 +668,9 @@ export default function Messenger({
                 <UserRound size={20} />
                 Демо-режим
               </button>
-              <a className="primary" href={login} target="_top">
+              <button className="primary" onClick={() => show("login")}>
                 Войти
-              </a>
+              </button>
             </>
           ) : (
             <span>Glore Chat</span>
@@ -710,16 +737,220 @@ export default function Messenger({
               href={pagesUrl + (target ? "?to=" + target : "")}
               target="_top"
             >
-              Войти по нику
+              Вход и регистрация по нику
             </a>
             {signIn}
+          </div>
+        </Modal>
+      )}
+      {modal === "settings" && me && (
+        <Modal title="Профиль" close={busy ? undefined : close}>
+          <div className="profileSummary">
+            <Avatar p={me} size={66} />
+            <b>{me.name}</b>
+            <span>@{me.handle}</span>
+          </div>
+          <div className="settingRows">
+            <button onClick={() => show("profile")} disabled={busy}>
+              <SquarePen />
+              Изменить профиль
+              <ChevronRight />
+            </button>
+            <button onClick={() => show("password")} disabled={busy}>
+              <KeyRound />
+              <span>
+                {protectedProfile ? "Изменить пароль" : "Установить пароль"}
+                <small>
+                  {protectedProfile
+                    ? "Вход по нику на любом устройстве"
+                    : "Сохраните доступ к своим чатам"}
+                </small>
+              </span>
+              <ChevronRight />
+            </button>
+            <button onClick={() => show("appearance")} disabled={busy}>
+              <Palette />
+              Оформление
+              <ChevronRight />
+            </button>
+            <button onClick={invite} disabled={busy}>
+              <Link2 />
+              Поделиться профилем
+              <ChevronRight />
+            </button>
+          </div>
+          {problem && (
+            <div role="alert" className="error">
+              {problem}
+            </div>
+          )}
+          <button
+            className={
+              "textbtn accountExit " + (protectedProfile ? "danger" : "")
+            }
+            disabled={busy}
+            onClick={() => {
+              if (!protectedProfile) onSwitch?.();
+              else show("signout");
+            }}
+          >
+            {protectedProfile ? <LogOut size={18} /> : <LogIn size={18} />}
+            {protectedProfile
+              ? "Выйти на этом устройстве"
+              : "Войти в другой аккаунт"}
+          </button>
+        </Modal>
+      )}
+      {modal === "signout" && me && (
+        <Modal
+          title="Выйти из аккаунта?"
+          close={busy ? undefined : () => show("settings")}
+        >
+          <div className="form">
+            <p>
+              Для нового входа понадобятся ник @{me.handle} и пароль. Ваши чаты
+              сохранятся.
+            </p>
+            {problem && (
+              <div role="alert" className="error">
+                {problem}
+              </div>
+            )}
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                void submit(async () => {
+                  await api("signout");
+                  onSwitch?.();
+                })
+              }
+            >
+              Выйти
+            </button>
+            <button
+              className="textbtn"
+              disabled={busy}
+              onClick={() => show("settings")}
+            >
+              Отмена
+            </button>
+          </div>
+        </Modal>
+      )}
+      {modal === "password" && me && (
+        <Modal
+          title={protectedProfile ? "Изменить пароль" : "Установить пароль"}
+          close={busy ? undefined : () => show("settings")}
+        >
+          <form
+            method="post"
+            className="passwordForm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              void submit(async () => {
+                const password = readPassword(fd);
+                const result = await api(
+                  protectedProfile ? "changePassword" : "protect",
+                  { password, currentPassword: fd.get("old") },
+                );
+                onProtected?.(result.session);
+                close();
+                notice(
+                  protectedProfile
+                    ? "Пароль изменён. Другие сеансы завершены."
+                    : "Пароль сохранён. Теперь можно войти с другого устройства.",
+                );
+              });
+            }}
+          >
+            <p>
+              {protectedProfile
+                ? "После смены пароля другие устройства выйдут из аккаунта."
+                : "Ник @" +
+                  me.handle +
+                  " и все переписки сохранятся. С паролем вы сможете входить с других устройств."}
+            </p>
+            <input
+              type="text"
+              name="username"
+              autoComplete="username"
+              readOnly
+              value={me.handle}
+              hidden
+            />
+            {protectedProfile && (
+              <PasswordInput
+                label="Текущий пароль"
+                name="old"
+                current
+                disabled={busy}
+              />
+            )}
+            <PasswordInput
+              label={protectedProfile ? "Новый пароль" : "Пароль"}
+              disabled={busy}
+            />
+            <PasswordInput
+              label="Повторите пароль"
+              name="confirm"
+              disabled={busy}
+            />
+            <small>
+              Сохраните пароль в надёжном месте. Восстановления по почте нет.
+            </small>
+            {problem && (
+              <div className="error" role="alert">
+                {problem}
+              </div>
+            )}
+            <button className="primary" disabled={busy}>
+              <ShieldCheck size={18} />
+              {busy ? "Сохраняем…" : "Сохранить пароль"}
+            </button>
+          </form>
+        </Modal>
+      )}
+      {modal === "appearance" && (
+        <Modal title="Оформление" close={() => show("settings")}>
+          <div className="settingRows">
+            <button onClick={theme}>
+              {dark ? <Sun /> : <Moon />}
+              {dark ? "Светлая тема" : "Тёмная тема"}
+              <ChevronRight />
+            </button>
+          </div>
+          <h4>Фон переписки</h4>
+          <div className="backgrounds">
+            {[
+              ["pattern", "Узор"],
+              ["flight", "Закат"],
+              ["plain", "Однотонный"],
+            ].map(([value, name]) => (
+              <button
+                key={value}
+                aria-pressed={wall === value}
+                onClick={() => {
+                  setWall(value);
+                  try {
+                    localStorage.setItem("glore-wall", value);
+                  } catch {}
+                }}
+              >
+                <span className={"previewWall " + value}>
+                  {wall === value && <Check size={21} />}
+                </span>
+                {name}
+              </button>
+            ))}
           </div>
         </Modal>
       )}
       {modal === "profile" && (
         <Modal
           title={me ? "Профиль" : "Ваш профиль"}
-          close={me ? close : undefined}
+          close={me ? (deviceApi ? () => show("settings") : close) : undefined}
         >
           <form
             className="form"
@@ -784,12 +1015,7 @@ export default function Messenger({
                 Скопировать ссылку на профиль
               </button>
             )}
-            {deviceApi ? (
-              <small>
-                Доступ к профилю хранится в этом браузере. При удалении данных
-                сайта доступ потеряется.
-              </small>
-            ) : (
+            {!deviceApi && (
               <a className="textbtn danger" href={logout} target="_top">
                 <LogOut size={18} />
                 Выйти

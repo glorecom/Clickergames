@@ -1,5 +1,22 @@
 export const serverUrl = "https://glore-chat.lyricalrain4.chatgpt.site";
 export const pagesUrl = "https://glorecom.github.io/Clickergames/chat/";
+export const sessionName = "glore-chat:session:v1";
+export class SessionExpired extends Error {}
+export function getSession() {
+  const s = localStorage.getItem(sessionName);
+  return s && devicePattern.test(s) ? s : "";
+}
+export function storeSession(value: unknown) {
+  if (typeof value !== "string" || !devicePattern.test(value))
+    throw new Error("Не удалось открыть сеанс.");
+  try {
+    localStorage.setItem(sessionName, value);
+    if (getSession() !== value) throw new Error();
+  } catch {
+    throw new Error("Для входа разрешите сайту сохранять данные в браузере.");
+  }
+  return value;
+}
 export const keyName = "glore-chat:browser:v1";
 const devicePattern = /^[0-9a-f]{64}$/;
 export function getKey(create = false) {
@@ -165,6 +182,8 @@ async function request(fields: Fields, alternate: boolean, timeout: number) {
     }
     const result: any = await response.json();
     if (!result || typeof result !== "object") throw new ConnectionError();
+    if (response.status === 401 && fields.session)
+      throw new SessionExpired("Сеанс завершён. Войдите снова.");
     if (!response.ok || result.error)
       throw new Error(result.error || "Ошибка сервера");
     if (
@@ -189,20 +208,42 @@ async function request(fields: Fields, alternate: boolean, timeout: number) {
 
 // Prefer the working transport on the next sync, including after Quick mounts Messenger.
 let useFrame = false;
-const safeRetry = new Set(["enter", "sync", "find", "history", "media"]);
-export function deviceClient(key: string) {
+const safeRetry = new Set([
+  "enter",
+  "sync",
+  "find",
+  "history",
+  "media",
+  "login",
+  "register",
+  "signout",
+]);
+export function deviceClient(
+  key: string,
+  signedIn = false,
+  expired?: () => void,
+) {
   return async (action: string, data: any = {}) => {
-    const fields = { ...data, action, deviceKey: key };
+    const auth = action === "register" || action === "login";
+    const fields = {
+      ...data,
+      action,
+      ...(auth ? {} : signedIn ? { session: key } : { deviceKey: key }),
+    };
     const timeout = action === "send" || action === "media" ? 60000 : 8500;
     let alternate = onPages() && useFrame;
     for (let attempt = 0; ; attempt++) {
-      if (getKey() !== key)
+      if (!auth && (signedIn ? getSession() : getKey()) !== key)
         throw new Error("Данные браузера изменились. Обновите страницу.");
       try {
         const result = await request(fields, alternate, timeout);
         useFrame = alternate;
         return result;
       } catch (e) {
+        if (e instanceof SessionExpired && signedIn && getSession() === key) {
+          localStorage.removeItem(sessionName);
+          expired?.();
+        }
         if (
           !(e instanceof ConnectionError) ||
           !safeRetry.has(action) ||

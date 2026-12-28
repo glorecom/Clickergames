@@ -78,3 +78,35 @@ export const reactions = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.mid, t.person] })],
 );
+
+export const chatPasswords = sqliteTable("chat_passwords", {
+  person: text()
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  verifier: text().notNull(),
+});
+
+export const chatSessions = sqliteTable(
+  "chat_sessions",
+  {
+    digest: text().primaryKey(),
+    person: text()
+      .notNull()
+      .references(() => chatPasswords.person, { onDelete: "cascade" }),
+    expires: integer().notNull(),
+  },
+  (t) => [
+    index("chat_sessions_by_person").on(t.person),
+    index("chat_sessions_expiry").on(t.expires),
+  ],
+);
+
+export const chatAttempts = sqliteTable(
+  "chat_attempts",
+  {
+    bucket: text().primaryKey(),
+    count: integer().notNull(),
+    expires: integer().notNull(),
+  },
+  (t) => [index("chat_attempts_expiry").on(t.expires)],
+);

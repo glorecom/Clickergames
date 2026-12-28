@@ -61,6 +61,31 @@ const noteFields =
   "m.id,m.room,m.author,m.body,m.created,m.changed,m.reply,m.file,m.mime";
 type Fields = Record<string, unknown>;
 
+export function newProfile(
+  db: D1Database,
+  user: string,
+  person: Person,
+  now: number,
+) {
+  const { id, name, handle, color } = person;
+  const saved = uid();
+  return [
+    db
+      .prepare(
+        "INSERT INTO profiles(id,account,name,handle,color,seen) VALUES(?,?,?,?,?,?)",
+      )
+      .bind(id, user, name, handle, color, now),
+    db
+      .prepare(
+        "INSERT INTO rooms(id,kind,title,created,creator) VALUES(?,'saved','Избранное',?,?)",
+      )
+      .bind(saved, now, id),
+    db
+      .prepare("INSERT INTO members(room,person,pinned) VALUES(?,?,1)")
+      .bind(saved, id),
+  ];
+}
+
 export async function chatApi(
   req: Request,
   user: string | null,
@@ -170,8 +195,7 @@ export async function chatApi(
         "Выберите цвет",
         400,
       );
-      const id = me?.id || uid(),
-        saved = uid();
+      const id = me?.id || uid();
       const ops = me
         ? [
             sql(
@@ -182,28 +206,7 @@ export async function chatApi(
               id,
             ),
           ]
-        : [
-            sql(
-              "INSERT INTO profiles(id,account,name,handle,color,seen) VALUES(?,?,?,?,?,?)",
-              id,
-              user,
-              name,
-              handle,
-              color,
-              now,
-            ),
-            sql(
-              "INSERT INTO rooms(id,kind,title,created,creator) VALUES(?,'saved','Избранное',?,?)",
-              saved,
-              now,
-              id,
-            ),
-            sql(
-              "INSERT INTO members(room,person,pinned) VALUES(?,?,1)",
-              saved,
-              id,
-            ),
-          ];
+        : newProfile(db, user, { id, name, color, handle }, now);
       try {
         await db.batch(ops);
       } catch (err) {
