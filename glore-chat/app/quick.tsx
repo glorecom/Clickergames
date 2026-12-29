@@ -31,6 +31,7 @@ import {
 } from "./device-client";
 import { PasswordInput, readPassword } from "./password";
 import { openGuest, receiveGuest } from "./guest-link";
+import KeyboardCheck from "./keyboard-check";
 
 function Check({ to }: { to: string }) {
   const [results, setResults] = useState<string[]>([]);
@@ -91,7 +92,7 @@ export default function Quick() {
   const [attempt, setAttempt] = useState(0);
   const [resume, setResume] = useState(false);
   const [connection, setConnection] = useState(false);
-  const [check, setCheck] = useState(false);
+  const [check, setCheck] = useState<"connection" | "keyboard" | null>(null);
   const [switching, setSwitching] = useState(false);
   const reset = (next: Mode) => {
     setMode(next);
@@ -115,13 +116,17 @@ export default function Quick() {
     const refresh = async () => {
       try {
         const params = new URLSearchParams(location.search);
+        if (params.get("keyboard") === "1") {
+          setCheck("keyboard");
+          return;
+        }
         const tag = (params.get("to") || "").toLowerCase();
         if (nickPattern.test(tag)) {
           setTo(tag);
           setMode("register");
         }
         if (params.get("check") === "1") {
-          setCheck(true);
+          setCheck("connection");
           return;
         }
         const nick = await receiveGuest();
@@ -213,6 +218,7 @@ export default function Quick() {
     }
   };
 
+  if (check === "keyboard") return <KeyboardCheck />;
   if (active)
     return (
       <Messenger

@@ -31,6 +31,12 @@ body:has(main[data-wall]) {
   position: fixed;
   inset: 0;
 }
+/* On iOS keep a single document origin. A fixed body inside Safari's
+   panned viewport can clip the last part of the chat above the keyboard. */
+body:has(main[data-page-viewport]) {
+  position: static;
+  overflow: visible;
+}
 button,
 a,
 input,
@@ -136,6 +142,12 @@ main[data-wall] {
   --bottom-safe: env(safe-area-inset-bottom, 0px);
   height: auto;
   overflow: clip;
+}
+main[data-page-viewport] {
+  position: absolute;
+  bottom: auto;
+  height: max(100%, calc(var(--view-top) + var(--view-height)));
+  overflow-anchor: none;
 }
 main[data-keyboard] {
   --bottom-safe: 0px;
@@ -727,6 +739,17 @@ small {
 }
 main[data-keyboard] .writing {
   padding-bottom: 0;
+}
+.keyboardReadout {
+  background: var(--surface);
+  white-space: pre-line;
+  width: fit-content;
+  margin: 0 auto 8px;
+  padding: 7px 14px;
+  border-radius: 16px;
+  text-align: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 .inputWrap,
 .emoji,

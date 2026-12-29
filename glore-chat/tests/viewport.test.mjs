@@ -70,3 +70,78 @@ test("ignore pinch zoom, invalid dimensions and temporary overscroll", () => {
     244,
   );
 });
+
+test("iOS uses the visible bottom in page coordinates even below the original layout", () => {
+  const size = viewportTracker();
+  const safari = { ...initial, height: 703, visibleHeight: 703, pageTop: 0 };
+  size(safari);
+  for (const [pageTop, offsetTop, visibleHeight] of [
+    [0, 0, 490],
+    [287, 287, 416],
+    [385, 385, 416], // 98px past the original document
+    [385, 351, 416], // same position with the document scrolled by 34px
+    [302.25, 268.25, 439.5],
+    [34, 0, 498],
+  ]) {
+    const next = size({
+      ...safari,
+      pageTop,
+      offsetTop,
+      visibleHeight,
+      editing: true,
+    });
+    assert.equal(next.keyboard, true);
+    assert.equal(next.top + next.height, pageTop + visibleHeight);
+  }
+  assert.deepEqual(size({ ...safari, editing: true, pageTop: 34 }), {
+    top: 0,
+    height: 703,
+    keyboard: false,
+  });
+  assert.deepEqual(size({ ...safari, pageTop: 34 }), {
+    top: 0,
+    height: 703,
+    keyboard: false,
+  });
+});
+
+test("iOS ignores negative bounce, stale rotation offsets and pinch zoom", () => {
+  const size = viewportTracker();
+  size({ ...initial, pageTop: 0 });
+  assert.deepEqual(
+    size({ ...initial, pageTop: -22, visibleHeight: 501, editing: true }),
+    { top: 0, height: 501, keyboard: true },
+  );
+  assert.equal(
+    size({
+      ...initial,
+      pageTop: 42,
+      visibleHeight: 423,
+      scale: 2,
+      editing: true,
+    }),
+    null,
+  );
+  assert.deepEqual(
+    size({
+      ...initial,
+      width: 844,
+      height: 390,
+      visibleHeight: 390,
+      pageTop: 42,
+      editing: true,
+    }),
+    { top: 0, height: 390, keyboard: false },
+  );
+  assert.deepEqual(
+    size({
+      ...initial,
+      width: 844,
+      height: 390,
+      visibleHeight: 192,
+      pageTop: 225,
+      editing: true,
+    }),
+    { top: 225, height: 192, keyboard: true },
+  );
+});
